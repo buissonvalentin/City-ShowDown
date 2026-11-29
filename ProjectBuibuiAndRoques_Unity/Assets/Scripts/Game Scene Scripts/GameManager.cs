@@ -81,7 +81,12 @@ public class GameManager : MonoBehaviour {
         {
             if (route.name != "RouteOrigine") continue;
             route.GetComponent<AmenagementPrefab>().Amenagement = sortie;
-            route.transform.position = Placement.CentreCase(Ville.SortieX, Ville.SortieY, route.transform.position.y);
+            // Dans la scène elle était posée à la hauteur du terrain, qui apparaissait à travers elle :
+            // elle prend la même hauteur que les autres routes.
+            route.transform.position = Placement.CentreCase(Ville.SortieX, Ville.SortieY, Placement.HauteurRoutes);
+            // Un petit cube blanc oublié à côté de la route en 2019.
+            Transform cube = route.transform.Find("Cube");
+            if (cube != null) cube.gameObject.SetActive(false);
         }
     }
 

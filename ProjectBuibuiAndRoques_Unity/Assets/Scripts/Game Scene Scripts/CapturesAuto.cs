@@ -80,6 +80,15 @@ public class CapturesAuto : MonoBehaviour
         MouseRayCast souris = FindObjectOfType<MouseRayCast>();
         Tutoriel tuto = FindObjectOfType<Tutoriel>();
         yield return Capturer("03-debut-tutoriel");
+        souris.enabled = false;
+        Vector3 positionDepart = Camera.main.transform.position;
+        Quaternion rotationDepart = Camera.main.transform.rotation;
+        Viser(new Vector3(32f, 26f, 415f), new Vector3(52f, 270f, 0f));
+        yield return new WaitForSecondsRealtime(0.3f);
+        yield return Capturer("03b-route-d-entree");
+        Camera.main.transform.position = positionDepart;
+        Camera.main.transform.rotation = rotationDepart;
+        souris.enabled = true;
 
         // Étape « tracez une route » : on avance le tutoriel et on montre un tracé
         tuto.Suivant();
