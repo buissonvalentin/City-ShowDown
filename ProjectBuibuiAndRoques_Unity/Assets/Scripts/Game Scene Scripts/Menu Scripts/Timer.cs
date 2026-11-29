@@ -1,53 +1,24 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using ProjectRoquesAndBuiBui;
 
-
+/// <summary>Affiche le chrono de la partie. Le décompte lui-même est tenu par le GameManager.</summary>
 public class Timer : MonoBehaviour {
-    float cpt = 0.0f;
-    float interpolationPeriod = 1f;
-    public int time = 1800;
-    Ville v;
-    
-    // Use this for initialization
-    void Start () {
-        v = FindObjectOfType<GameManager>().ville;
-	}
-	
-	// Update is called once per frame
-	void FixedUpdate () {
-        if(v == null)
-        {
-            v = FindObjectOfType<GameManager>().ville;
-            return;
-        }
-        else
-        {
-            WriteTime();
-        }
-        if (!v.JeuEnPause)
-        {
-            cpt += Time.deltaTime;
-        }
-       
 
-        if (cpt >= interpolationPeriod)
-        {
-            cpt = 0.0f;
-            time--;
-        }
-        if(time == 0)
-        {
-            FindObjectOfType<GameManager>().FinDePartie();
-        }
+    GameManager gameManager;
+    Text libelle;
+
+    void Start () {
+        gameManager = FindObjectOfType<GameManager>();
+        libelle = transform.Find("Text").GetComponent<Text>();
     }
 
-    void WriteTime()
-    {
-        TimeSpan ts = new TimeSpan(0, 0, time);
-        transform.Find("Text").GetComponent<Text>().text = ts.Hours + ":" + ts.Minutes + ":" + ts.Seconds;
+    void Update () {
+        if (gameManager == null)
+        {
+            gameManager = FindObjectOfType<GameManager>();
+            return;
+        }
+        libelle.text = Texte.Duree(gameManager.SecondesAffichees);
     }
 }

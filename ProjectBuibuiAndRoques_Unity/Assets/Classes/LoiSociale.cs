@@ -1,16 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-
 namespace ProjectRoquesAndBuiBui
 {
+    /// <summary>Multiplie le bonheur de toute la population.</summary>
     class LoiSociale : Loi
     {
-        //Impact le Bonheur
-        public LoiSociale(float coef) : base(coef)
-        {
-
-        }
+        public LoiSociale(float coef) : base(coef) { }
+        public override string Decrire(bool effetPositif) { return Pourcentage("bonheur"); }
     }
 }

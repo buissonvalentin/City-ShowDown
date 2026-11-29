@@ -1,0 +1,32 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.unityproj
+.vs/
+.vscode/
+.idea/
+crashlytics-build.properties
+TestResults*.xml
+
+# Données locales du jeu (créées à l'exécution)
+ProjectBuibuiAndRoques_Unity/Saves/
+ProjectBuibuiAndRoques_Unity/Settings.txt
+ProjectBuibuiAndRoques_Unity/HighScores.json
+
+# Système
+.DS_Store
+Thumbs.db

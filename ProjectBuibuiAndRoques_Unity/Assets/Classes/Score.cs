@@ -1,0 +1,40 @@
+using System;
+
+namespace ProjectRoquesAndBuiBui
+{
+    /// <summary>
+    /// Score final d'une partie, détaillé par composante. Chaque composante est ramenée
+    /// à un ordre de grandeur comparable : sans cela l'argent, compté en millions,
+    /// écraserait la population, le bonheur et les défis.
+    /// </summary>
+    public class Score
+    {
+        public int PointsPopulation { get; private set; }
+        public int PointsArgent { get; private set; }
+        public int PointsRevenu { get; private set; }
+        public int PointsBonheur { get; private set; }
+        public int PointsDefis { get; private set; }
+        public int DefisRemportes { get; private set; }
+
+        public int Total
+        {
+            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis); }
+        }
+
+        public static Score Calculer(Ville v)
+        {
+            Score s = new Score();
+            s.PointsPopulation = (int)Math.Round(v.Population * Equilibrage.PointsParHabitant);
+            // Une ville endettée ou déficitaire perd des points : l'argent et le revenu peuvent être négatifs.
+            s.PointsArgent = (int)Math.Round(v.Argent / Equilibrage.EurosParPointArgent);
+            s.PointsRevenu = (int)Math.Round(v.Revenu / Equilibrage.EurosParPointRevenu);
+            // Le bonheur compte en proportion de la taille de la ville, jusqu'à un seuil :
+            // une ville vide n'a rien à faire valoir, un hameau heureux pas grand-chose.
+            float taille = Math.Min(1f, (float)v.Population / Equilibrage.PopulationPourBonheurComplet);
+            s.PointsBonheur = (int)Math.Round(v.Bonheur * Equilibrage.PointsParPointDeBonheur * Math.Max(0f, taille));
+            s.DefisRemportes = v.NombreDefisRemportes;
+            s.PointsDefis = (int)Math.Round(s.DefisRemportes * Equilibrage.PointsParDefi);
+            return s;
+        }
+    }
+}

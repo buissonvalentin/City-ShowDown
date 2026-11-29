@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -336,37 +336,28 @@ public class Menu : MonoBehaviour {
     /// <param name="v"></param>
     public void AfficheInfoVille(Ville v)
     {
-        impotAisee.GetComponent<Text>().text = v.CoefImpotAisee.ToString() + "%";
-        impotMoyenne.GetComponent<Text>().text = v.CoefImpotMoyenne.ToString() + "%";
-        impotOuvriere.GetComponent<Text>().text = v.CoefImpotOuvriere.ToString() + "%";
-        impotEntreprise.GetComponent<Text>().text = v.CoefImpotEntreprise.ToString() + "%";
-
-        bonheur.GetComponent<Text>().text = v.Bonheur.ToString() + "%";
-        populationText.GetComponent<Text>().text = v.Population.ToString();
-        chomage.GetComponent<Text>().text = v.PersonneChomage.ToString();
-        eau.GetComponent<Text>().text = v.EauProduite.ToString();
-        electricite.GetComponent<Text>().text = v.EnergieProduite.ToString();
-        logements.GetComponent<Text>().text = v.CapaciteLogement.ToString();
-        revenuText.GetComponent<Text>().text = v.Revenu.ToString();
-        nourriture.GetComponent<Text>().text = v.NourritureProduite.ToString();
-        nbrBatiments.GetComponent<Text>().text = v.Amenagements.Count.ToString();
+        impotAisee.text = Texte.Pourcent(v.CoefImpotAisee);
+        impotMoyenne.text = Texte.Pourcent(v.CoefImpotMoyenne);
+        impotOuvriere.text = Texte.Pourcent(v.CoefImpotOuvriere);
+        impotEntreprise.text = Texte.Pourcent(v.CoefImpotEntreprise);
+        bonheur.text = Texte.Pourcent(v.Bonheur);
+        populationText.text = Texte.Nombre(v.Population);
+        chomage.text = Texte.Nombre(v.PersonneChomage);
+        eau.text = Texte.Nombre(v.EauProduite);
+        electricite.text = Texte.Nombre(v.EnergieProduite);
+        logements.text = Texte.Nombre(v.CapaciteLogement);
+        revenuText.text = Texte.NombreSigne(v.Revenu);
+        nourriture.text = Texte.Nombre(v.NourritureProduite);
+        nbrBatiments.text = v.Amenagements.Count.ToString();
     }
 
-    /// <summary>
-    /// Met a jour les informations de la barre de navigation
-    /// </summary>
-    /// <param name="v"></param>
     public void AfficheInfoPrincipales(Ville v)
     {
-        argent.Find("Text").GetComponent<Text>().text = v.Argent.ToString();
-        populationNav.Find("Text").GetComponent<Text>().text = v.Population.ToString();
-        revenuNav.Find("Text").GetComponent<Text>().text = v.Revenu.ToString();
+        argent.Find("Text").GetComponent<Text>().text = Texte.Nombre(v.Argent);
+        populationNav.Find("Text").GetComponent<Text>().text = Texte.Nombre(v.Population);
+        revenuNav.Find("Text").GetComponent<Text>().text = Texte.NombreSigne(v.Revenu) + "/mois";
     }
 
-    /// <summary>
-    /// Affiche le menu de selection passe en parametre et cache celui ouvert précédement
-    /// </summary>
-    /// <param name="menuSelection"></param>
     public void AfficheMenuSelection(Transform menuSelection, Transform btn)
     {
         if(currentMenuSelection != null)
@@ -394,23 +385,29 @@ public class Menu : MonoBehaviour {
     /// <param name="texte"></param>
     public void AjouterNews(string texte)
     {
-        Transform temp = Instantiate(news, newsBox.Find("Container"));
+        if (news == null || newsBox == null) return;
+        Transform conteneur = newsBox.Find("Container");
+        if (conteneur == null) return;
+        Transform temp = Instantiate(news, conteneur);
+        Text libelle = temp.GetComponentInChildren<Text>(true);
+        if (libelle != null) libelle.text = texte;
     }
 
-    public void AfficheBoxFinPartie(Ville v)
+    /// <summary>Affiche l'écran de fin de partie avec le détail du score.</summary>
+    public void AfficheBoxFinPartie(Ville v, Score score)
     {
         endBox.gameObject.SetActive(true);
-        endBox.Find("Container").Find("Pop").Find("Valeur").GetComponent<Text>().text = v.Population.ToString();
-        endBox.Find("Container").Find("Arg").Find("Valeur").GetComponent<Text>().text = v.Argent.ToString();
-        endBox.Find("Container").Find("Rev").Find("Valeur").GetComponent<Text>().text = v.Revenu.ToString();
-        endBox.Find("Container").Find("Def").Find("Valeur").GetComponent<Text>().text = "0";
-        endBox.Find("Container").Find("Bon").Find("Valeur").GetComponent<Text>().text = v.Bonheur.ToString();
-        endBox.Find("Container2").Find("Score").GetComponent<Text>().text = CalculScoreFinale(v).ToString();
-
+        Transform lignes = endBox.Find("Container");
+        lignes.Find("Pop").Find("Valeur").GetComponent<Text>().text = Texte.Nombre(v.Population);
+        lignes.Find("Arg").Find("Valeur").GetComponent<Text>().text = Texte.Nombre(v.Argent);
+        lignes.Find("Rev").Find("Valeur").GetComponent<Text>().text = Texte.NombreSigne(v.Revenu);
+        lignes.Find("Def").Find("Valeur").GetComponent<Text>().text = score.DefisRemportes + " / " + v.Defis.Count;
+        lignes.Find("Bon").Find("Valeur").GetComponent<Text>().text = Texte.Pourcent(v.Bonheur);
+        endBox.Find("Container2").Find("Score").GetComponent<Text>().text = Texte.Nombre(score.Total);
     }
 
-    float CalculScoreFinale(Ville ville)
+    public RectTransform BoiteFinDePartie
     {
-        return  0.2f * (float)ville.Population + 0.1f * (float)ville.Argent + 0.3f * (float)ville.Revenu + 0.2f * (float)ville.Bonheur; // 0.2 * défi gnagné
+        get { return endBox as RectTransform; }
     }
 }

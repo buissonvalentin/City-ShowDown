@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -26,11 +26,12 @@ namespace ProjectRoquesAndBuiBui
             this.nbrEmployeMaxAise = nbrEmployeMaxAise;
             this.nbrEmployeMaxMoyenne = nbrEmployeMaxMoyenne;
             this.nbrEmployeMaxOuvriere = nbrEmployeMaxOuvriere;
-            Random prixProduit = new Random();
-            this.prixOptimal = prixProduit.Next(20, 40);
+            // Prix au-delà duquel les clients boudent le commerce. Déterministe (dépend de l'identifiant)
+            // pour que deux parties identiques donnent le même résultat.
+            this.prixOptimal = 20 + (IdAmenagement * 7) % 20;
             produitVendu = 0;
             this.coefOccupation = 0;
-            prixVente = 10;
+            prixVente = 20;
         }
 
         public int NbrEmployeActuelAise

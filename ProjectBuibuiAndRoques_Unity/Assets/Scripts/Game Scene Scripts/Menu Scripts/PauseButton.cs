@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,26 +12,19 @@ public class PauseButton : MonoBehaviour {
     bool jeuEnPause;
 	// Use this for initialization
 	void Start () {
-        jeuEnPause = true;
         GetComponent<Button>().onClick.AddListener(() =>
         {
-            if (jeuEnPause)
-            {
-                FindObjectOfType<GameManager>().ville.Play();
-                jeuEnPause = false;
-                GetComponent<Image>().sprite = spritePause;
-            }
-            else
-            {
-                FindObjectOfType<GameManager>().ville.Pause();
-                jeuEnPause = true;
-                GetComponent<Image>().sprite = spritePlay;
-            }
+            GameManager gm = FindObjectOfType<GameManager>();
+            if (gm.ville.JeuEnPause) gm.Play();
+            else gm.Pause();
         });
 	}
-	
-	// Update is called once per frame
+
 	void Update () {
-		
+        // L'icône reflète l'état réel (la fin de partie met aussi le jeu en pause).
+        GameManager gm = FindObjectOfType<GameManager>();
+        if (gm == null || gm.ville == null) return;
+        jeuEnPause = gm.ville.JeuEnPause;
+        GetComponent<Image>().sprite = jeuEnPause ? spritePlay : spritePause;
 	}
 }

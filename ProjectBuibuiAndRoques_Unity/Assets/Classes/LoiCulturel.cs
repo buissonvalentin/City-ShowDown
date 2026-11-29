@@ -1,15 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-
 namespace ProjectRoquesAndBuiBui
 {
+    /// <summary>Multiplie le niveau de culture de la ville.</summary>
     class LoiCulturel : Loi
     {
-        public LoiCulturel(float coef) : base(coef)
-        {
-
-        }
+        public LoiCulturel(float coef) : base(coef) { }
+        public override string Decrire(bool effetPositif) { return Pourcentage("culture"); }
     }
 }

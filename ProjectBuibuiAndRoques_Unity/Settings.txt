@@ -1,1 +1,0 @@
-{"shortcutKeyDelete":120,"shortcutKeyRotate":103,"shortcutKeyForward":122,"shortcutKeyBackward":115,"shortcutKeyRight":100,"shortcutKeyLeft":113,"moveSensibility":2.62811279,"orientationSensibility":2.21983767,"musiqueVolume":100,"noiseVolume":17,"vsync":1,"quality":3}

@@ -1,47 +1,48 @@
-﻿using ProjectRoquesAndBuiBui;
-using System.Collections;
-using System.Collections.Generic;
+using ProjectRoquesAndBuiBui;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
+/// <summary>Case à cocher d'une loi : l'adopte ou l'annule, si la ville peut payer.</summary>
 public class CheckBoxLoi : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
-
     public Sprite uncheckedSprite;
     public Sprite checkedSprite;
-    bool isChecked;
 
-    // Use this for initialization
+    GameManager gameManager;
+    Image caseACocher;
+    string nomLoi;
+
     void Start () {
-        isChecked = false;
-        Ville v = FindObjectOfType<GameManager>().ville;
-        
-        transform.Find("CheckboxImage").GetComponent<Button>().onClick.AddListener(() =>
+        gameManager = FindObjectOfType<GameManager>();
+        caseACocher = transform.Find("CheckboxImage").GetComponent<Image>();
+        nomLoi = transform.Find("Title").GetComponent<Text>().text;
+
+        caseACocher.GetComponent<Button>().onClick.AddListener(() =>
         {
-            if (isChecked)
+            Ville v = gameManager.ville;
+            Legislation loi = v.TrouverLoi(nomLoi);
+            if (loi == null) return;
+
+            if (loi.Active)
             {
-                v.DesactiverLegislation(transform.Find("Title").GetComponent<Text>().text);      
-                isChecked = false;
-                transform.Find("CheckboxImage").GetComponent<Image>().sprite = uncheckedSprite;
-                
-                
+                if (!v.DesactiverLegislation(nomLoi))
+                    gameManager.Notifier("Pas assez d'argent pour annuler « " + nomLoi + " » (" + Texte.Nombre(loi.PrixAnnulation) + ").");
             }
             else
             {
-                v.ActiverLegislation(transform.Find("Title").GetComponent<Text>().text);               
-                isChecked = true;
-                transform.Find("CheckboxImage").GetComponent<Image>().sprite = checkedSprite;
-                
+                if (!v.ActiverLegislation(nomLoi))
+                    gameManager.Notifier("Pas assez d'argent pour adopter « " + nomLoi + " » (" + Texte.Nombre(loi.PrixLoi) + ").");
             }
-
         });
-	}
-	
-	// Update is called once per frame
-	void Update () {
-		
-	}
+    }
+
+    void Update () {
+        // L'image suit l'état réel de la loi (utile après le chargement d'une partie).
+        if (gameManager == null || gameManager.ville == null) return;
+        Legislation loi = gameManager.ville.TrouverLoi(nomLoi);
+        if (loi != null) caseACocher.sprite = loi.Active ? checkedSprite : uncheckedSprite;
+    }
 
     void IPointerEnterHandler.OnPointerEnter(PointerEventData eventData)
     {
@@ -52,6 +53,4 @@ public class CheckBoxLoi : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     {
         transform.Find("CheckboxImage").GetComponent<RectTransform>().localScale = new Vector3(1f, 1f, 0);
     }
-
-
 }

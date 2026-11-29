@@ -41,7 +41,7 @@ public class PlaneGenerator : MonoBehaviour {
         plane.transform.LookAt(new Vector3(600, y, 600));
         plane.transform.Rotate(new Vector3(0, Random.Range(-20, 20), 0)); 
 
-        plane.GetComponent<Rigidbody>().velocity = 350 * plane.transform.forward;
+        plane.GetComponent<Rigidbody>().linearVelocity = 350 * plane.transform.forward;
 
         Destroy(plane, 30);
     }

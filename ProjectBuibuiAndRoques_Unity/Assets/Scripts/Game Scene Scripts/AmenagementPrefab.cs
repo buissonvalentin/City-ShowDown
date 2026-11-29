@@ -1,7 +1,3 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 using ProjectRoquesAndBuiBui;
 
@@ -22,6 +18,11 @@ public enum Type
     Primaire = 11
 }
 
+/// <summary>
+/// Relie un modèle 3D à son aménagement dans la simulation.
+/// Les caractéristiques viennent du <see cref="Catalogue"/>, retrouvé par le nom ;
+/// les champs ci-dessous ne servent plus que de secours pour un prefab absent du catalogue.
+/// </summary>
 public class AmenagementPrefab : MonoBehaviour {
 
     #region Attributs
@@ -33,7 +34,6 @@ public class AmenagementPrefab : MonoBehaviour {
     public int taille;
     public int niveau;
 
-    
     //Batiment
     public int coutMensuel;
 
@@ -45,9 +45,6 @@ public class AmenagementPrefab : MonoBehaviour {
     public int minOccupation;
     public float prixLocation;
 
-    //Commercant
-
-
     //IEmployable
     public int nbrEmployeMaxAise;
     public int nbrEmployeMaxMoyenne;
@@ -56,16 +53,11 @@ public class AmenagementPrefab : MonoBehaviour {
     //Eau/elec employable
     public int productionMax;
 
-    //transport
-    // 0 partout
-
     //culture
     public int niveauCulture;
 
     // tourisme
     public int impactTourisme;
-
-    // ENtreprise, Usine == employable
 
     //logement
     public int capaciteMax;
@@ -74,27 +66,31 @@ public class AmenagementPrefab : MonoBehaviour {
 
     //route
     public bool estSortie;
-    
 
     #endregion
 
     Amenagement amenagement;
+
     void Start () {
         if(amenagement == null)
         {
             amenagement = CreationAmenagement();
         }
-	}
-	
-	// Update is called once per frame
-	void Update () {
-		
-	}
+    }
 
     Amenagement CreationAmenagement()
     {
+        if (Catalogue.Contient(nom))
+        {
+            Amenagement duCatalogue = Catalogue.Creer(nom);
+            if (duCatalogue.Taille != taille)
+                Debug.LogWarning("Taille différente entre le prefab « " + nom + " » (" + taille + ") et le catalogue (" + duCatalogue.Taille + ")", this);
+            return duCatalogue;
+        }
+
+        // Secours : prefab inconnu du catalogue, on reprend ses propres champs.
         Amenagement temp = null;
-        
+
         if(type == Type.BatimentAdministartif)
         {
             temp = new BatimentAdministratif(nombreHabitantNecessaire, coutMensuel, nom, prix, taille, niveau);
@@ -141,9 +137,10 @@ public class AmenagementPrefab : MonoBehaviour {
         }
         else if(type == Type.Primaire)
         {
-            temp = new Primaire(nbrEmployeMaxAise, nbrEmployeMaxMoyenne, nbrEmployeMaxOuvriere, productionMax, coutMensuel, nom, prix, taille, niveau);
+            // Primaire attend les ouvriers en premier.
+            temp = new Primaire(nbrEmployeMaxOuvriere, nbrEmployeMaxMoyenne, nbrEmployeMaxAise, productionMax, coutMensuel, nom, prix, taille, niveau);
         }
-        
+
         return temp;
     }
 
@@ -155,7 +152,7 @@ public class AmenagementPrefab : MonoBehaviour {
             {
                 amenagement = CreationAmenagement();
             }
-            return amenagement; 
+            return amenagement;
         }
         set
         {
@@ -164,4 +161,3 @@ public class AmenagementPrefab : MonoBehaviour {
     }
 
 }
-

@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Others;
+using Assets.Scripts.Others;
 using ProjectRoquesAndBuiBui;
 using System.Collections;
 using System.Collections.Generic;
@@ -31,7 +31,6 @@ public class PauseBox : MonoBehaviour
         {
             Ville v = FindObjectOfType<GameManager>().ville;
             //v.Pause();
-            v.TempsRestant = FindObjectOfType<Timer>().time;
             SavesManager.SaveGame(v);
             //v.Play();
         });

@@ -1,16 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-
 namespace ProjectRoquesAndBuiBui
 {
+    /// <summary>Multiplie l'attractivité de la ville.</summary>
     class LoiTourisme : Loi
     {
-        //Impact l'attractivité
-        public LoiTourisme(float coef) : base(coef)
-        {
-
-        }
+        public LoiTourisme(float coef) : base(coef) { }
+        public override string Decrire(bool effetPositif) { return Pourcentage("attractivité"); }
     }
 }

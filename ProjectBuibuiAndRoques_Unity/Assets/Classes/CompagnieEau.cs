@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -51,54 +51,9 @@ namespace ProjectRoquesAndBuiBui
             return eauRenvoyee;
         }
 
-        void AfficheSlideBar(double valueMin, double value, double valueMax, double interval)
-        {
-            string temp = valueMin + " <";
-            for (double i = valueMin; i < value; i += interval)
-            {
-                temp += "-";
-            }
-            temp += value;
-            for (double i = value; i < valueMax; i += interval)
-            {
-                temp += "-";
-            }
-            temp += "> " + valueMax;
-            Console.WriteLine(temp);
-        }
-
         public void ModifierParametre()
         {
-            bool continuer = true;
-            int interval = 100;
-            Console.WriteLine("Eau produite par cycle : ");
-            AfficheSlideBar(productionMin, eauProduite, productionMax, interval);
-
-            while (continuer)
-            {
-                /*
-                ConsoleKey key = Console.ReadKey(true).Key;
-
-               
-                if (key == ConsoleKey.RightArrow)
-                {
-                    eauProduite += interval;
-                    if (eauProduite >= productionMax) eauProduite = productionMax;
-                }
-                if (key == ConsoleKey.LeftArrow)
-                {
-                    eauProduite -= interval;
-                    if (eauProduite < productionMin) eauProduite = productionMin;
-                }
-                if (key == ConsoleKey.Escape)
-                {
-                    continuer = false;
-                }
-                */
-                Console.WriteLine("Eau produite par cycle : ");
-                AfficheSlideBar(productionMin, eauProduite, productionMax, interval);
-
-            }
+            // Réglage fait depuis l'interface Unity (curseurs de la fenêtre d'information).
         }
 
         public int EauProduite

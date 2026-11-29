@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,6 +20,18 @@ public class Settings
 
     public Settings()
     {
-
+        // Réglages d'un premier lancement (clavier AZERTY : ZQSD pour déplacer la caméra).
+        shortcutKeyDelete = KeyCode.X;
+        shortcutKeyRotate = KeyCode.R;
+        shortcutKeyForward = KeyCode.Z;
+        shortcutKeyBackward = KeyCode.S;
+        shortcutKeyRight = KeyCode.D;
+        shortcutKeyLeft = KeyCode.Q;
+        moveSensibility = 2.5f;
+        orientationSensibility = 2.2f;
+        musiqueVolume = 100;
+        noiseVolume = 50;
+        vsync = 1;
+        quality = 3;
     }
 }

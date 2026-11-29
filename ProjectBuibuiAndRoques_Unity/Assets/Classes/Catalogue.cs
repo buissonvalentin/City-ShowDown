@@ -1,67 +1,124 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 
 namespace ProjectRoquesAndBuiBui
 {
-    class Catalogue
+    /// <summary>
+    /// Référence unique des caractéristiques de tous les aménagements constructibles.
+    /// Les prefabs Unity ne servent plus qu'à l'apparence : leurs chiffres sont remplacés
+    /// par ceux du catalogue (voir AmenagementPrefab), ce qui permet d'équilibrer le jeu
+    /// et de le simuler sans ouvrir l'éditeur. La taille doit rester celle du modèle 3D.
+    /// </summary>
+    public static class Catalogue
     {
-        List<Amenagement> catalogues;
-        public Catalogue()
+        static readonly Dictionary<string, Func<Amenagement>> fabriques = new Dictionary<string, Func<Amenagement>>();
+        static readonly List<string> noms = new List<string>();
+
+        static void Ajouter(string nom, Func<Amenagement> fabrique)
         {
-            catalogues = new List<Amenagement>();
-            /*
-            catalogues.Add(new CompagnieEau(35000, 50, 150, 550, 15000, "Central d'eau", 1000000, 2, ConsoleColor.Blue));
-            catalogues.Add(new CompagnieElectricite(17000000, 50, 220, 250, 0, "Central nucléaire", 1000000, 3, ConsoleColor.Yellow));
-            catalogues.Add(new CompagnieTransport(1, 200, 2, 0, 10000, "Bus RATP", 1000000, 3, ConsoleColor.Green));
-            catalogues.Add(new BatimentAdministratif(1000, 2000, "Mairie", 500000, 2, ConsoleColor.White));
-            catalogues.Add(new Commercant(100, 250, 500, 0, "Super U", 700000, 3, ConsoleColor.DarkCyan));
-            catalogues.Add(new Bureau(20, 5, 2000, 10000, "Bureau 2000", 1000000, 2, ConsoleColor.Gray));
-            catalogues.Add(new Logement(2500, ClasseSocial.moyenne, 0, 20000, "Pavillon", 2000000, 3, ConsoleColor.DarkMagenta));
-            catalogues.Add(new Logement(600, ClasseSocial.aisee, 0, 40000, "Villa", 5000000, 2, ConsoleColor.DarkYellow));
-            catalogues.Add(new Logement(3000, ClasseSocial.ouvriere, 0, 20000, "Villa", 5000000, 2, ConsoleColor.DarkYellow));
-            catalogues.Add(new Primaire(500,100,50,6000, 10000, "Ferme", 3000000, 4, ConsoleColor.DarkRed));
-            catalogues.Add(new Tourisme(8, 10000, "ardin Babylonne", 1000000, 1, ConsoleColor.DarkGreen));
-            catalogues.Add(new Culture(10, 18000, "Ecole", 750000, 2, ConsoleColor.DarkRed));
-            catalogues.Add(new Usine(80, 300, 1000, 0, "Usine", 5000000, 3, ConsoleColor.DarkBlue));
-            catalogues.Add(new Route("Route", 10, 1, ConsoleColor.DarkGray, 0, 0, false));
-            */
+            fabriques[nom] = fabrique;
+            noms.Add(nom);
         }
 
-        internal List<Amenagement> Catalogues
+        static Catalogue()
         {
-            get
-            {
-                return catalogues;
-            }
+            // ----- Route -----
+            Ajouter("Route", () => new Route("Route", 100, 1, false));
 
-            set
-            {
-                catalogues = value;
-            }
+            // ----- Logements : capacité, classe, (bonheur inutilisé), coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("maison d'ouvrier", () => new Logement(10, ClasseSocial.ouvriere, 0, 300, "maison d'ouvrier", 90000, 1, 1));
+            Ajouter("Résidence Ouvrière", () => new Logement(30, ClasseSocial.ouvriere, 0, 900, "Résidence Ouvrière", 300000, 1, 2));
+            Ajouter("Immeuble d'Ouvriers", () => new Logement(90, ClasseSocial.ouvriere, 0, 2500, "Immeuble d'Ouvriers", 920000, 1, 3));
+            Ajouter("Maison Moyenne 2", () => new Logement(5, ClasseSocial.moyenne, 0, 300, "Maison Moyenne 2", 150000, 2, 1));
+            Ajouter("Maison Moyenne 3", () => new Logement(5, ClasseSocial.moyenne, 0, 300, "Maison Moyenne 3", 150000, 2, 1));
+            Ajouter("Résidence Moyenne", () => new Logement(15, ClasseSocial.moyenne, 0, 800, "Résidence Moyenne", 420000, 2, 2));
+            Ajouter("Immeuble Moyenne", () => new Logement(45, ClasseSocial.moyenne, 0, 2200, "Immeuble Moyenne", 1000000, 3, 3));
+            Ajouter("Maison Aisée", () => new Logement(3, ClasseSocial.aisee, 0, 400, "Maison Aisée", 200000, 3, 1));
+            Ajouter("Immeuble de Luxe", () => new Logement(27, ClasseSocial.aisee, 0, 3500, "Immeuble de Luxe", 1600000, 4, 3));
+
+            // ----- Fermes : ouvriers, classe moyenne, aisés, production max, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Ferme Bio", () => new Primaire(6, 4, 1, 1000, 1000, "Ferme Bio", 400000, 4, 1));
+            Ajouter("Ferme t'a Bouc Heu", () => new Primaire(25, 20, 5, 2300, 2500, "Ferme t'a Bouc Heu", 1100000, 6, 2));
+            Ajouter("Ferme Eau Jé Aime", () => new Primaire(170, 100, 25, 5100, 6000, "Ferme Eau Jé Aime", 3100000, 10, 3));
+
+            // ----- Eau : production max, aisés, classe moyenne, ouvriers, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Tous Allo", () => new CompagnieEau(7000, 4, 12, 20, 1000, "Tous Allo", 1200000, 4, 2));
+            Ajouter("Chateau d'O", () => new CompagnieEau(7000, 4, 12, 20, 1000, "Chateau d'O", 1200000, 4, 2));
+
+            // ----- Électricité : mêmes paramètres que l'eau -----
+            Ajouter("Parc Eolienne", () => new CompagnieElectricite(450000, 2, 14, 20, 3000, "Parc Eolienne", 750000, 2, 1));
+            Ajouter("Centrale à Charbon", () => new CompagnieElectricite(2000000, 20, 100, 120, 15000, "Centrale à Charbon", 3750000, 4, 2));
+            Ajouter("Centrale Nucléaire", () => new CompagnieElectricite(4000000, 50, 200, 250, 30000, "Centrale Nucléaire", 7500000, 8, 3));
+
+            // ----- Transport : coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Parking", () => new CompagnieTransport(3000, "Parking", 650000, 4, 1));
+
+            // ----- Usines : aisés, classe moyenne, ouvriers, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Usine De recyclage", () => new Usine(6, 28, 50, 3000, "Usine De recyclage", 825000, 3, 1));
+            Ajouter("Usine de Aime ST", () => new Usine(24, 88, 150, 8000, "Usine de Aime ST", 2300000, 6, 2));
+            Ajouter("Usine A Monsieur Cocktail", () => new Usine(120, 400, 600, 22000, "Usine A Monsieur Cocktail", 6000000, 8, 3));
+
+            // ----- Commerces : aisés, classe moyenne, ouvriers, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Caffe", () => new Commercant(4, 10, 6, 1500, "Caffe", 500000, 1, 1));
+            Ajouter("Draugueux", () => new Commercant(4, 10, 6, 1500, "Draugueux", 500000, 2, 1));
+            Ajouter("SuperMarché", () => new Commercant(15, 60, 45, 5000, "SuperMarché", 1700000, 5, 2));
+
+            // ----- Bureaux : places, loyer (inutilisé), coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Petit Bureau", () => new Bureau(6, 0, 3000, "Petit Bureau", 1400000, 2, 1));
+            Ajouter("Moyen Bureau", () => new Bureau(15, 0, 6000, "Moyen Bureau", 3000000, 2, 2));
+            Ajouter("Grand Bureau", () => new Bureau(35, 0, 10000, "Grand Bureau", 5000000, 2, 3));
+
+            // ----- Culture : niveau de culture, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Gym", () => new Culture(1, 1000, "Gym", 400000, 1, 1));
+            Ajouter("Peau R Noeud", () => new Culture(1, 1000, "Peau R Noeud", 400000, 2, 1));
+            Ajouter("Station Essence", () => new Culture(1, 1000, "Station Essence", 350000, 2, 2));
+            Ajouter("Cinéma", () => new Culture(3, 2500, "Cinéma", 1100000, 3, 2));
+            Ajouter("Ecole", () => new Culture(2, 2500, "Ecole", 700000, 4, 3));
+            Ajouter("Eglise", () => new Culture(2, 1500, "Eglise", 750000, 2, 3));
+
+            // ----- Tourisme : impact, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Petit parc", () => new Tourisme(1, 1000, "Petit parc", 300000, 1, 1));
+            Ajouter("Maison Rhum Haine", () => new Tourisme(2, 2000, "Maison Rhum Haine", 550000, 2, 1));
+            Ajouter("Foret", () => new Tourisme(2, 2000, "Foret", 550000, 2, 2));
+            Ajouter("Centre 2C Minaire", () => new Tourisme(4, 4000, "Centre 2C Minaire", 1100000, 4, 2));
+            Ajouter("Le Buisson", () => new Tourisme(8, 5000, "Le Buisson", 2200000, 4, 3));
+            Ajouter("Le Roques", () => new Tourisme(8, 5000, "Le Roques", 2200000, 4, 3));
+            Ajouter("The Hempire S'Tête Bulle Ding ", () => new Tourisme(14, 10000, "The Hempire S'Tête Bulle Ding ", 4000000, 4, 3));
+            Ajouter("Groupe Hama Stade", () => new Tourisme(25, 20000, "Groupe Hama Stade", 7000000, 14, 25));
+            Ajouter("Chat Haut", () => new Tourisme(30, 25000, "Chat Haut", 8500000, 18, 30));
+
+            // ----- Administration : habitants nécessaires, coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Merry Chrismas", () => new BatimentAdministratif(1000, 5000, "Merry Chrismas", 1500000, 4, 0));
         }
 
-        public void Affichage()
+        /// <summary>Noms de tous les aménagements du catalogue.</summary>
+        public static IList<string> Noms
         {
-            foreach(Amenagement a in catalogues)
-            {
-                Console.WriteLine(a.ToString());
-            }
+            get { return noms.AsReadOnly(); }
         }
 
-        public string Listing()
+        public static bool Contient(string nom)
         {
-            int compteur = 1;
-            string liste = "";
-            foreach(Amenagement a in catalogues)
-            {
-                if (liste != "")
-                    liste += "\n";
-                liste += compteur+ ". " + a.Nom;
-                compteur++;
-            }
-            return liste;
+            return nom != null && fabriques.ContainsKey(nom);
+        }
+
+        /// <summary>Crée un nouvel exemplaire de l'aménagement demandé.</summary>
+        /// <exception cref="ArgumentException">Le nom n'existe pas dans le catalogue.</exception>
+        public static Amenagement Creer(string nom)
+        {
+            Func<Amenagement> fabrique;
+            if (nom == null || !fabriques.TryGetValue(nom, out fabrique))
+                throw new ArgumentException("Aménagement inconnu du catalogue : « " + nom + " »", "nom");
+            return fabrique();
+        }
+
+        /// <summary>Crée l'aménagement et le positionne sur la grille.</summary>
+        public static Amenagement Creer(string nom, int x, int y)
+        {
+            Amenagement a = Creer(nom);
+            a.PosX = x;
+            a.PosY = y;
+            return a;
         }
     }
 }

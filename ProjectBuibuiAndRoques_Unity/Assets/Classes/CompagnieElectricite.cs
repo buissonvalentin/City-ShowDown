@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -67,7 +67,6 @@ namespace ProjectRoquesAndBuiBui
         public CompagnieElectricite(int productionMax, int NbrEmployeMaxAise, int NbrEmployeMaxMoyenne, int NbrEmployeMaxOuvriere, int coutMensuel, string nom, int prix, int taille, int niveau) : base(0.4f, 1.1f, NbrEmployeMaxAise, NbrEmployeMaxMoyenne, NbrEmployeMaxOuvriere, coutMensuel, nom, prix, taille, niveau)
         {
             this.energieProduite = productionMax / 2;
-            productionMax = 10000;
             productionMin = 0;
             this.productionMax = productionMax;
         }
@@ -97,54 +96,10 @@ namespace ProjectRoquesAndBuiBui
             return energieRenvoyee;
         }
 
-        void AfficheSlideBar(double valueMin, double value, double valueMax, double interval)
-        {
-            string temp = valueMin + " <";
-            for (double i = valueMin; i < value; i += interval)
-            {
-                temp += "-";
-            }
-            temp += value;
-            for (double i = value; i < valueMax; i += interval)
-            {
-                temp += "-";
-            }
-            temp += "> " + valueMax;
-            Console.WriteLine(temp);
-        }
-
         public void ModifierParametre()
         {
-            bool continuer = true;
-            int interval = 100;
-            
-            Console.WriteLine("Eau produite par cycle : ");
-            AfficheSlideBar(productionMin, energieProduite, productionMax, interval);
-
-            while (continuer)
-            {
-                
-
-
-               // if (key == ConsoleKey.RightArrow)
-                {
-                    energieProduite += interval;
-                    if (energieProduite >= productionMax) energieProduite = productionMax;
-                }
-               // if (key == ConsoleKey.LeftArrow)
-                {
-                    energieProduite -= interval;
-                    if (energieProduite < productionMin) energieProduite = productionMin;
-                }
-                //if (key == ConsoleKey.Escape)
-                {
-                    continuer = false;
-                }
-                
-                Console.WriteLine("Eau produite par cycle : ");
-                AfficheSlideBar(productionMin, energieProduite, productionMax, interval);
-
-            }
+            // Réglage fait depuis l'interface Unity (curseurs de la fenêtre d'information).
         }
+
     }
 }

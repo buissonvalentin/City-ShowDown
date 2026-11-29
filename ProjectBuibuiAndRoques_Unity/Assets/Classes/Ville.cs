@@ -1,525 +1,469 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading;
 
 namespace ProjectRoquesAndBuiBui
 {
+    /// <summary>
+    /// État et règles d'une ville. La simulation avance par tours (un tour = un mois) :
+    /// le jeu appelle <see cref="Tour"/> à intervalle régulier, les tests l'appellent directement.
+    /// Tous les chiffres viennent de <see cref="Equilibrage"/> et du <see cref="Catalogue"/>.
+    /// </summary>
     public class Ville
     {
-        private float argent;
-        private float revenu;
-        private int population;
-        private int populationAisee;
-        private int populationMoyenne;
-        private int populationOuvriere;
-        private int personneChomage;
-        int eauRestante;
-        int energieRestante;
-        int nourritureRestante;
-        private int personneChomageAisee;
-        private int personneChomageMoyenne;
-        private int personneChomageOuvriere;
-        private int capaciteLogementAisee;
-        private int capaciteLogementMoyenne;
-        private int capaciteLogementOuvriere;
-        private float eauConsommeParPersonne;
-        private float energieConsommeParPersonne;
-        private float attractivite;//entre 0 et 100
-        private float culture;//entre 0 et 100
-        private float bonheur;//entre 0 et 100
-        private float bonheurAisee;//entre 0 et 100
-        private float bonheurOuvriere;//entre 0 et 100
-        private float bonheurMoyenne;//entre 0 et 100   
-        private float coefImpotAisee;
-        private float coefImpotMoyenne;
-        private float coefImpotOuvriere;
-        private float coefImpotEntreprise;
-        private float impotParCycle;
-        private float depenseParCycle;
-        private float energieConsomme;
-        private float eauConsomme;
-        private int nourritureConsomme;
-        private float energieProduite;
-        private float eauProduite;
-        private float nourritureProduite;
-        private int capaciteLogement;
-        private int quotaPointBonus;
-        private Marche marcheFinancier;
-        private List<Amenagement> amenagements;
-        private List<Bonus> bonus;
-        private List<Legislation> loisExistante;
-        private Terrain map;
+        // Emplacement de la route qui relie la ville au reste du monde.
+        public const int SortieX = 0;
+        public const int SortieY = 41;
+
+        // Noms des bonus (servent de clé dans l'interface)
+        public const string BonusTheShow = "The Show";
+        public const string BonusEcole = "Réforme de l'école";
+        public const string BonusAideDeficit = "Aide de l'UE";
+        public const string BonusAideVersement = "Aide de l'UE 2";
+        public const string BonusRessources = "Les ressources ne sont plus un problème";
+
+        float argent;
+        float revenu;
+        int population;
+        int populationAisee;
+        int populationMoyenne;
+        int populationOuvriere;
+        int personneChomage;
+        int personneChomageAisee;
+        int personneChomageMoyenne;
+        int personneChomageOuvriere;
+        int capaciteLogement;
+        int capaciteLogementAisee;
+        int capaciteLogementMoyenne;
+        int capaciteLogementOuvriere;
+        float attractivite;      // entre 0 et 100
+        float culture;           // entre 0 et 100
+        float bonheur;           // entre 0 et 100
+        float bonheurAisee;
+        float bonheurMoyenne;
+        float bonheurOuvriere;
+        float coefImpotAisee;    // taux en %
+        float coefImpotMoyenne;
+        float coefImpotOuvriere;
+        float coefImpotEntreprise;
+        float energieConsomme;
+        float eauConsomme;
+        int nourritureConsomme;
+        float energieProduite;
+        float eauProduite;
+        float nourritureProduite;
+        float bonheurTransports;
+        int quotaPointBonus;
+        int numeroTour;
         int tempsRestant;
         bool jeuEnPause;
+        bool plafondMairieAnnonce;
+        List<Amenagement> amenagements;
+        List<Bonus> bonus;
+        List<Legislation> loisExistante;
+        List<Defi> defis;
+        Terrain map;
 
-        public Ville(float argent, float attractivite, float bonheur, int taille, float valEau, float valElectricite, float eauConsommeParPersonne, float energieConsommeParPersonne)
+        /// <summary>Message destiné au fil d'actualités du joueur (défi remporté, alerte...).</summary>
+        public event Action<string> Actualite;
+
+        public Ville(float argent, int taille) : this()
         {
             this.argent = argent;
-            this.eauConsommeParPersonne = eauConsommeParPersonne;
-            this.energieConsommeParPersonne = energieConsommeParPersonne;
-            this.population = 0;
-            this.capaciteLogement = 0;
-            this.attractivite = attractivite;
-            this.bonheur = 50;
-            this.bonheurAisee = 50;
-            this.bonheurMoyenne = 50;
-            this.bonheurOuvriere = 50;
-            this.coefImpotAisee = 1;
-            this.coefImpotMoyenne = 1;
-            this.coefImpotOuvriere = 1;
-            this.coefImpotEntreprise = 1;
-            this.populationAisee = 0;
-            this.populationMoyenne = 0;
-            this.populationOuvriere = 0;
-            this.revenu = 0;
-            this.culture = 0;
-            this.impotParCycle = 0;
-            this.depenseParCycle = 0;
-            amenagements = new List<Amenagement>();
-            bonus = new List<Bonus>();
             map = new Terrain(taille);
-            loisExistante = new List<Legislation>();
-            marcheFinancier = new Marche(valElectricite, valEau);
-            CreationListeBonus();
-            CreationListeLoi();
-            jeuEnPause = true;
-            quotaPointBonus = 10;
         }
 
+        /// <summary>Constructeur sans paramètre, utilisé par le chargement des sauvegardes.</summary>
         public Ville()
         {
             amenagements = new List<Amenagement>();
-            bonus = new List<Bonus>();
-            loisExistante = new List<Legislation>();
-            //marcheFinancier = new Marche(valElectricite, valEau);
-            CreationListeBonus();
-            CreationListeLoi();
+            bonus = CreerListeBonus();
+            loisExistante = CreerListeLois();
+            defis = Defi.CreerListe();
+            bonheur = 50;
+            bonheurAisee = 50;
+            bonheurMoyenne = 50;
+            bonheurOuvriere = 50;
+            coefImpotAisee = Equilibrage.ImpotAiseeDepart;
+            coefImpotMoyenne = Equilibrage.ImpotMoyenneDepart;
+            coefImpotOuvriere = Equilibrage.ImpotOuvriereDepart;
+            coefImpotEntreprise = Equilibrage.ImpotEntrepriseDepart;
+            quotaPointBonus = Equilibrage.PointsBonusDepart;
             jeuEnPause = true;
-            quotaPointBonus = 10;
-
         }
 
-        public void LoadData()
+        /// <summary>Crée la ville de départ d'une partie, avec sa route de sortie déjà posée.</summary>
+        public static Ville NouvellePartie(ConfigPartie config)
         {
-            int tailleTemp = map.Taille;
-            map = new Terrain(tailleTemp);
-            foreach(Amenagement a in amenagements)
-            {
-                for (int i = a.PosY; i < a.PosY + a.Taille; i++)
-                {
-                    for (int j = a.PosX; j < a.PosX + a.Taille; j++)
-                    {
-                        map.Carte[i, j] = a;
-                    }
-                }
-
-            }
+            Ville v = new Ville(config.ArgentDepart, Equilibrage.TailleCarte);
+            Route sortie = new Route("Route", 0, 1, SortieX, SortieY, true);
+            v.PlacerUnAmenagement(sortie);
+            v.tempsRestant = config.DureeSecondes;
+            v.Mode = config.Mode;
+            return v;
         }
 
-        public override string ToString()
-        {
-            return "Argent : " + argent + "\nRevenu : " + revenu + "\nPopulation : " + population + "\nPopulation aisée : " + populationAisee + "\nPopulation moyenne : " + populationMoyenne + "\nPopulation ouvrière : " + populationOuvriere + "\nCapacité Logement : " + capaciteLogement + "\nCulture : " + culture + "\nAttractivité : " + attractivite + "\nEau Consomme : " + eauConsomme + "\nEnergie Consomme : " + energieConsomme + "\nBonheur : " + bonheur + "\nPersonne chômage : " + personneChomage + "\nNourriture : " + nourritureConsomme + "\nCoef Impot Aisée : " + coefImpotAisee;
-        }  
+        #region Listes de départ
 
-        bool PeutAjouterAmenagement(Amenagement a)
+        static List<Bonus> CreerListeBonus()
         {
-            if (a.Prix <= argent)
+            int duree = Equilibrage.DureeBonusTours;
+            return new List<Bonus>
             {
-                amenagements.Add(a);
-                argent -= a.Prix;
-                return true;
-            }
-            else
+                new Bonus(BonusTheShow, duree, "Organisation d'un évènement mondialement connu : +20 % d'attractivité", 2),
+                new Bonus(BonusEcole, duree, "Intensification des programmes scolaires : +20 % de culture", 1),
+                new Bonus(BonusAideDeficit, duree, "Les déficits sont absorbés par l'UE", 1),
+                new Bonus(BonusAideVersement, duree, "L'UE débloque de l'argent pour vous aider à faire vos réformes", 2),
+                new Bonus(BonusRessources, duree, "L'UE vous fournit les ressources nécessaires à la survie de votre ville", 2),
+            };
+        }
+
+        static List<Legislation> CreerListeLois()
+        {
+            ClasseSocial tous = ClasseSocial.tous;
+            return new List<Legislation>
             {
-                //Console.SetCursorPosition(25, 0);
-                Console.WriteLine("Vous n'avez pas assez d'argent");
-                return false;
-            }
+                new Legislation("Tri des déchets", "Collecte sélective et recyclage dans toute la ville.",
+                    false, 150000, 3000, new LoiSociale(1.03f), new LoiEconomique(2f, tous)),
+                new Legislation("Augmentation de la TVA", "Une taxe de plus sur tout ce qui se vend en ville.",
+                    false, 100000, 0, new LoiEconomique(60f, tous), new LoiSociale(0.93f)),
+                new Legislation("Transports gratuits", "Bus et tramways gratuits pour tous les habitants.",
+                    false, 300000, 8000, new LoiSociale(1.06f), new LoiEconomique(25f, tous)),
+                new Legislation("Subventions culturelles", "La ville finance associations, festivals et spectacles.",
+                    false, 250000, 10000, new LoiCulturel(1.25f), new LoiEconomique(10f, tous)),
+                new Legislation("Campagne touristique", "De la publicité partout pour faire venir les visiteurs.",
+                    false, 400000, 12000, new LoiTourisme(1.25f), new LoiCulturel(0.92f)),
+                new Legislation("Travail le dimanche", "Les commerces et les usines tournent sept jours sur sept.",
+                    false, 80000, 0, new LoiEconomique(40f, tous), new LoiSociale(0.95f)),
+                new Legislation("Semaine de quatre jours", "Un jour de repos en plus pour tout le monde.",
+                    false, 200000, 0, new LoiSociale(1.08f), new LoiEconomique(45f, tous)),
+                new Legislation("Taxe de séjour", "Chaque visiteur paie pour dormir en ville.",
+                    false, 60000, 0, new LoiEconomique(20f, tous), new LoiTourisme(0.85f)),
+                new Legislation("Programme scolaire renforcé", "Plus d'heures de cours et plus de devoirs.",
+                    false, 300000, 15000, new LoiCulturel(1.30f), new LoiSociale(0.98f)),
+                new Legislation("Zones piétonnes", "Le centre-ville est rendu aux promeneurs.",
+                    false, 350000, 5000, new LoiTourisme(1.12f), new LoiEconomique(6f, tous)),
+                new Legislation("Impôt sur la fortune", "Les plus riches contribuent davantage.",
+                    false, 120000, 0, new LoiEconomique(300f, ClasseSocial.aisee), new LoiSociale(0.97f)),
+            };
+        }
+
+        #endregion
+
+        #region Construction et destruction
+
+        /// <summary>
+        /// Achète l'aménagement et le pose sur la carte à sa position (PosX, PosY).
+        /// </summary>
+        /// <returns>Faux si la ville n'a pas assez d'argent ou si la place est prise ; rien n'est alors modifié.</returns>
+        public bool PlacerUnAmenagement(Amenagement a)
+        {
+            if (a.Prix > argent) return false;
+            if (!map.VerifierPlace(a)) return false;
+            argent -= a.Prix;
+            amenagements.Add(a);
+            map.PlacerUnBatiment(a, this);
+            return true;
         }
 
         public void SupprimerAmenagement(Amenagement a)
         {
-            if (a is Logement)
-            {
-                RetirerLogement((a as Logement));
-            }
+            if (a == null) return;
             map.SupprimerBatiment(a);
             amenagements.Remove(a);
+            map.RecalculerConnexions(amenagements);
+            CalculLogements();
         }
 
-        public bool PlacerUnAmenagement(Amenagement a)
+        /// <summary>
+        /// Reconstruit la carte à partir de la liste des aménagements (après un chargement).
+        /// </summary>
+        public void LoadData()
         {
-            bool temp;
-            if (temp = PeutAjouterAmenagement(a))
+            int taille = map != null && map.Taille > 0 ? map.Taille : Equilibrage.TailleCarte;
+            map = new Terrain(taille);
+            foreach (Amenagement a in amenagements)
             {
-                map.PlacerUnBatiment(a, this);
+                for (int i = a.PosY; i < a.PosY + a.Taille && i < taille; i++)
+                    for (int j = a.PosX; j < a.PosX + a.Taille && j < taille; j++)
+                        map.Carte[i, j] = a;
             }
-            return temp;
+            map.RecalculerConnexions(amenagements);
+            CalculLogements();
         }
 
-        private void CreationListeLoi()
+        #endregion
+
+        #region Lois et bonus
+
+        /// <returns>Faux si la loi n'existe pas, est déjà active ou si la ville ne peut pas la payer.</returns>
+        public bool ActiverLegislation(string nomLoi)
         {
-            loisExistante.Add(new Legislation("Tris des déchets", "cette lois fait des choses", false, 50000, 1000, new LoiTourisme(1.1f), new LoiEconomique(0.24f, ClasseSocial.tous)));
+            Legislation l = TrouverLoi(nomLoi);
+            if (l == null || l.Active || l.PrixLoi > argent) return false;
+            l.Active = true;
+            argent -= l.PrixLoi;
+            return true;
         }
 
-        private void CreationListeBonus()
+        /// <returns>Faux si la loi n'existe pas, n'est pas active ou si la ville ne peut pas payer l'annulation.</returns>
+        public bool DesactiverLegislation(string nomLoi)
         {
-            bonus.Add(new Bonus("The Show", 8,"Organisation d'un évènement mondialement connu",2));
-            bonus.Add(new Bonus("Réforme de l'école", 8, "Intensification des programmes scolaires",1));
-            bonus.Add(new Bonus("Aide de l'UE", 8, "Les déficits sont absorbés par l'UE",1));
-            bonus.Add(new Bonus("Aide de l'UE 2", 2, "L'UE débloque de l'argent pour vous aider à faire vos réformes",2));
-            bonus.Add(new Bonus("Les ressources ne sont plus un problème", 8, "L'UE vous fournit les ressources nécessaires à la survie de votre ville",2));
+            Legislation l = TrouverLoi(nomLoi);
+            if (l == null || !l.Active || l.PrixAnnulation > argent) return false;
+            l.Active = false;
+            argent -= l.PrixAnnulation;
+            return true;
         }
 
-        public void ActiverLegislation(string nomLoi)
+        public Legislation TrouverLoi(string nomLoi)
         {
             foreach (Legislation l in loisExistante)
-            {
-                if (l.Nom == nomLoi && !l.Active)
-                {
-                    l.Active = true;
-                    argent -= l.PrixLoi;
-                }
-            }
-        }
-
-        public void DesactiverLegislation(string nomLoi)
-        {
-            foreach (Legislation l in loisExistante)
-            {
-                if (l.Nom == nomLoi && l.Active)
-                {
-                    l.Active = false;
-                    argent -= l.PrixAnnulation;
-                }
-            }
+                if (l.Nom == nomLoi) return l;
+            return null;
         }
 
         public bool ActiverBonus(string nomBonus)
         {
-            bool result = false;
-            foreach(Bonus b in bonus)
+            Bonus b = TrouverBonus(nomBonus);
+            if (b == null || b.Active || b.DureeBonus <= 0 || quotaPointBonus < b.CoutBonus) return false;
+            b.Active = true;
+            quotaPointBonus -= b.CoutBonus;
+            return true;
+        }
+
+        public Bonus TrouverBonus(string nomBonus)
+        {
+            foreach (Bonus b in bonus)
+                if (b.Nom == nomBonus) return b;
+            return null;
+        }
+
+        bool BonusActif(string nomBonus)
+        {
+            Bonus b = TrouverBonus(nomBonus);
+            return b != null && b.Active;
+        }
+
+        void DecompterBonus()
+        {
+            foreach (Bonus b in bonus)
             {
-                if(b.Nom==nomBonus && !b.Active)
+                if (!b.Active) continue;
+                b.DureeBonus--;
+                if (b.DureeBonus <= 0)
                 {
-                    if (quotaPointBonus >= b.CoutBonus)
-                    {
-                        result = true;
-                        b.Active = true;
-                        quotaPointBonus -= b.CoutBonus;
-                    }
+                    b.Active = false;
+                    Annoncer("Le bonus « " + b.Nom + " » est terminé.");
                 }
             }
-
-            return result;
         }
 
-        #region Méthode thread
-
-        public void EvolutionVariablesParTour()
-        {
-            while (true)
-            {
-                if (!jeuEnPause)
-                {
-                    CalculBureau();
-                    CalculRessourcesProduite();
-                    CalculerPopulation();
-                    CalculChomage();
-                    CalculRessourcesConsomme();
-                    CalculCulture();
-                    CalculAttractivite();
-                    CalculRevenu();
-                    argent += revenu;
-                    CalculBonheur();
-                    Thread.Sleep(30000);
-                }
-                else
-                {
-                    Thread.Sleep(100);
-                }
-
-            }
-        }
-
-        #region Calcul Revenu par tour
-
-        public void CalculRevenu()
-        {
-            int nombreCommercant = NombreCommercant();
-            revenu = 0;
-            foreach (Amenagement a in amenagements)
-            {
-                revenu -= CoutEntretien(a);
-                revenu -= CoutProduction(a);
-                if (a is Batiment && (a as Batiment).EstConnecte)
-                {
-                    revenu += ImpotEntreprise(a);
-                    if (a is Commercant)
-                        revenu += revenuCommercant((a as Commercant), nombreCommercant);
-                }
-
-
-            }
-            revenu -= CoutMensuelLoi();
-            revenu += VenteProduit();
-            revenu += ImpotParticulier();
-            int[] tab = { population, populationAisee, populationMoyenne, populationOuvriere };
-            foreach (Legislation a in loisExistante)
-            {
-                if (a.Active)
-                {
-                    if (a.Negative is LoiEconomique)
-                        revenu -= (a.Negative as LoiEconomique).CoutLoi(tab);
-                }
-            }
-            if(bonus[2].Active)
-            {
-                if (revenu < 0)
-                    revenu = 0;
-                VerificationDureeBonus(2);
-            }
-            if(bonus[3].Active)
-            {
-                revenu += 1200000;
-                VerificationDureeBonus(3);
-            }
-
-        }
-
-        private int NombreCommercant()
-        {
-            int nombreC = 0;
-            foreach (Amenagement a in amenagements)
-            {
-                if (a is Commercant)
-                {
-                    nombreC += (a as Commercant).Niveau;
-                }
-            }
-            return nombreC;
-        }
-
-        private float revenuCommercant(Commercant commerce, int nombreCommercant)
-        {
-            float constante = Math.Min(population / nombreCommercant, 200 * commerce.Niveau) * (float)bonheur / 100;//Nombre d'acheteur
-            float multiplicateur = 0;
-            if (commerce.PrixVente <= commerce.PrixOptimal)
-                multiplicateur = 30;
-            else
-                multiplicateur = -(30 / 9100) * commerce.PrixVente + 300000 / 9100;
-            float revenu = constante * 30 * multiplicateur;
-            return revenu;
-        }
-
-        private int CoutEntretien(Amenagement batisse)
-        {
-            int revenu = 0;
-            if (batisse is Bureau)
-            {
-                if ((batisse as Bureau).MinOccupation > (batisse as Bureau).PlacesOccupees)
-                    revenu += (batisse as Bureau).CoutMensuel * ((batisse as Bureau).MinOccupation - (batisse as Bureau).PlacesOccupees);
-
-            }
-            else if (batisse is Logement)
-            {
-                if ((batisse as Logement).MinOccupation > (batisse as Logement).OccupationActuelle)
-                    revenu += (batisse as Logement).CoutMensuel;
-            }
-            else
-            {
-                if (!(batisse is Route))
-                    revenu += (batisse as Batiment).CoutMensuel;
-            }
-            return revenu;
-        }
-
-        private float CoutProduction(Amenagement batisse)
-        {
-            float depense = 0;
-            if (batisse is CompagnieEau)
-            {
-                depense += (batisse as CompagnieEau).EauProduite * 1.5f;
-            }
-            else if (batisse is CompagnieElectricite)
-                depense += (batisse as CompagnieElectricite).EnergieProduite * 0.10f;
-            else if (batisse is CompagnieTransport)
-                depense += (batisse as CompagnieTransport).NombreTransport * 200;
-            else if (batisse is Primaire)
-                depense += (batisse as Primaire).NourritureProduite * 520;
-            return depense;
-        }
-
-        private float CoutMensuelLoi()
-        {
-            float depense = 0;
-            foreach (Legislation a in loisExistante)
-            {
-                if (a.Active)
-                    depense += a.CoutMensuel;
-            }
-            return depense;
-        }
-
-        private float CalculRevenu(Amenagement batisse)
-        {
-            //(batisse as Commercant).ProduitVendu = (batisse as Commercant).PrixOptimal / Math.Sqrt(1);//Trouver équation produit vendu
-            float recette = 0;
-            if (batisse is Bureau)
-                recette += (batisse as Bureau).PlacesOccupees * (float)(batisse as Bureau).PrixLocation;
-            else if (batisse is Usine)
-                recette += 15000 * (float)(batisse as Usine).CoefOccupation;
-            else if (batisse is Commercant)
-                recette += (float)(batisse as Commercant).ProduitVendu * (batisse as Commercant).PrixVente * 0.2f;
-            else if (batisse is CompagnieTransport)
-                recette += (batisse as CompagnieTransport).PrixTransport * (batisse as CompagnieTransport).Frequentation;
-            return recette;
-        }
-
-        private float ImpotEntreprise(Amenagement batisse)
-        {
-            float recette = 0;
-            if (batisse is Bureau)
-                recette += (batisse as Bureau).PlacesOccupees * 1500 * (float)coefImpotEntreprise;
-            if (batisse is Usine)
-                recette += ((batisse as Usine).NbrEmployeActuelOuvriere + (batisse as Usine).NbrEmployeActuelMoyenne + (batisse as Usine).NbrEmployeActuelAise) * 100;
-            if (batisse is Commercant)
-                recette += ((batisse as Commercant).NbrEmployeActuelAise + (batisse as Commercant).NbrEmployeActuelMoyenne + (batisse as Commercant).NbrEmployeActuelOuvriere) * 100;
-            return recette;
-        }
-
-        private float ImpotParticulier()
-        {
-            float recette = 0;
-            recette += (populationAisee - personneChomageAisee) * 850 * coefImpotAisee;
-            recette += (populationMoyenne - personneChomageMoyenne) * 350 * coefImpotMoyenne;
-            recette += (populationOuvriere - personneChomageOuvriere) * 150 * coefImpotOuvriere;
-            return recette;
-        }
-
-        
-        private float VenteProduit()
-        {
-            float recette = 0;
-            //Vente énergie
-            recette += (energieProduite - energieRestante) * marcheFinancier.Electricite;
-            energieRestante = 0;
-            //Vente Eau
-            recette += (eauProduite - eauRestante) * marcheFinancier.Eau;
-            eauRestante = 0;
-            //Vente Nourriture
-            recette += (nourritureProduite - nourritureRestante) * 570;
-            nourritureRestante = 0;
-            return recette;
-
-        }
         #endregion
 
-        private void CalculUtilisationProduction()
-        {
-            eauRestante = Convert.ToInt32(eauConsomme);
-            energieRestante = Convert.ToInt32(energieConsomme);
-            nourritureRestante = nourritureConsomme;
-            foreach (Amenagement a in amenagements)
-            {
-                if (a is CompagnieEau)
-                    eauRestante = (a as CompagnieEau).EauUtilisee(eauRestante);
-                if (a is CompagnieElectricite)
-                    energieRestante = (a as CompagnieElectricite).EnergieUtilisee(energieRestante);
-                if (a is Primaire)
-                    nourritureRestante = (a as Primaire).NourritureUtilisee(nourritureRestante);
-            }
+        #region Tour de simulation
 
+        /// <summary>
+        /// Fait avancer la ville d'un tour (un mois) : population, emploi, ressources,
+        /// culture, attractivité, bonheur, puis finances et défis.
+        /// </summary>
+        public void Tour()
+        {
+            numeroTour++;
+            map.RecalculerConnexions(amenagements);
+            CalculLogements();
+            CalculBureaux();
+            CalculerPopulation();
+            CalculChomage();
+            CalculRessourcesConsomme();
+            CalculRessourcesProduite();
+            CalculCulture();
+            CalculAttractivite();
+            CalculBonheur();
+            CalculRevenu();
+            argent += revenu;
+            DecompterBonus();
+            VerifierDefis();
         }
 
-        private void CalculChomage()
+        void Annoncer(string message)
         {
-            int nombreEmployeAisee = 0;
-            int nombreEmployeeMoyenne = 0;
-            int nombreEmployeeOuvriere = 0;
-            int populationAiseeRestante = populationAisee;
-            int populationMoyenneRestante = populationMoyenne;
-            int populationOuvriereRestante = populationOuvriere;
+            Action<string> abonne = Actualite;
+            if (abonne != null) abonne(message);
+        }
+
+        #endregion
+
+        #region Logements et population
+
+        public void CalculLogements()
+        {
+            capaciteLogementAisee = 0;
+            capaciteLogementMoyenne = 0;
+            capaciteLogementOuvriere = 0;
             foreach (Amenagement a in amenagements)
             {
-                if (a is IEmployable)
+                Logement l = a as Logement;
+                if (l == null || !l.EstConnecte) continue;
+                if (l.Classe == ClasseSocial.ouvriere) capaciteLogementOuvriere += l.CapaciteMax;
+                else if (l.Classe == ClasseSocial.moyenne) capaciteLogementMoyenne += l.CapaciteMax;
+                else capaciteLogementAisee += l.CapaciteMax;
+            }
+            capaciteLogement = capaciteLogementAisee + capaciteLogementMoyenne + capaciteLogementOuvriere;
+        }
+
+        /// <summary>Conservé pour compatibilité : la capacité est recalculée entièrement.</summary>
+        public void AjoutLogement(Logement l)
+        {
+            CalculLogements();
+        }
+
+        /// <summary>Vrai si une mairie reliée à la route administre la ville.</summary>
+        public bool AUneMairie
+        {
+            get
+            {
+                foreach (Amenagement a in amenagements)
+                    if (a is BatimentAdministratif && a.EstConnecte) return true;
+                return false;
+            }
+        }
+
+        void CalculerPopulation()
+        {
+            int avant = population;
+            // Place restante pour de nouveaux habitants tant que la ville n'a pas de mairie.
+            int plafond = AUneMairie ? int.MaxValue : Math.Max(0, Equilibrage.PopulationMaxSansMairie - avant);
+
+            populationAisee = EvolutionClasse(populationAisee, capaciteLogementAisee, bonheurAisee, Equilibrage.PartAisee, avant, ref plafond);
+            populationMoyenne = EvolutionClasse(populationMoyenne, capaciteLogementMoyenne, bonheurMoyenne, Equilibrage.PartMoyenne, avant, ref plafond);
+            populationOuvriere = EvolutionClasse(populationOuvriere, capaciteLogementOuvriere, bonheurOuvriere, Equilibrage.PartOuvriere, avant, ref plafond);
+            population = populationAisee + populationMoyenne + populationOuvriere;
+
+            if (!AUneMairie && population >= Equilibrage.PopulationMaxSansMairie && !plafondMairieAnnonce)
+            {
+                plafondMairieAnnonce = true;
+                Annoncer("La ville ne peut plus grandir sans mairie : construisez-en une et reliez-la à la route.");
+            }
+        }
+
+        /// <summary>
+        /// Nouvelle population d'une classe : des arrivées si elle est heureuse et qu'il reste des logements,
+        /// des départs si elle est malheureuse ou si ses logements ont disparu.
+        /// </summary>
+        int EvolutionClasse(int pop, int capacite, float bonheurClasse, float part, int populationTotale, ref int plafond)
+        {
+            // Plus de logement : les habitants en trop partent tout de suite.
+            if (pop > capacite) pop = capacite;
+
+            if (bonheurClasse < Equilibrage.BonheurExode)
+                pop -= (int)Math.Ceiling(pop * Equilibrage.TauxExode);
+            else if (bonheurClasse < Equilibrage.BonheurDepart)
+                pop -= (int)Math.Ceiling(pop * Equilibrage.TauxDepart);
+            else if (bonheurClasse >= Equilibrage.BonheurMinPourArriver)
+            {
+                // L'élan va de 0 (bonheur tout juste suffisant) à 1 (ville très heureuse).
+                float elan = Math.Min(1f, (bonheurClasse - Equilibrage.BonheurMinPourArriver) / (Equilibrage.BonheurArriveeMax - Equilibrage.BonheurMinPourArriver));
+                float attrait = 0.75f + attractivite / 200f;
+                float flux = Equilibrage.ArriveesDeBase * (0.5f + 0.5f * elan) + populationTotale * Equilibrage.TauxArriveeMax * elan;
+                int candidats = (int)(flux * part * attrait);
+                int arrivees = Math.Max(0, Math.Min(candidats, capacite - pop));
+                // Le plafond porte sur la population totale : chaque classe servie réduit la place restante.
+                arrivees = Math.Min(arrivees, Math.Max(0, plafond));
+                if (plafond != int.MaxValue) plafond -= arrivees;
+                pop += arrivees;
+            }
+            return Math.Max(0, pop);
+        }
+
+        #endregion
+
+        #region Bureaux et emploi
+
+        /// <summary>
+        /// Les entreprises s'installent dans les bureaux si la ville est heureuse et peu taxée.
+        /// </summary>
+        void CalculBureaux()
+        {
+            float envie = 0.5f * bonheur + 0.5f * (100f - 0.1f * coefImpotEntreprise * coefImpotEntreprise);
+            envie = Math.Max(0f, Math.Min(100f, envie)) / 100f;
+            foreach (Amenagement a in amenagements)
+            {
+                Bureau b = a as Bureau;
+                if (b == null) continue;
+                int cible = b.EstConnecte && population > 0 ? (int)Math.Round(b.MaxPlacesDisponible * envie) : 0;
+                int ecart = cible - b.PlacesOccupees;
+                if (ecart > 0) b.PlacesOccupees += (int)Math.Ceiling(ecart * Equilibrage.VitesseInstallationBureau);
+                else if (ecart < 0) b.PlacesOccupees += (int)Math.Floor(ecart * Equilibrage.VitesseInstallationBureau);
+                b.PlacesDisponible = b.MaxPlacesDisponible - b.PlacesOccupees;
+                b.CoefInstallation = envie;
+            }
+        }
+
+        /// <summary>Part des postes que les entreprises acceptent d'ouvrir, selon leur taux d'imposition.</summary>
+        public float FacteurEmbauche
+        {
+            get
+            {
+                float exces = Math.Max(0f, coefImpotEntreprise - Equilibrage.SeuilImpotEntreprise);
+                return Math.Max(0f, 1f - exces * Equilibrage.EmbauchePerdueParPointImpot);
+            }
+        }
+
+        void CalculChomage()
+        {
+            int resteAisee = populationAisee;
+            int resteMoyenne = populationMoyenne;
+            int resteOuvriere = populationOuvriere;
+            float embauche = FacteurEmbauche;
+
+            foreach (Amenagement a in amenagements)
+            {
+                IEmployable e = a as IEmployable;
+                if (e != null)
                 {
-
-
-
-                    if (populationAiseeRestante > (a as IEmployable).NbrEmployeMaxAise)
+                    if (!a.EstConnecte)
                     {
-                        (a as IEmployable).NbrEmployeActuelAise = (a as IEmployable).NbrEmployeMaxAise;
-                        populationAiseeRestante -= (a as IEmployable).NbrEmployeActuelAise;
-                        (a as IEmployable).CoefOccupation = 1 * (a as IEmployable).NbrEmployeMaxAise / ((a as IEmployable).NbrEmployeMaxAise + (a as IEmployable).NbrEmployeMaxMoyenne + (a as IEmployable).NbrEmployeMaxOuvriere);//Occupation de 1 * la proportion d'employés aisée
-
+                        e.NbrEmployeActuelAise = 0;
+                        e.NbrEmployeActuelMoyenne = 0;
+                        e.NbrEmployeActuelOuvriere = 0;
+                        e.CoefOccupation = 0;
+                        continue;
                     }
-                    else if (populationAiseeRestante > 0)
-                    {
-                        (a as IEmployable).NbrEmployeActuelAise = populationAiseeRestante;
-                        populationAiseeRestante = 0;
-                        (a as IEmployable).CoefOccupation = ((a as IEmployable).NbrEmployeActuelAise / (a as IEmployable).NbrEmployeMaxAise) * (a as IEmployable).NbrEmployeMaxAise / ((a as IEmployable).NbrEmployeMaxAise + (a as IEmployable).NbrEmployeMaxMoyenne + (a as IEmployable).NbrEmployeMaxOuvriere);
-                    }
-                    else
-                    {
-                        (a as IEmployable).CoefOccupation = 0;
-                        (a as IEmployable).NbrEmployeActuelAise = 0;
-                    }
-                    if (populationMoyenneRestante > (a as IEmployable).NbrEmployeMaxMoyenne)
-                    {
-                        (a as IEmployable).NbrEmployeActuelMoyenne = (a as IEmployable).NbrEmployeMaxMoyenne;
-                        populationMoyenneRestante -= (a as IEmployable).NbrEmployeActuelMoyenne;
-                        (a as IEmployable).CoefOccupation += 1 * (a as IEmployable).NbrEmployeMaxMoyenne / ((a as IEmployable).NbrEmployeMaxAise + (a as IEmployable).NbrEmployeMaxMoyenne + (a as IEmployable).NbrEmployeMaxOuvriere);
-
-                    }
-                    else if (populationMoyenneRestante > 0)
-                    {
-                        (a as IEmployable).NbrEmployeActuelMoyenne = populationMoyenneRestante;
-                        populationMoyenneRestante = 0;
-                        (a as IEmployable).CoefOccupation += ((a as IEmployable).NbrEmployeActuelMoyenne / (a as IEmployable).NbrEmployeMaxAise) * (a as IEmployable).NbrEmployeMaxAise / ((a as IEmployable).NbrEmployeMaxAise + (a as IEmployable).NbrEmployeMaxMoyenne + (a as IEmployable).NbrEmployeMaxOuvriere);
-                    }
-                    else
-                    {
-                        (a as IEmployable).NbrEmployeActuelMoyenne = 0;
-                    }
-                    if (populationOuvriereRestante > (a as IEmployable).NbrEmployeMaxOuvriere)
-                    {
-                        (a as IEmployable).NbrEmployeActuelOuvriere = (a as IEmployable).NbrEmployeMaxOuvriere;
-                        populationOuvriereRestante -= (a as IEmployable).NbrEmployeActuelOuvriere;
-                        (a as IEmployable).CoefOccupation += 1 * (a as IEmployable).NbrEmployeActuelOuvriere / ((a as IEmployable).NbrEmployeMaxAise + (a as IEmployable).NbrEmployeMaxMoyenne + (a as IEmployable).NbrEmployeMaxOuvriere);
-
-                    }
-                    else if (populationOuvriereRestante > 0)
-                    {
-                        (a as IEmployable).NbrEmployeActuelOuvriere = populationOuvriereRestante;
-                        populationOuvriereRestante = 0;
-                        (a as IEmployable).CoefOccupation += ((a as IEmployable).NbrEmployeActuelOuvriere / (a as IEmployable).NbrEmployeMaxAise) * (a as IEmployable).NbrEmployeMaxAise / ((a as IEmployable).NbrEmployeMaxAise + (a as IEmployable).NbrEmployeMaxMoyenne + (a as IEmployable).NbrEmployeMaxOuvriere);
-                    }
-                    else
-                    {
-                        (a as IEmployable).NbrEmployeActuelOuvriere = 0;
-                    }
-
-                    nombreEmployeAisee += (a as IEmployable).NbrEmployeActuelAise;
-                    nombreEmployeeMoyenne += (a as IEmployable).NbrEmployeActuelMoyenne;
-                    nombreEmployeeOuvriere += (a as IEmployable).NbrEmployeActuelOuvriere;
-
+                    e.NbrEmployeActuelAise = Math.Min(resteAisee, (int)(e.NbrEmployeMaxAise * embauche));
+                    e.NbrEmployeActuelMoyenne = Math.Min(resteMoyenne, (int)(e.NbrEmployeMaxMoyenne * embauche));
+                    e.NbrEmployeActuelOuvriere = Math.Min(resteOuvriere, (int)(e.NbrEmployeMaxOuvriere * embauche));
+                    resteAisee -= e.NbrEmployeActuelAise;
+                    resteMoyenne -= e.NbrEmployeActuelMoyenne;
+                    resteOuvriere -= e.NbrEmployeActuelOuvriere;
+                    int postes = e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere;
+                    int occupes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
+                    e.CoefOccupation = postes > 0 ? (float)occupes / postes : 0f;
+                    continue;
                 }
 
+                Bureau b = a as Bureau;
+                if (b != null && b.EstConnecte)
+                {
+                    resteAisee -= Math.Min(resteAisee, b.EmploisAises);
+                    resteMoyenne -= Math.Min(resteMoyenne, b.EmploisMoyens);
+                }
             }
-            personneChomageAisee = populationAisee - nombreEmployeAisee;
-            personneChomageMoyenne = populationMoyenne - nombreEmployeeMoyenne;
-            personneChomageOuvriere = populationOuvriere - nombreEmployeeOuvriere;
-            personneChomage = personneChomageAisee + personneChomageMoyenne + personneChomageOuvriere;
+
+            personneChomageAisee = resteAisee;
+            personneChomageMoyenne = resteMoyenne;
+            personneChomageOuvriere = resteOuvriere;
+            personneChomage = resteAisee + resteMoyenne + resteOuvriere;
         }
+
+        #endregion
+
+        #region Ressources
 
         public void CalculRessourcesConsomme()
         {
-            nourritureConsomme = population;
-            energieConsomme = population * energieConsommeParPersonne;
-            eauConsomme = population * eauConsommeParPersonne;
+            nourritureConsomme = (int)(population * Equilibrage.NourritureParHabitant);
+            energieConsomme = population * Equilibrage.EnergieParHabitant;
+            eauConsomme = population * Equilibrage.EauParHabitant;
         }
 
         public void CalculRessourcesProduite()
@@ -530,447 +474,285 @@ namespace ProjectRoquesAndBuiBui
 
             foreach (Amenagement a in amenagements)
             {
-                if (a is CompagnieEau && (a as Entreprise).estFonctionnel())
-                {
-                    eauProduite += (a as CompagnieEau).EauProduite;
-                }
-                if (a is CompagnieElectricite && (a as Entreprise).estFonctionnel())
-                {
-                    energieProduite += (a as CompagnieElectricite).EnergieProduite;
-                }
-                if (a is Primaire && (a as Primaire).estFonctionnel())
-                {
-                    nourritureProduite += (a as Primaire).NourritureProduite;
-                }
+                if (!a.EstConnecte) continue;
+                if (a is CompagnieEau) eauProduite += (a as CompagnieEau).EauProduite;
+                else if (a is CompagnieElectricite) energieProduite += (a as CompagnieElectricite).EnergieProduite;
+                else if (a is Primaire) nourritureProduite += (a as Primaire).NourritureProduite;
             }
         }
 
-        private void CalculBonheur()
+        /// <summary>Part du besoin couverte par la production, entre 0 et 1 (1 s'il n'y a aucun besoin).</summary>
+        static float Couverture(float produit, float besoin)
         {
-            if (population > 0)
+            if (besoin <= 0) return 1f;
+            return Math.Max(0f, Math.Min(1f, produit / besoin));
+        }
+
+        /// <summary>
+        /// Résultat financier d'une ressource : vente aux habitants, surplus bradé à l'export, moins le coût de production.
+        /// </summary>
+        static float BilanRessource(float produit, float besoin, float cout, float prix, float export)
+        {
+            float vendu = Math.Min(produit, besoin);
+            float surplus = produit - vendu;
+            return vendu * prix + surplus * export - produit * cout;
+        }
+
+        #endregion
+
+        #region Culture, attractivité, bonheur
+
+        float CoefficientLois<T>() where T : Loi
+        {
+            float coef = 1f;
+            foreach (Legislation l in loisExistante)
             {
-                bonheur = 0;
-                //Bonheur en fonction de la nourriture
-                if (nourritureConsomme > population || bonus[4].Active)//La population ne veut pas gâcher
-                    bonheur += 20;
-                else if (nourritureConsomme < population / 2)
-                    bonheur += 0;
-                else
-                    bonheur += 40 * (float)nourritureConsomme / Math.Max((float)population, 1) - 20;
-                //Bonheur en fonction de l'eau
-                if (eauProduite > eauConsomme || bonus[4].Active)//La population ne veut pas gâcher
-                    bonheur += 15;
-                else if (eauProduite < eauConsomme / 2)
-                    bonheur += 0;
-                else
-                    bonheur += 30 * (eauProduite / Math.Max(eauConsomme, 1)) - 15;
-                //Bonheur en fonction de l'electricité
-                if (energieProduite > energieConsomme || bonus[4].Active)//La population ne veut pas gâcher
-                    bonheur += 10;
-                else if (energieProduite == 0)
-                    bonheur += 0;
-                else
-                    bonheur += 10 * (energieProduite / Math.Max(energieConsomme, 1));
-                //Bonheur en fonction la culture
-                VerificationDureeBonus(4);
-                bonheur += culture * 0.15f;
-                //Bonheur en fonction la culture
-                bonheur += attractivite * 0.05f;
-                foreach (Legislation a in loisExistante)
-                {
-                    if (a.Active)
-                    {
-                        if (a.Negative is LoiSociale)
-                        {
-                            bonheur = bonheur * a.Negative.Coef;//Si la loi a un effet bénéfique
-                        }
-                        if (a.Positive is LoiSociale)
-                            bonheur = bonheur * a.Positive.Coef;
-                    }
-                }
-                CalculBonheurParClasse();
+                if (!l.Active) continue;
+                if (l.Positive is T) coef *= l.Positive.Coef;
+                if (l.Negative is T) coef *= l.Negative.Coef;
             }
-            else
+            return coef;
+        }
+
+        void CalculCulture()
+        {
+            int niveau = 0;
+            foreach (Amenagement a in amenagements)
+                if (a is Culture && a.EstConnecte) niveau += (a as Culture).NiveauCulture;
+
+            // Un point de culture couvre un certain nombre d'habitants.
+            float besoin = (population + Equilibrage.HabitantsParPointDeCulture) / (float)Equilibrage.HabitantsParPointDeCulture;
+            culture = 100f * Math.Min(1f, niveau / besoin);
+            culture *= CoefficientLois<LoiCulturel>();
+            if (BonusActif(BonusEcole)) culture *= 1.2f;
+            culture = Math.Max(0f, Math.Min(100f, culture));
+        }
+
+        void CalculAttractivite()
+        {
+            float sommeCoef = 0;
+            int compteur = 0;
+            int niveauTourisme = 0;
+            foreach (Amenagement a in amenagements)
+            {
+                Batiment b = a as Batiment;
+                if (b == null || !b.EstConnecte) continue;
+                // Les bâtiments neutres (logements...) gardent le coefficient par défaut, supérieur à 1.
+                if (b.CoefAttractivite <= 1f)
+                {
+                    sommeCoef += b.CoefAttractivite;
+                    compteur++;
+                }
+                if (b is Tourisme) niveauTourisme += (b as Tourisme).ImpactTourisme;
+            }
+
+            // Moitié de la note : l'allure générale de la ville (usines et fermes la tirent vers le bas).
+            float allure = compteur > 0 ? sommeCoef / compteur : 0f;
+            // Autre moitié : assez de lieux touristiques pour la taille de la ville.
+            float besoin = (population + Equilibrage.HabitantsParPointDeTourisme) / (float)Equilibrage.HabitantsParPointDeTourisme;
+            float tourisme = Math.Min(1f, niveauTourisme / besoin);
+
+            attractivite = 50f * allure + 50f * tourisme;
+            attractivite *= CoefficientLois<LoiTourisme>();
+            if (BonusActif(BonusTheShow)) attractivite *= 1.2f;
+            attractivite = Math.Max(0f, Math.Min(100f, attractivite));
+        }
+
+        /// <summary>Fréquentation des transports en commun : recette nette et bonheur apporté.</summary>
+        float CalculTransports()
+        {
+            float bilan = 0;
+            float usagersServis = 0;
+            float demandeTotale = population * Equilibrage.PartDesHabitantsUsagers;
+            float demandeRestante = demandeTotale;
+            foreach (Amenagement a in amenagements)
+            {
+                CompagnieTransport t = a as CompagnieTransport;
+                if (t == null) continue;
+                t.Frequentation = 0;
+                if (!t.EstConnecte) continue;
+                float interet = Math.Max(0f, 1f - t.PrixTransport / Equilibrage.PrixTicketMax);
+                float capacite = t.NombreTransport * t.CapaciteTransport * Equilibrage.TrajetsParPlaceEtParTour;
+                float usagers = Math.Min(capacite, demandeRestante * interet);
+                t.Frequentation = (int)usagers;
+                demandeRestante -= usagers;
+                usagersServis += usagers;
+                bilan += usagers * t.PrixTransport - t.NombreTransport * Equilibrage.CoutParVehicule;
+            }
+            bonheurTransports = demandeTotale > 0 ? Equilibrage.BonheurTransportMax * Math.Min(1f, usagersServis / demandeTotale) : 0f;
+            return bilan;
+        }
+
+        void CalculBonheur()
+        {
+            if (population <= 0)
             {
                 bonheur = 50;
                 bonheurAisee = 50;
                 bonheurMoyenne = 50;
                 bonheurOuvriere = 50;
+                return;
             }
 
+            bool ressourcesOffertes = BonusActif(BonusRessources);
+            float couvNourriture = ressourcesOffertes ? 1f : Couverture(nourritureProduite, nourritureConsomme);
+            float couvEau = ressourcesOffertes ? 1f : Couverture(eauProduite, eauConsomme);
+            float couvEnergie = ressourcesOffertes ? 1f : Couverture(energieProduite, energieConsomme);
+
+            float services = Equilibrage.PoidsNourriture * couvNourriture
+                + Equilibrage.PoidsEau * couvEau
+                + Equilibrage.PoidsEnergie * couvEnergie
+                + Equilibrage.PoidsCulture * culture / 100f
+                + Equilibrage.PoidsAttractivite * attractivite / 100f
+                + bonheurTransports;
+            bool penurieGrave = couvNourriture < Equilibrage.SeuilPenurieGrave || couvEau < Equilibrage.SeuilPenurieGrave;
+            float coefLois = CoefficientLois<LoiSociale>();
+
+            bonheurAisee = BonheurClasse(services, populationAisee, personneChomageAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, coefLois, penurieGrave);
+            bonheurMoyenne = BonheurClasse(services, populationMoyenne, personneChomageMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, coefLois, penurieGrave);
+            bonheurOuvriere = BonheurClasse(services, populationOuvriere, personneChomageOuvriere, coefImpotOuvriere, Equilibrage.SeuilImpotOuvriere, coefLois, penurieGrave);
+
+            bonheur = (populationAisee * bonheurAisee + populationMoyenne * bonheurMoyenne + populationOuvriere * bonheurOuvriere) / population;
         }
 
-        private void CalculBonheurParClasse()
+        static float BonheurClasse(float services, int pop, int chomeurs, float tauxImpot, float seuilImpot, float coefLois, bool penurieGrave)
         {
-            if (coefImpotAisee != 1)
-            {
-                int test = 0;
-            }
-            bonheurAisee = bonheur + 15 * (1 - (coefImpotAisee / 100));
+            float emploi = pop > 0 ? 1f - (float)chomeurs / pop : 1f;
+            float b = services + Equilibrage.PoidsEmploi * emploi;
 
-            bonheurMoyenne = bonheur + 15 * (float)(1 - Math.Pow((coefImpotMoyenne / 100), 2));
-            bonheurOuvriere = bonheur + 15 * (float)(1 - Math.Pow(coefImpotOuvriere / 100, 3));
-            if (capaciteLogementAisee > populationAisee)
-                bonheurAisee += 20;
-            else if (capaciteLogementAisee < populationAisee * 0.90)
-                bonheurAisee += 0;
-            else if (capaciteLogementAisee < populationAisee * 0.5)
-                bonheurAisee = bonheurAisee * 0.5f;
+            if (tauxImpot > seuilImpot)
+                b -= (tauxImpot - seuilImpot) * Equilibrage.BonheurPerduParPointImpot;
             else
-                bonheurAisee += 200 * ((float)capaciteLogementAisee / Math.Max((float)populationAisee, 1)) - 180;
-            if (capaciteLogementMoyenne > populationMoyenne)
-                bonheurMoyenne += 20;
-            else if (capaciteLogementMoyenne < populationMoyenne * 0.85)
-                bonheurMoyenne += 0;
-            else if (capaciteLogementMoyenne < populationMoyenne * 0.5)
-                bonheurMoyenne = bonheurMoyenne * 0.5f;
-            else
-                bonheurMoyenne += 133.33f * ((float)capaciteLogementMoyenne / (float)Math.Max(populationMoyenne, 1)) - 113.33f;
-            if (capaciteLogementOuvriere > populationOuvriere)
-                bonheurOuvriere += 20;
-            else if (capaciteLogementOuvriere < populationOuvriere * 0.8)
-                bonheurOuvriere += 0;
-            else if (capaciteLogementOuvriere < populationOuvriere * 0.5)
-                bonheurOuvriere = bonheurOuvriere * 0.5f;
-            else
-                bonheurOuvriere += 100 * ((float)capaciteLogementOuvriere / (float)Math.Max(1, populationOuvriere)) - 80;
-            if (populationAisee != 0)
-                bonheurAisee = bonheurAisee * (1.15f - ((float)personneChomageAisee / (float)Math.Max(1, populationAisee)));
-            if (populationMoyenne != 0)
-                bonheurMoyenne = bonheurMoyenne * (1.15f - ((float)personneChomageMoyenne / (float)Math.Max(populationMoyenne, 1)));
-            if (populationOuvriere != 0)
-                bonheurOuvriere = bonheurOuvriere * (1.15f - ((float)personneChomageOuvriere / (float)Math.Max(populationOuvriere, 1)));
-            if (coefImpotAisee > 20)
-                bonheurAisee = bonheurAisee * 0.6f;
-            if (coefImpotMoyenne > 25)
-                bonheurMoyenne = bonheurMoyenne * 0.6f;
-            if (coefImpotOuvriere > 30)
-                bonheurOuvriere = bonheurOuvriere * 0.6f;
-            if (bonheurAisee > 100)
-                bonheurAisee = 100;
-            if (bonheurMoyenne > 100)
-                bonheurMoyenne = 100;
-            if (bonheurOuvriere > 100)
-                bonheurOuvriere = 100;
-            float proportionPopAisee = (float)populationAisee / (float)(population + 1);
-            float proportionPopMoyenne = (float)populationMoyenne / (float)(population + 1);
-            float proportionPopOuvriere = 1 - proportionPopAisee - proportionPopMoyenne;
-            CoefNegatifBonheur();
-            if (bonheurAisee < 0)
-                bonheurAisee = 0;
-            if (bonheurMoyenne < 0)
-                bonheurMoyenne = 0;
-            if (bonheurOuvriere < 0)
-                bonheurOuvriere = 0;
-            bonheur = proportionPopAisee * bonheurAisee + proportionPopMoyenne * bonheurMoyenne + proportionPopOuvriere * bonheurOuvriere;
+                b += Math.Min(Equilibrage.BonheurGagneImpotMax, (seuilImpot - tauxImpot) * Equilibrage.BonheurGagneParPointImpot);
+
+            b *= coefLois;
+            if (penurieGrave) b *= 0.5f;
+            return Math.Max(0f, Math.Min(100f, b));
         }
 
-        private void CoefNegatifBonheur()
+        #endregion
+
+        #region Finances
+
+        public void CalculRevenu()
         {
-            if (eauProduite < eauConsomme / 2 || nourritureProduite < nourritureProduite / 2)
-            {
-                bonheurAisee = 0;
-                bonheurMoyenne = 0;
-                bonheurOuvriere = 0;
-            }
-            else if (energieProduite < energieConsomme / 2 || culture < 30)
-            {
-                bonheurAisee = bonheurAisee * 0.6f;
-                bonheurMoyenne = bonheurMoyenne * 0.6f;
-                bonheurOuvriere = bonheurOuvriere * 0.6f;
-            }
-
-        }
-
-        private void CalculerPopulation()
-        {
-            int nombreArrivee = 0;
-            int capaciteLogementRestant = capaciteLogement - population;
-            if (capaciteLogementRestant < 0)
-                capaciteLogementRestant = 0;
-            if (bonheur >= 50)
-            {
-                if (population < 100)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 1, 50);
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                }
-                else if (population < 1000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 2, 50 + Convert.ToInt32(population * 0.3));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else if (population < 10000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 3, Convert.ToInt32(population * 0.2));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else if (population < 50000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 4, Convert.ToInt32(population * 0.08));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else if (population < 100000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 5, Convert.ToInt32(population * 0.05));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 6, Convert.ToInt32(population * 0.02));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-
-            }
-            if (bonheur > 70)
-            {
-                if (population < 100)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 1, 100);
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                }
-                else if (population < 1000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 2, 100 + Convert.ToInt32(population * 0.4));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else if (population < 10000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 3, Convert.ToInt32(population * 0.3));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else if (population < 50000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 4, Convert.ToInt32(population * 0.2));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else if (population < 100000)
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 5, Convert.ToInt32(population * 0.1));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-                else
-                {
-                    nombreArrivee = Math.Min(capaciteLogementRestant + 6, Convert.ToInt32(population * 0.05));
-                    populationAisee += Convert.ToInt32(nombreArrivee * 0.2);
-                    populationMoyenne += Convert.ToInt32(nombreArrivee * 0.5);
-                    populationOuvriere += Convert.ToInt32(nombreArrivee * 0.3);
-                }
-
-            }
-            else if (bonheur < 50 && bonheur > 30)
-            {
-
-                populationAisee = populationAisee * 18 / 19;
-                populationMoyenne = populationMoyenne * 24 / 25;
-                populationOuvriere = populationOuvriere * 24 / 25;
-
-            }
-            else if (bonheur < 30)
-            {
-
-                populationAisee = populationAisee * 14 / 16;
-                populationMoyenne = populationMoyenne * 15 / 16;
-                populationOuvriere = populationOuvriere * 15 / 16;
-
-            }
-            population = populationAisee + populationMoyenne + populationOuvriere;
-            CalculPopulationParClasse();
-        }
-
-        private void CalculPopulationParClasse()
-        {
-            if (bonheurAisee < 50 && bonheurAisee > 40)
-                populationAisee = populationAisee * 13 / 16;
-            else if (bonheurAisee < 40)
-                populationAisee = populationAisee * 3 / 4;
-            else if (bonheurAisee > 80)
-                populationAisee = populationAisee * 23 / 21;
-            if (bonheurMoyenne < 50 && bonheurMoyenne > 30)
-                populationMoyenne = populationMoyenne * 7 / 8;
-            else if (bonheurMoyenne < 30)
-                populationMoyenne = populationMoyenne * 5 / 7;
-            else if (bonheurMoyenne > 70)
-                populationMoyenne = populationMoyenne * 8 / 7;
-            if (bonheurOuvriere < 40 && bonheurOuvriere > 20)
-                populationOuvriere = populationOuvriere * 7 / 8;
-            else if (bonheurOuvriere < 20)
-                populationOuvriere = populationOuvriere * 3 / 4;
-            else if (bonheurOuvriere > 70)
-                populationOuvriere = populationOuvriere * 9 / 7;
-            population = populationOuvriere + populationMoyenne + populationAisee;
-        }
-
-        private void CalculAttractivite()
-        {
-            float sommeMultiplicateur = 0;
-            float coefMultiplicateur = 0;
-            attractivite = 0;//Repars de 0
-            int compteur = 0;
+            float total = 0;
+            int niveauxCommerce = 0;
             int niveauTourisme = 0;
             foreach (Amenagement a in amenagements)
             {
-                if (a is Batiment)
-                {
-                    if ((a as Batiment).CoefAttractivite != 1.1)//Vérifie que le bâtiment à un impact sur l'attractivité
-                    {
-                        sommeMultiplicateur += (a as Batiment).CoefAttractivite;//Somme les coefficients d'attractivité
-                        compteur++;
-                    }
-                    if (a is Tourisme)
-                    {
-                        niveauTourisme += (a as Tourisme).ImpactTourisme;//Somme l'impact des monuments sur le tourisme
-                    }
-                }
-            }
-            if (compteur != 0)
-                coefMultiplicateur = sommeMultiplicateur / compteur;//Récupère le coef d'attractivité de la ville en elle-même (chiffre compris entre 0 et 1)
-            attractivite = 50 * coefMultiplicateur;//Représente la moitié du pourcentage d'attractivité
-
-            //On considère qu'une ville est très attractive lorsqu'elle a un niveau de tourisme pour 500 habitants
-            float inter = ((population + 200) / 200);//On récupère le nombre de paquets de 500 habitants que l'on a et on a rajouté 500 pour les cas de début de partie
-            if (inter < niveauTourisme)//S'il y a plus d'un niveau de tourisme pour 500 habitants
-                attractivite += 50;//La ville est très attractive de ceux point de vue
-            else if (inter != 0)
-                attractivite += 50 * (niveauTourisme / inter);
-            foreach (Legislation a in loisExistante)
-            {
-                if (a.Active)
-                {
-                    if (a.Negative is LoiTourisme)
-                    {
-                        attractivite = a.Negative.Coef * attractivite;
-                    }
-                    if (a.Positive is LoiTourisme)
-                        attractivite = a.Positive.Coef * attractivite;
-                }
-            }
-            if(bonus[0].Active)
-            {
-                attractivite = attractivite * 1.2f;
-                VerificationDureeBonus(0);
+                if (!a.EstConnecte) continue;
+                if (a is Commercant) niveauxCommerce += Math.Max(1, a.Niveau);
+                if (a is Tourisme) niveauTourisme += (a as Tourisme).ImpactTourisme;
             }
 
-        }
-
-        /// <summary>
-        /// Diminue la durée de bonus et supprime le bonus si le temps est terminé
-        /// </summary>
-        /// <param name="positionBonus"></param>
-        private void VerificationDureeBonus(int positionBonus)
-        {
-            bonus[positionBonus].DureeBonus--;
-            if (bonus[positionBonus].DureeBonus <= 0)
-                bonus[positionBonus].Active = false;
-        }
-
-        private void CalculBureau()
-        {
-            float envieArrivee = 0;
             foreach (Amenagement a in amenagements)
             {
-                if (a is Bureau)
+                Batiment b = a as Batiment;
+                if (b == null) continue;
+
+                // L'entretien est dû même si le bâtiment n'est pas relié à la route.
+                total -= b.CoutMensuel;
+                if (!b.EstConnecte) continue;
+
+                IEmployable e = b as IEmployable;
+                if (e != null)
                 {
-                    envieArrivee = 1 / 2 * bonheur + 1 / 2 * (100 - 0.1f * (float)Math.Pow(coefImpotEntreprise, 2));
+                    int employes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
+                    total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise;
                 }
+
+                Bureau bureau = b as Bureau;
+                if (bureau != null)
+                    total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise);
+
+                Commercant commerce = b as Commercant;
+                if (commerce != null)
+                    total += RecetteCommerce(commerce, niveauxCommerce);
             }
+
+            // Impôts sur le revenu : seuls les habitants qui travaillent en paient.
+            total += (populationAisee - personneChomageAisee) * Equilibrage.SalaireAisee * coefImpotAisee / 100f;
+            total += (populationMoyenne - personneChomageMoyenne) * Equilibrage.SalaireMoyenne * coefImpotMoyenne / 100f;
+            total += (populationOuvriere - personneChomageOuvriere) * Equilibrage.SalaireOuvriere * coefImpotOuvriere / 100f;
+
+            // Eau, électricité, nourriture
+            total += BilanRessource(eauProduite, eauConsomme, Equilibrage.CoutEau, Equilibrage.PrixEau, Equilibrage.ExportEau);
+            total += BilanRessource(energieProduite, energieConsomme, Equilibrage.CoutEnergie, Equilibrage.PrixEnergie, Equilibrage.ExportEnergie);
+            total += BilanRessource(nourritureProduite, nourritureConsomme, Equilibrage.CoutNourriture, Equilibrage.PrixNourriture, Equilibrage.ExportNourriture);
+
+            total += CalculTransports();
+            total += niveauTourisme * Equilibrage.RecetteParPointDeTourisme * attractivite / 100f;
+
+            // Lois : coût fixe, puis recette ou dépense par habitant
+            int[] populations = { population, populationAisee, populationMoyenne, populationOuvriere };
+            foreach (Legislation l in loisExistante)
+            {
+                if (!l.Active) continue;
+                total -= l.CoutMensuel;
+                LoiEconomique gain = l.Positive as LoiEconomique;
+                if (gain != null) total += gain.CoutLoi(populations);
+                LoiEconomique perte = l.Negative as LoiEconomique;
+                if (perte != null) total -= perte.CoutLoi(populations);
+            }
+
+            if (BonusActif(BonusAideDeficit) && total < 0) total = 0;
+            if (BonusActif(BonusAideVersement)) total += Equilibrage.VersementAideUE;
+
+            revenu = total;
         }
 
-        private void CalculCulture()
+        float RecetteCommerce(Commercant commerce, int niveauxCommerce)
         {
-
-            culture = 0;//Repars de 0
-            int niveauCulture = 0;
-            foreach (Amenagement a in amenagements)
+            if (niveauxCommerce <= 0 || population <= 0)
             {
-                if (a is Culture)
-                {
-                    niveauCulture += (a as Culture).NiveauCulture;//Somme l'impact des monuments sur le tourisme
-                }
+                commerce.ProduitVendu = 0;
+                return 0f;
             }
-            //On considère qu'une ville est très attractive lorsqu'elle a un niveau de tourisme pour 500 habitants
-            float inter = ((population + 500) / 500);//On récupère le nombre de paquets de 500 habitants que l'on a et on a rajouté 500 pour les cas de début de partie
-            if (inter < niveauCulture)//S'il y a plus d'un niveau de tourisme pour 500 habitants
-                culture = 100;//La ville est très attractive de ceux point de vue
-            else if (inter != 0)
-                culture = 100 * (niveauCulture / inter);
-            if(bonus[1].Active)
-            {
-                culture = culture * 1.2f;
-                VerificationDureeBonus(1);
-            }
-
+            int niveau = Math.Max(1, commerce.Niveau);
+            // Les clients se répartissent entre les commerces ; un commerce ne peut en servir qu'un nombre limité.
+            float clients = Math.Min((float)population * niveau / niveauxCommerce, Equilibrage.ClientsMaxParNiveau * niveau) * bonheur / 100f;
+            // Au-delà du prix optimal, les clients se détournent.
+            float demande = 1f;
+            if (commerce.PrixVente > commerce.PrixOptimal)
+                demande = Math.Max(0f, 1f - (commerce.PrixVente - commerce.PrixOptimal) / commerce.PrixOptimal);
+            float ventes = clients * demande;
+            commerce.ProduitVendu = (int)ventes;
+            return ventes * commerce.PrixVente * Equilibrage.PartVilleCommerce;
         }
 
-        public void CalculLogements()
-        {
-            capaciteLogement = 0;
-            capaciteLogementAisee = 0;
-            capaciteLogementMoyenne = 0;
-            capaciteLogementOuvriere = 0;
-            foreach (Amenagement a in amenagements)
-            {
-                if (a is Logement && (a as Batiment).EstConnecte)
-                {
-                    Logement l = (Logement)a;
-                    if (l.Classe == ClasseSocial.ouvriere)
-                        capaciteLogementOuvriere += l.CapaciteMax;
-                    else if (l.Classe == ClasseSocial.moyenne)
-                        capaciteLogementMoyenne += l.CapaciteMax;
-                    else
-                        capaciteLogementAisee += l.CapaciteMax;
-                }
-            }
-            capaciteLogement = capaciteLogementAisee + capaciteLogementMoyenne + capaciteLogementOuvriere;
-        }
         #endregion
 
-        public void AjoutLogement(Logement l)
-        {
-            if (l.Classe == ClasseSocial.ouvriere)
-                capaciteLogementOuvriere += l.CapaciteMax;
-            else if (l.Classe == ClasseSocial.moyenne)
-                capaciteLogementMoyenne += l.CapaciteMax;
-            else
-                capaciteLogementAisee += l.CapaciteMax;
+        #region Défis et score
 
-            capaciteLogement += l.CapaciteMax;
+        void VerifierDefis()
+        {
+            foreach (Defi d in defis)
+            {
+                if (d.Remporte || !d.EstRempli(this)) continue;
+                d.Remporte = true;
+                d.TourRemporte = numeroTour;
+                Annoncer("Défi remporté : " + d.Nom + " !");
+            }
         }
 
-        private void RetirerLogement(Logement l)
+        public int NombreDefisRemportes
         {
-
-            if (l.Classe == ClasseSocial.ouvriere)
-                capaciteLogementOuvriere -= l.CapaciteMax;
-            else if (l.Classe == ClasseSocial.moyenne)
-                capaciteLogementMoyenne -= l.CapaciteMax;
-            else
-                capaciteLogementAisee -= l.CapaciteMax;
-
-            capaciteLogement -= l.CapaciteMax;
+            get
+            {
+                int n = 0;
+                foreach (Defi d in defis)
+                    if (d.Remporte) n++;
+                return n;
+            }
         }
+
+        public Score CalculerScore()
+        {
+            return Score.Calculer(this);
+        }
+
+        #endregion
 
         public void Play()
         {
@@ -982,507 +764,71 @@ namespace ProjectRoquesAndBuiBui
             jeuEnPause = true;
         }
 
-
-        #region Convertion
-
-        private int EssayerConvertirInt(string aConvertir)
+        public override string ToString()
         {
-            int aRetourner;
-            try
-            {
-                aRetourner = Convert.ToInt32(aConvertir);
-            }
-            catch
-            {
-                aRetourner = -1;
-            }
-            return aRetourner;
+            return "Argent : " + argent + "\nRevenu : " + revenu + "\nPopulation : " + population
+                + "\nPopulation aisée : " + populationAisee + "\nPopulation moyenne : " + populationMoyenne
+                + "\nPopulation ouvrière : " + populationOuvriere + "\nCapacité Logement : " + capaciteLogement
+                + "\nCulture : " + culture + "\nAttractivité : " + attractivite + "\nBonheur : " + bonheur
+                + "\nPersonne chômage : " + personneChomage;
         }
-
-        private bool EssayerConvertirBool(string aConvertir)
-        {
-            bool aRetourner;
-            try
-            {
-                aRetourner = Convert.ToBoolean(aConvertir);
-            }
-            catch
-            {
-                aRetourner = false;
-            }
-            return aRetourner;
-        }
-
-        private double EssayerConvertirDouble(string aConvertir)
-        {
-            double aRetourner;
-            try
-            {
-                aRetourner = Convert.ToDouble(aConvertir);
-            }
-            catch
-            {
-                aRetourner = -1;
-            }
-            return aRetourner;
-        }
-
-        #endregion
 
         #region Proprietes
 
-        public Terrain Map
+        public Terrain Map { get { return map; } set { map = value; } }
+        public List<Amenagement> Amenagements { get { return amenagements; } set { amenagements = value; } }
+        public List<Legislation> LoisExistantes { get { return loisExistante; } }
+        public List<Bonus> BonusExistant { get { return bonus; } }
+        public List<Defi> Defis { get { return defis; } }
+
+        public float Argent { get { return argent; } set { argent = value; } }
+        public float Revenu { get { return revenu; } set { revenu = value; } }
+        public float Attractivite { get { return attractivite; } set { attractivite = value; } }
+        public float Culture { get { return culture; } set { culture = value; } }
+        public float Bonheur { get { return bonheur; } set { bonheur = value; } }
+        public float BonheurAisee { get { return bonheurAisee; } set { bonheurAisee = value; } }
+        public float BonheurMoyenne { get { return bonheurMoyenne; } set { bonheurMoyenne = value; } }
+        public float BonheurOuvriere { get { return bonheurOuvriere; } set { bonheurOuvriere = value; } }
+
+        public int Population { get { return population; } set { population = value; } }
+        public int PopulationAisee { get { return populationAisee; } set { populationAisee = value; } }
+        public int PopulationMoyenne { get { return populationMoyenne; } set { populationMoyenne = value; } }
+        public int PopulationOuvriere { get { return populationOuvriere; } set { populationOuvriere = value; } }
+
+        public int PersonneChomage { get { return personneChomage; } set { personneChomage = value; } }
+        public int PersonneChomageAisee { get { return personneChomageAisee; } set { personneChomageAisee = value; } }
+        public int PersonneChomageMoyenne { get { return personneChomageMoyenne; } set { personneChomageMoyenne = value; } }
+        public int PersonneChomageOuvriere { get { return personneChomageOuvriere; } set { personneChomageOuvriere = value; } }
+
+        public int CapaciteLogement { get { return capaciteLogement; } set { capaciteLogement = value; } }
+        public int CapaciteLogementAisee { get { return capaciteLogementAisee; } set { capaciteLogementAisee = value; } }
+        public int CapaciteLogementMoyenne { get { return capaciteLogementMoyenne; } set { capaciteLogementMoyenne = value; } }
+        public int CapaciteLogementOuvriere { get { return capaciteLogementOuvriere; } set { capaciteLogementOuvriere = value; } }
+
+        public float EnergieConsomme { get { return energieConsomme; } set { energieConsomme = value; } }
+        public float EauConsomme { get { return eauConsomme; } set { eauConsomme = value; } }
+        public int NourritureConsomme { get { return nourritureConsomme; } set { nourritureConsomme = value; } }
+        public float EnergieProduite { get { return energieProduite; } set { energieProduite = value; } }
+        public float EauProduite { get { return eauProduite; } set { eauProduite = value; } }
+        public float NourritureProduite { get { return nourritureProduite; } set { nourritureProduite = value; } }
+
+        /// <summary>Taux d'impôt en pourcentage, borné entre 0 et 100.</summary>
+        public float CoefImpotAisee { get { return coefImpotAisee; } set { coefImpotAisee = Borner(value); } }
+        public float CoefImpotMoyenne { get { return coefImpotMoyenne; } set { coefImpotMoyenne = Borner(value); } }
+        public float CoefImpotOuvriere { get { return coefImpotOuvriere; } set { coefImpotOuvriere = Borner(value); } }
+        public float CoefImpotEntreprise { get { return coefImpotEntreprise; } set { coefImpotEntreprise = Borner(value); } }
+
+        static float Borner(float taux)
         {
-            get { return map; }
-            set { map = value; }
+            return Math.Max(0f, Math.Min(100f, taux));
         }
 
-        public List<Amenagement> Amenagements {
-            get { return amenagements; }
-            set { amenagements = value; }
-        }
-
-        public float Attractivite
-        {
-            get
-            {
-                return attractivite;
-            }
-
-            set
-            {
-                attractivite = value;
-            }
-        }
-
-        public float Bonheur
-        {
-            get
-            {
-                return bonheur;
-            }
-
-            set
-            {
-                bonheur = value;
-            }
-        }
-
-        public float Culture
-        {
-            get
-            {
-                return culture;
-            }
-
-            set
-            {
-                culture = value;
-            }
-        }
-
-        public int Population
-        {
-            get
-            {
-                return population;
-            }
-
-            set
-            {
-                population = value;
-            }
-        }
-
-        public float Revenu
-        {
-            get
-            {
-                return revenu;
-            }
-
-            set
-            {
-                revenu = value;
-            }
-        }
-
-        public float Argent
-        {
-            get
-            {
-                return argent;
-            }
-
-            set
-            {
-                argent = value;
-            }
-        }
-
-        public float CoefImpotAisee
-        {
-            get
-            {
-                return coefImpotAisee;
-            }
-
-            set
-            {
-                coefImpotAisee = value;
-                if (coefImpotAisee < 0) coefImpotAisee = 0;
-                if (coefImpotAisee > 100) coefImpotAisee = 100;
-            }
-        }
-
-        public float CoefImpotMoyenne
-        {
-            get
-            {
-                return coefImpotMoyenne;
-            }
-
-            set
-            {
-                coefImpotMoyenne = value;
-                if (coefImpotMoyenne < 0) coefImpotMoyenne = 0;
-                if (coefImpotMoyenne > 100) coefImpotMoyenne = 100;
-            }
-        }
-
-        public float CoefImpotOuvriere
-        {
-            get
-            {
-                return coefImpotOuvriere;
-            }
-
-            set
-            {
-                coefImpotOuvriere = value;
-                if (coefImpotOuvriere < 0) coefImpotOuvriere = 0;
-                if (coefImpotOuvriere > 100) coefImpotOuvriere = 100;
-            }
-        }
-
-        public float CoefImpotEntreprise
-        {
-            get
-            {
-                return coefImpotEntreprise;
-            }
-
-            set
-            {
-                coefImpotEntreprise = value;
-                if (coefImpotEntreprise < 0) coefImpotEntreprise = 0;
-                if (coefImpotEntreprise > 100) coefImpotEntreprise = 100;
-            }
-        }
-
-        public float BonheurAisee
-        {
-            get
-            {
-                return bonheurAisee;
-            }
-
-            set
-            {
-                bonheurAisee = value;
-            }
-        }
-
-        public float BonheurOuvriere
-        {
-            get
-            {
-                return bonheurOuvriere;
-            }
-
-            set
-            {
-                bonheurOuvriere = value;
-            }
-        }
-
-        public float BonheurMoyenne
-        {
-            get
-            {
-                return bonheurMoyenne;
-            }
-
-            set
-            {
-                bonheurMoyenne = value;
-            }
-        }
-
-        public int PopulationAisee
-        {
-            get
-            {
-                return populationAisee;
-            }
-
-            set
-            {
-                populationAisee = value;
-            }
-        }
-
-        public int PopulationMoyenne
-        {
-            get
-            {
-                return populationMoyenne;
-            }
-
-            set
-            {
-                populationMoyenne = value;
-            }
-        }
-
-        public int PopulationOuvriere
-        {
-            get
-            {
-                return populationOuvriere;
-            }
-
-            set
-            {
-                populationOuvriere = value;
-            }
-        }
-
-        public int PersonneChomageAisee
-        {
-            get
-            {
-                return personneChomageAisee;
-            }
-
-            set
-            {
-                personneChomageAisee = value;
-            }
-        }
-
-        public int PersonneChomageMoyenne
-        {
-            get
-            {
-                return personneChomageMoyenne;
-            }
-
-            set
-            {
-                personneChomageMoyenne = value;
-            }
-        }
-
-        public int PersonneChomageOuvriere
-        {
-            get
-            {
-                return personneChomageOuvriere;
-            }
-
-            set
-            {
-                personneChomageOuvriere = value;
-            }
-        }
-
-        public int CapaciteLogementAisee
-        {
-            get
-            {
-                return capaciteLogementAisee;
-            }
-
-            set
-            {
-                capaciteLogementAisee = value;
-            }
-        }
-
-        public int CapaciteLogementMoyenne
-        {
-            get
-            {
-                return capaciteLogementMoyenne;
-            }
-
-            set
-            {
-                capaciteLogementMoyenne = value;
-            }
-        }
-
-        public int CapaciteLogementOuvriere
-        {
-            get
-            {
-                return capaciteLogementOuvriere;
-            }
-
-            set
-            {
-                capaciteLogementOuvriere = value;
-            }
-        }
-
-        public float EnergieConsomme
-        {
-            get
-            {
-                return energieConsomme;
-            }
-
-            set
-            {
-                energieConsomme = value;
-            }
-        }
-
-        public float EauConsomme
-        {
-            get
-            {
-                return eauConsomme;
-            }
-
-            set
-            {
-                eauConsomme = value;
-            }
-        }
-
-        public int NourritureConsomme
-        {
-            get
-            {
-                return nourritureConsomme;
-            }
-
-            set
-            {
-                nourritureConsomme = value;
-            }
-        }
-
-        public float EnergieProduite
-        {
-            get
-            {
-                return energieProduite;
-            }
-
-            set
-            {
-                energieProduite = value;
-            }
-        }
-
-        public float EauProduite
-        {
-            get
-            {
-                return eauProduite;
-            }
-
-            set
-            {
-                eauProduite = value;
-            }
-        }
-
-        public float NourritureProduite
-        {
-            get
-            {
-                return nourritureProduite;
-            }
-
-            set
-            {
-                nourritureProduite = value;
-            }
-        }
-
-        public int PersonneChomage
-        {
-            get
-            {
-                return personneChomage;
-            }
-
-            set
-            {
-                personneChomage = value;
-            }
-        }
-
-        public int CapaciteLogement
-        {
-            get
-            {
-                return capaciteLogement;
-            }
-
-            set
-            {
-                capaciteLogement = value;
-            }
-        }
-
-        public bool JeuEnPause
-        {
-            get
-            {
-                return jeuEnPause;
-            }
-
-            set
-            {
-                jeuEnPause = value;
-            }
-        }
-
-        public List<Legislation> LoisExistantes
-        {
-            get { return loisExistante; }
-        }
-
-        public List<Bonus> BonusExistant
-        {
-            get { return bonus; }
-        }
-
-        public int QuotaPointBonus
-        {
-            get
-            {
-                return quotaPointBonus;
-            }
-        }
-
-        public int TempsRestant
-        {
-            get
-            {
-                return tempsRestant;
-            }
-
-            set
-            {
-                tempsRestant = value;
-            }
-        }
+        /// <summary>Mode de jeu de la partie en cours.</summary>
+        public ModeDeJeu Mode { get; set; }
+        public bool JeuEnPause { get { return jeuEnPause; } set { jeuEnPause = value; } }
+        public int QuotaPointBonus { get { return quotaPointBonus; } set { quotaPointBonus = value; } }
+        public int NumeroTour { get { return numeroTour; } set { numeroTour = value; } }
+        public int TempsRestant { get { return tempsRestant; } set { tempsRestant = value; } }
 
         #endregion
     }

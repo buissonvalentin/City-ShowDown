@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -100,6 +100,10 @@ namespace ProjectRoquesAndBuiBui
                 placesDisponible = value;
             }
         }
+
+        /// <summary>Emplois offerts par les entreprises installées dans le bureau.</summary>
+        public int EmploisAises { get { return placesOccupees * Equilibrage.EmploisAisesParPlace; } }
+        public int EmploisMoyens { get { return placesOccupees * Equilibrage.EmploisMoyensParPlace; } }
 
         public override string ToString()
         {

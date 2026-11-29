@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -33,21 +33,10 @@ namespace ProjectRoquesAndBuiBui
         }
 
         public void PlacerUnBatiment(Amenagement a, Ville v)
-        {   
+        {
             PoserAmenagement(a);
-
-            if (a is Logement)
-            {
-                v.AjoutLogement((a as Logement));
-            }
-            if (a is Route)
-            {
-                VerifierConnectionToutLesBatiments(v.Amenagements);
-            }
-            else
-            {
-                VerifierConnectionBatiment(a);
-            }  
+            RecalculerConnexions(v.Amenagements);
+            v.CalculLogements();
         }
 
         public bool VerifierPlace(Amenagement a)
@@ -87,156 +76,83 @@ namespace ProjectRoquesAndBuiBui
             
             if (a != null)
             {
-                int id = a.IdAmenagement;
 
-                for (int i = Math.Max(0, a.PosY - a.Taille); i < Math.Min(taille, a.PosY + a.Taille); i++)
+                for (int i = Math.Max(0, a.PosY); i < Math.Min(taille, a.PosY + a.Taille); i++)
                 {
-                    for (int j = Math.Max(0, a.PosX - a.Taille); j < Math.Min(taille, a.PosX + a.Taille); j++)
+                    for (int j = Math.Max(0, a.PosX); j < Math.Min(taille, a.PosX + a.Taille); j++)
                     {
-                        if (carte[i, j] != null && carte[i, j].IdAmenagement == id) carte[i, j] = null;
+                        if (ReferenceEquals(carte[i, j], a)) carte[i, j] = null;
                     }
                 }
             }
             
         }
 
-        void VerifierConnectionBatiment(Amenagement a)
+        /// <summary>
+        /// Recalcule, pour tous les bâtiments, s'ils sont reliés à une sortie de la ville par la route.
+        /// Un seul parcours en largeur depuis les routes de sortie, puis un test d'adjacence par bâtiment.
+        /// </summary>
+        public void RecalculerConnexions(List<Amenagement> amenagements)
         {
-            /*
-            int gauche = Math.Max(a.PosX - 1, 0);
-            int droite = Math.Min(a.PosX + a.Taille, taille - 1);
-            int haut = Math.Max(a.PosY - 1, 0);
-            int bas = Math.Min(a.PosY + a.Taille, taille - 1);
-            for (int i = gauche; i <= droite; i++)
+            bool[,] routeReliee = new bool[taille, taille];
+            Queue<Route> aVisiter = new Queue<Route>();
+
+            foreach (Amenagement a in amenagements)
             {
-                for(int j = haut; j <= bas; j++)
+                Route r = a as Route;
+                if (r != null && r.EstSortie && DansLaCarte(r.PosY, r.PosX) && !routeReliee[r.PosY, r.PosX])
                 {
-                    if(!(j == a.PosX - 1 && i == a.PosY + a.Taille) && !(j == a.PosX - 1 && i == a.PosY - 1) && !(j == a.PosX + a.Taille && i == a.PosY + a.Taille) && !(j == a.PosX + a.Taille && i == a.PosY - 1))                  
-                    {
-                        if(carte[i, j] != null && carte[i, j] is Route)
-                        {
-                            Amenagement t = carte[i, j];
-                            bool connecte = PathFinding(new List<Route>(), new Queue<Route> ( new[]{(t as Route) }));
-                            if (connecte)
-                            {
-                                (a as Batiment).EstConnecte = true;
-                                return;
-                            }
-                            
-                        }
-                    }
+                    routeReliee[r.PosY, r.PosX] = true;
+                    aVisiter.Enqueue(r);
                 }
             }
 
-            (a as Batiment).EstConnecte = false;
-
-            */
-
-            if(a.PosX > 0)
+            int[] dy = { 0, 0, 1, -1 };
+            int[] dx = { 1, -1, 0, 0 };
+            while (aVisiter.Count > 0)
             {
-                for(int i = a.PosY; i < a.PosY + a.Taille; i++)
+                Route actuel = aVisiter.Dequeue();
+                for (int d = 0; d < 4; d++)
                 {
-                    if(carte[i, a.PosX - 1] != null && carte[i, a.PosX - 1] is Route)
-                    {
-                        Amenagement t = carte[i, a.PosX - 1];
-                        bool connecte = PathFinding(new List<Route>(), new Queue<Route>(new[] { (t as Route) }));
-                        if (connecte)
-                        {
-                            (a as Batiment).EstConnecte = true;
-                            return;
-                        }
-                    }
-                }
-            }
-            if (a.PosX + a.Taille < taille - 1)
-            {
-                for (int i = a.PosY ; i < a.PosY + a.Taille; i++)
-                {
-                    if (carte[i, a.PosX + a.Taille] != null && carte[i, a.PosX + a.Taille] is Route)
-                    {
-                        Amenagement t = carte[i, a.PosX + a.Taille];
-                        bool connecte = PathFinding(new List<Route>(), new Queue<Route>(new[] { (t as Route) }));
-                        if (connecte)
-                        {
-                            (a as Batiment).EstConnecte = true;
-                            return;
-                        }
-                    }
-                }
-            }
-            if (a.PosY > 0)
-            {
-                for (int i = a.PosX ; i < a.PosX + a.Taille; i++)
-                {
-                    if (carte[a.PosY - 1, i] != null && carte[a.PosY - 1, i] is Route)
-                    {
-                        Amenagement t = carte[a.PosY - 1, i];
-                        bool connecte = PathFinding(new List<Route>(), new Queue<Route>(new[] { (t as Route) }));
-                        if (connecte)
-                        {
-                            (a as Batiment).EstConnecte = true;
-                            return;
-                        }
-                    }
-                }
-            }
-            if (a.PosY + a.Taille< taille - 1)
-            {
-                for (int i = a.PosX ; i < a.PosX + a.Taille; i++)
-                {
-                    if (carte[a.PosY + a.Taille, i] != null && carte[a.PosY + a.Taille, i] is Route)
-                    {
-                        Amenagement t = carte[a.PosY + a.Taille, i];
-                        bool connecte = PathFinding(new List<Route>(), new Queue<Route>(new[] { (t as Route) }));
-                        if (connecte)
-                        {
-                            (a as Batiment).EstConnecte = true;
-                            return;
-                        }
-                    }
+                    int y = actuel.PosY + dy[d];
+                    int x = actuel.PosX + dx[d];
+                    if (!DansLaCarte(y, x) || routeReliee[y, x]) continue;
+                    Route voisine = carte[y, x] as Route;
+                    if (voisine == null) continue;
+                    routeReliee[y, x] = true;
+                    aVisiter.Enqueue(voisine);
                 }
             }
 
-            if(a is Batiment)
-                (a as Batiment).EstConnecte = false;
-        }
-
-        void VerifierConnectionToutLesBatiments(List<Amenagement> amenagements) {
-            foreach(Amenagement a in amenagements)
+            foreach (Amenagement a in amenagements)
             {
-                if((a is Batiment))
+                if (a is Route)
                 {
-                    VerifierConnectionBatiment(a); 
+                    a.EstConnecte = DansLaCarte(a.PosY, a.PosX) && routeReliee[a.PosY, a.PosX];
+                    continue;
                 }
+                a.EstConnecte = ToucheUneRouteReliee(a, routeReliee);
             }
         }
 
-        bool PathFinding(List<Route> routesbloquees, Queue<Route> routesachercher)
+        bool DansLaCarte(int y, int x)
         {
-            Route actuel = routesachercher.Dequeue();
-
-            if (actuel.EstSortie) return true;
-
-            foreach (Route r in AjoutRoutesAdjacentes(routesbloquees, actuel))
-            {
-                routesachercher.Enqueue(r);
-            }
-            routesbloquees.Add(actuel);
-
-            if (routesachercher.Count == 0) return false;
-            else return PathFinding(routesbloquees, routesachercher);
+            return y >= 0 && y < taille && x >= 0 && x < taille;
         }
 
-        List<Route> AjoutRoutesAdjacentes(List<Route> routesbloquees, Route r)
+        bool ToucheUneRouteReliee(Amenagement a, bool[,] routeReliee)
         {
-            List<Route> temp = new List<Route>();
-            if (r.PosX > 0 && carte[r.PosY, r.PosX - 1] is Route && !routesbloquees.Contains(carte[r.PosY, r.PosX - 1] as Route)) temp.Add(carte[r.PosY, r.PosX - 1] as Route);
-            if (r.PosY > 0 && carte[r.PosY - 1, r.PosX] is Route && !routesbloquees.Contains(carte[r.PosY - 1, r.PosX] as Route)) temp.Add(carte[r.PosY - 1, r.PosX] as Route);
-            if (r.PosX < taille - 1 && carte[r.PosY, r.PosX + 1] is Route && !routesbloquees.Contains(carte[r.PosY, r.PosX + 1] as Route)) temp.Add(carte[r.PosY, r.PosX + 1] as Route);
-            if (r.PosY < taille - 1 && carte[r.PosY + 1, r.PosX] is Route && !routesbloquees.Contains(carte[r.PosY + 1, r.PosX] as Route)) temp.Add(carte[r.PosY + 1, r.PosX] as Route);
-
-            return temp;
+            for (int i = a.PosY; i < a.PosY + a.Taille; i++)
+            {
+                if (DansLaCarte(i, a.PosX - 1) && routeReliee[i, a.PosX - 1]) return true;
+                if (DansLaCarte(i, a.PosX + a.Taille) && routeReliee[i, a.PosX + a.Taille]) return true;
+            }
+            for (int j = a.PosX; j < a.PosX + a.Taille; j++)
+            {
+                if (DansLaCarte(a.PosY - 1, j) && routeReliee[a.PosY - 1, j]) return true;
+                if (DansLaCarte(a.PosY + a.Taille, j) && routeReliee[a.PosY + a.Taille, j]) return true;
+            }
+            return false;
         }
-
     }
 }

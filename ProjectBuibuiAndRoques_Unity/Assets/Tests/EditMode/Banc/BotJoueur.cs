@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using ProjectRoquesAndBuiBui;
+using Regles = ProjectRoquesAndBuiBui.Equilibrage;
+
+namespace CityShowdown.Tests.Banc
+{
+    /// <summary>Façon de jouer d'un joueur simulé.</summary>
+    public class ProfilBot
+    {
+        public string Nom;
+        /// <summary>Nombre de bâtiments posés par tour : la limite d'un humain qui clique (les routes ne comptent pas).</summary>
+        public int ClicsParTour = 4;
+        /// <summary>Ajuste la production des compagnies au besoin, comme un joueur attentif.</summary>
+        public bool RegleProduction = true;
+        public bool ConstruitCulture = true;
+        public bool ConstruitTourisme = true;
+        public bool UtiliseLois = false;
+        public bool UtiliseBonus = false;
+        /// <summary>Points d'impôt ajoutés aux taux de départ des trois classes.</summary>
+        public float SupplementImpots = 0f;
+        /// <summary>Ne construit rien du tout.</summary>
+        public bool Inactif = false;
+
+        public static ProfilBot Inactifs() { return new ProfilBot { Nom = "Ne fait rien", Inactif = true }; }
+        public static ProfilBot Debutant() { return new ProfilBot { Nom = "Débutant", ClicsParTour = 2, RegleProduction = false, ConstruitCulture = false, ConstruitTourisme = false }; }
+        public static ProfilBot Moyen() { return new ProfilBot { Nom = "Joueur moyen", ClicsParTour = 3, RegleProduction = false }; }
+        public static ProfilBot Bon() { return new ProfilBot { Nom = "Bon joueur", ClicsParTour = 5, UtiliseBonus = true }; }
+        public static ProfilBot Expert() { return new ProfilBot { Nom = "Expert", ClicsParTour = 8, UtiliseBonus = true, UtiliseLois = true, SupplementImpots = 2f }; }
+        public static ProfilBot ImpotsPlus5() { return new ProfilBot { Nom = "Impôts +5 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 5f }; }
+        public static ProfilBot Fiscaliste() { return new ProfilBot { Nom = "Impôts +10 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 10f }; }
+        public static ProfilBot SansServices() { return new ProfilBot { Nom = "Sans culture ni tourisme", ClicsParTour = 5, UtiliseBonus = true, ConstruitCulture = false, ConstruitTourisme = false }; }
+    }
+
+    public class PointDeSuivi
+    {
+        public int Tour;
+        public int Population;
+        public float Argent;
+        public float Revenu;
+        public float Bonheur;
+    }
+
+    public class ResultatPartie
+    {
+        public ProfilBot Profil;
+        public ConfigPartie Config;
+        public Ville Ville;
+        public Score Score;
+        public int BatimentsConstruits;
+        public float ArgentMinimum = float.MaxValue;
+        public List<PointDeSuivi> Suivi = new List<PointDeSuivi>();
+    }
+
+    /// <summary>
+    /// Joueur simulé : il construit une ville rue par rue en suivant des priorités simples
+    /// (ressources, emplois, culture, logements). Il sert à mesurer l'équilibrage sans jouer à la main.
+    /// Il n'est pas optimal, mais il ressemble à un joueur méthodique limité par sa vitesse de clic.
+    /// </summary>
+    public class BotJoueur
+    {
+        const int ProfondeurMax = 10;      // profondeur constructible de chaque côté d'une rue
+        const float Reserve = 150000f;     // argent que le bot garde toujours de côté
+
+        class Rangee
+        {
+            public int Y;
+            public int CurseurHaut = 1;
+            public int CurseurBas = 1;
+            public bool Construite;
+        }
+
+        readonly Ville v;
+        readonly ProfilBot profil;
+        readonly List<Rangee> rangees = new List<Rangee>();
+        int clicsRestants;
+        int batimentsConstruits;
+        bool mairieConstruite;
+
+        public BotJoueur(Ville ville, ProfilBot profil)
+        {
+            v = ville;
+            this.profil = profil;
+            // Rues parallèles espacées de 22 cases, reliées par la colonne x = 0 où se trouve la sortie.
+            foreach (int y in new[] { Ville.SortieY, 63, 19, 85, 107 })
+                rangees.Add(new Rangee { Y = y });
+        }
+
+        public static ResultatPartie Jouer(ConfigPartie config, ProfilBot profil)
+        {
+            return Jouer(config, profil, config.NombreDeTours);
+        }
+
+        public static ResultatPartie Jouer(ConfigPartie config, ProfilBot profil, int nombreDeTours)
+        {
+            Ville ville = Ville.NouvellePartie(config);
+            BotJoueur bot = new BotJoueur(ville, profil);
+            ResultatPartie resultat = new ResultatPartie { Profil = profil, Config = config, Ville = ville };
+
+            ville.CoefImpotAisee += profil.SupplementImpots;
+            ville.CoefImpotMoyenne += profil.SupplementImpots;
+            ville.CoefImpotOuvriere += profil.SupplementImpots;
+
+            for (int tour = 1; tour <= nombreDeTours; tour++)
+            {
+                if (!profil.Inactif) bot.JouerTour(tour);
+                ville.Tour();
+                resultat.ArgentMinimum = Math.Min(resultat.ArgentMinimum, ville.Argent);
+                if (tour % 10 == 0 || tour == nombreDeTours)
+                    resultat.Suivi.Add(new PointDeSuivi { Tour = tour, Population = ville.Population, Argent = ville.Argent, Revenu = ville.Revenu, Bonheur = ville.Bonheur });
+            }
+
+            resultat.Score = ville.CalculerScore();
+            resultat.BatimentsConstruits = bot.batimentsConstruits;
+            return resultat;
+        }
+
+        void JouerTour(int tour)
+        {
+            clicsRestants = profil.ClicsParTour;
+
+            if (profil.UtiliseBonus && tour == 1)
+                v.ActiverBonus(Ville.BonusAideVersement);
+            if (profil.UtiliseBonus && tour == 60)
+            {
+                v.ActiverBonus(Ville.BonusTheShow);
+                v.ActiverBonus(Ville.BonusEcole);
+            }
+            if (profil.UtiliseLois && tour == 40)
+            {
+                // Une ville cultivée et heureuse peut se permettre une loi qui rapporte.
+                v.ActiverLegislation("Subventions culturelles");
+                v.ActiverLegislation("Travail le dimanche");
+            }
+
+            for (int garde = 0; garde < 40 && clicsRestants > 0; garde++)
+                if (!UneAction()) break;
+
+            if (profil.RegleProduction) ReglerProduction();
+        }
+
+        #region Priorités
+
+        /// <summary>Fait la construction la plus urgente. Faux s'il n'y a rien à faire ou pas assez d'argent.</summary>
+        bool UneAction()
+        {
+            int capacite = v.CapaciteLogement;
+            int cible = Math.Max(capacite, 100);
+            float partUtile = profil.RegleProduction ? 1f : 0.5f;   // sans réglage, une compagnie tourne à mi-régime
+
+            // 1. Eau, électricité, nourriture pour tous les logements
+            float eauMax = 0, energieMax = 0, nourritureMax = 0;
+            int postesAises = 0, postesMoyens = 0, postesOuvriers = 0;
+            int niveauCulture = 0, niveauTourisme = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                if (a is CompagnieEau) eauMax += (a as CompagnieEau).ProductionMax;
+                if (a is CompagnieElectricite) energieMax += (a as CompagnieElectricite).ProductionMax;
+                if (a is Primaire) nourritureMax += (a as Primaire).ProductionMax;
+                IEmployable e = a as IEmployable;
+                if (e != null)
+                {
+                    postesAises += e.NbrEmployeMaxAise;
+                    postesMoyens += e.NbrEmployeMaxMoyenne;
+                    postesOuvriers += e.NbrEmployeMaxOuvriere;
+                }
+                Bureau b = a as Bureau;
+                if (b != null)
+                {
+                    // Un bureau n'est jamais plein : on compte 80 % de ses places.
+                    postesAises += (int)(b.MaxPlacesDisponible * 0.8f) * Regles.EmploisAisesParPlace;
+                    postesMoyens += (int)(b.MaxPlacesDisponible * 0.8f) * Regles.EmploisMoyensParPlace;
+                }
+                if (a is Culture) niveauCulture += (a as Culture).NiveauCulture;
+                if (a is Tourisme) niveauTourisme += (a as Tourisme).ImpactTourisme;
+            }
+
+            float besoinEau = cible * Regles.EauParHabitant;
+            float besoinEnergie = cible * Regles.EnergieParHabitant;
+            float besoinNourriture = cible * Regles.NourritureParHabitant;
+
+            if (eauMax * partUtile < besoinEau) return Construire("Tous Allo");
+            if (energieMax * partUtile < besoinEnergie)
+                return Construire(besoinEnergie > 1500000f && v.Argent > 5000000f ? "Centrale à Charbon" : "Parc Eolienne");
+            if (nourritureMax * partUtile < besoinNourriture)
+                return Construire(besoinNourriture > 2500 && v.Argent > 2000000f ? "Ferme t'a Bouc Heu" : "Ferme Bio");
+
+            // 2. Mairie avant le plafond de population
+            if (!mairieConstruite && capacite > Regles.PopulationMaxSansMairie * 0.7f)
+            {
+                if (!Construire("Merry Chrismas")) return false;
+                mairieConstruite = true;
+                return true;
+            }
+
+            // 3. Un emploi pour chaque logement
+            if (postesOuvriers < v.CapaciteLogementOuvriere)
+                return Construire(v.Argent > 4000000f ? "Usine de Aime ST" : "Usine De recyclage");
+            if (postesMoyens < v.CapaciteLogementMoyenne)
+                return Construire(v.Argent > 3000000f ? "SuperMarché" : "Caffe");
+            if (postesAises < v.CapaciteLogementAisee)
+                return Construire(v.Argent > 5000000f ? "Moyen Bureau" : "Petit Bureau");
+
+            // 4. Culture et tourisme proportionnés à la ville
+            if (profil.ConstruitCulture)
+            {
+                float besoinCulture = (cible + Regles.HabitantsParPointDeCulture) / (float)Regles.HabitantsParPointDeCulture;
+                if (niveauCulture < besoinCulture * 0.8f)
+                    return Construire(v.Argent > 3000000f ? "Cinéma" : "Ecole");
+            }
+            if (profil.ConstruitTourisme)
+            {
+                float besoinTourisme = (cible + Regles.HabitantsParPointDeTourisme) / (float)Regles.HabitantsParPointDeTourisme;
+                if (niveauTourisme < besoinTourisme * 0.5f)
+                    return Construire(v.Argent > 6000000f ? "Le Buisson" : "Foret");
+            }
+
+            // 5. Des logements dès qu'il n'en reste plus assez de libres
+            int libres = capacite - v.Population;
+            if (libres < Math.Max(80, v.Population * 0.3f))
+                return ConstruireLogement();
+
+            return false;
+        }
+
+        bool ConstruireLogement()
+        {
+            int total = v.CapaciteLogement + 50;
+            float manqueAises = Regles.PartAisee * total - v.CapaciteLogementAisee;
+            float manqueMoyens = Regles.PartMoyenne * total - v.CapaciteLogementMoyenne;
+            float manqueOuvriers = Regles.PartOuvriere * total - v.CapaciteLogementOuvriere;
+            bool riche = v.Argent > 3000000f;
+
+            if (manqueOuvriers >= manqueMoyens && manqueOuvriers >= manqueAises)
+                return Construire(riche ? "Immeuble d'Ouvriers" : "Résidence Ouvrière");
+            if (manqueMoyens >= manqueAises)
+                return Construire(riche ? "Immeuble Moyenne" : "Résidence Moyenne");
+            return Construire(riche ? "Immeuble de Luxe" : "Maison Aisée");
+        }
+
+        /// <summary>Cale la production sur le besoin du tour suivant, compagnie après compagnie.</summary>
+        void ReglerProduction()
+        {
+            float populationPrevue = v.Population * 1.25f + 60f;
+            float eau = populationPrevue * Regles.EauParHabitant;
+            float energie = populationPrevue * Regles.EnergieParHabitant;
+            float nourriture = populationPrevue * Regles.NourritureParHabitant;
+
+            foreach (Amenagement a in v.Amenagements)
+            {
+                CompagnieEau ce = a as CompagnieEau;
+                if (ce != null)
+                {
+                    ce.EauProduite = (int)Math.Min(ce.ProductionMax, Math.Max(0f, eau));
+                    eau -= ce.EauProduite;
+                }
+                CompagnieElectricite cel = a as CompagnieElectricite;
+                if (cel != null)
+                {
+                    cel.EnergieProduite = (int)Math.Min(cel.ProductionMax, Math.Max(0f, energie));
+                    energie -= cel.EnergieProduite;
+                }
+                Primaire p = a as Primaire;
+                if (p != null)
+                {
+                    p.NourritureProduite = (int)Math.Min(p.ProductionMax, Math.Max(0f, nourriture));
+                    nourriture -= p.NourritureProduite;
+                }
+            }
+        }
+
+        #endregion
+
+        #region Construction
+
+        bool Construire(string nom)
+        {
+            Amenagement a = Catalogue.Creer(nom);
+            if (a.Prix > v.Argent - Reserve) return false;
+            if (a.Taille > ProfondeurMax) return false;
+
+            foreach (Rangee r in rangees)
+            {
+                bool haut = r.CurseurHaut <= r.CurseurBas;
+                int curseur = haut ? r.CurseurHaut : r.CurseurBas;
+                if (curseur + a.Taille > Regles.TailleCarte) continue;
+
+                ConstruireRue(r);
+                a.PosX = curseur;
+                a.PosY = haut ? r.Y - a.Taille : r.Y + 1;
+                if (!v.PlacerUnAmenagement(a)) return false;
+                if (haut) r.CurseurHaut += a.Taille; else r.CurseurBas += a.Taille;
+                clicsRestants--;
+                batimentsConstruits++;
+                return true;
+            }
+            return false;   // carte pleine
+        }
+
+        void ConstruireRue(Rangee r)
+        {
+            if (r.Construite) return;
+            r.Construite = true;
+            // Colonne de liaison jusqu'à la sortie, puis la rue elle-même.
+            int debut = Math.Min(r.Y, Ville.SortieY);
+            int fin = Math.Max(r.Y, Ville.SortieY);
+            for (int y = debut; y <= fin; y++) PoserRoute(0, y);
+            for (int x = 1; x < Regles.TailleCarte; x++) PoserRoute(x, r.Y);
+        }
+
+        void PoserRoute(int x, int y)
+        {
+            if (v.Map.RecupererAmenagement(y, x) != null) return;
+            v.PlacerUnAmenagement(Catalogue.Creer("Route", x, y));
+        }
+
+        #endregion
+    }
+}

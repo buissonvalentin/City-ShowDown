@@ -1,31 +1,28 @@
-﻿using Assets.Scripts.Others;
-using System.Collections;
-using System.Collections.Generic;
+using Assets.Scripts.Others;
 using UnityEngine;
-
+using ProjectRoquesAndBuiBui;
 
 public class Manager : MonoBehaviour {
 
     public GameObject game;
     Settings settings;
 
-	// Use this for initialization
-	void Start () {
-		
-	}
-	
-	// Update is called once per frame
-	void Update () {
-       
-	}
-
+    /// <summary>Mode choisi dans le menu principal, lu par le GameManager au lancement de la partie.</summary>
+    public static ConfigPartie ConfigChoisie;
 
     public void StartGame()
     {
-        // cacher menu 
+        StartGame(ConfigChoisie ?? ConfigPartie.Pour(ModeDeJeu.ContreLaMontre));
+    }
+
+    public void StartGame(ConfigPartie config)
+    {
+        ConfigChoisie = config;
+        // cacher menu
         // afficher game gameobject
-        GameObject.Find("MainMenu").SetActive(false);
-        game.SetActive(true);  
+        GameObject menuPrincipal = GameObject.Find("MainMenu");
+        if (menuPrincipal != null) menuPrincipal.SetActive(false);
+        game.SetActive(true);
     }
 
     public Settings Settings
@@ -34,7 +31,8 @@ public class Manager : MonoBehaviour {
         {
             if(settings == null)
             {
-                settings = SavesManager.LoadSettings();
+                // Premier lancement ou fichier illisible : réglages par défaut.
+                settings = SavesManager.LoadSettings() ?? new Settings();
             }
             return settings;
         }

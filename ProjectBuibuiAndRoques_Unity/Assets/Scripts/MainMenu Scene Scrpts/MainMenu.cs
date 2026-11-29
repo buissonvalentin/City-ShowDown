@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -17,7 +17,6 @@ public class MainMenu : MonoBehaviour {
 
     Transform boxGameMode;
     Transform boxMainMenu;
-    Transform boxMatchMaking;
     Transform boxLoadSaves;
     Transform boxSettings;
 
@@ -36,22 +35,24 @@ public class MainMenu : MonoBehaviour {
 
         partieSolo.onClick.AddListener(() =>
         {
-            FindObjectOfType<Manager>().StartGame();
+            // Le joueur choisit son mode solo (contre-la-montre, sprint, austérité, bac à sable).
+            ChoixModeBox.Ouvrir(transform, boxGameMode.gameObject);
         });
 
         partieMulti.onClick.AddListener(() =>
         {
-            if (FindObjectOfType<ServerManager>().Connect())
+            // Le multijoueur est à réécrire : l'ancien matchmaking ne peut plus se connecter.
+            if (!FindObjectOfType<ServerManager>().Connect())
             {
-                boxGameMode.gameObject.SetActive(true);
-                boxMatchMaking.gameObject.SetActive(true);
-            }            
+                LogBox journal = FindObjectOfType<LogBox>();
+                if (journal != null) journal.WriteLog("Le multijoueur n'est pas encore disponible.");
+            }
         });
 
         charger.onClick.AddListener(() =>
         {
             boxLoadSaves.gameObject.SetActive(true);
-            boxMainMenu.gameObject.SetActive(false); 
+            boxMainMenu.gameObject.SetActive(false);
         });
 
         parametres.onClick.AddListener(() =>
@@ -65,7 +66,7 @@ public class MainMenu : MonoBehaviour {
             string titre = "Attention";
             string content = "Voulez vous vraiment quitter le jeu ?";
             FindObjectOfType<MainMenu>().transform.Find("Prompt").GetComponent<PromptWindow>().OpenPrompt(LeaveGame, () => { }, titre, content);
-            
+
         });
     }
 
@@ -73,9 +74,4 @@ public class MainMenu : MonoBehaviour {
     {
         Application.Quit();
     }
-	
-	// Update is called once per frame
-	void Update () {
-		
-	}
 }
