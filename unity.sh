@@ -12,6 +12,7 @@ for i in $(seq 1 ${3:-150}); do
   sleep 4
   kill -0 $PID 2>/dev/null || break
   if [ -n "$2" ] && [ -f "$2" ]; then sleep 8; break; fi
+  if grep -q "Batchmode quit successfully invoked" "$LOG" 2>/dev/null; then sleep 5; break; fi
 done
 kill $PID 2>/dev/null
 grep -E "error CS|Exception|Compilation :|Inventaire|préparée|Décor" "$LOG" | sort -u | cut -c1-260 | head -30

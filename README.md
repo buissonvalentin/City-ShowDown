@@ -16,7 +16,9 @@ Projet de Sébastien Roques et Valentin Buisson (2018-2019), repris en 2026.
 | Dossier | Contenu |
 | --- | --- |
 | `Assets/Classes` | La simulation, sans dépendance à la scène : `Ville` (un tour = un mois = 15 s de jeu), `Catalogue` (caractéristiques de tous les bâtiments), `Equilibrage` (tous les réglages chiffrés), lois, bonus, défis, score, modes de jeu, état de sauvegarde. |
-| `Assets/Scripts` | Les scripts Unity : `GameManager` (cadence des tours, chrono, fin de partie), interface, caméra, placement des bâtiments, sauvegardes. |
+| `Assets/Scripts` | Les scripts Unity : `GameManager` (cadence des tours, chrono, fin de partie), `MouseRayCast` (pose, tracé des routes, démolition, caméra), sauvegardes. |
+| `Assets/Scripts/Game Scene Scripts/Interface` | Toute l'interface de la partie, construite par le code : `InterfaceJeu` (bandeau, alertes, menu de construction, panneaux, fiche bâtiment, écran de fin), `Tutoriel`, `Fiche` (textes qui décrivent les bâtiments), `UiRuntime` (thème et fabriques), `BanqueInterface` (police, icônes, photos, voitures). |
+| `Assets/Scripts/Game Scene Scripts/Vie` | Ce qui anime la ville : `Circulation` (voitures sur la grille des routes), `Habillage` (parcelles, fumée), `Ambiance` (course du soleil, fond sonore). |
 | `Assets/Tests/EditMode` | Tests unitaires de la simulation et banc d'équilibrage (`Banc/`). |
 | `Assets/Editor` | Outils du menu « City ShowDown » de l'éditeur. |
 
@@ -29,7 +31,10 @@ Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer u
 - **Score** : 1 point par habitant, 1 point par 20 000 en caisse, 1 point par 2 000 de revenu mensuel, 40 points par point de bonheur (à plein à partir de 2 000 habitants), 600 points par défi.
 - **Défis** : 1 000, 4 000 et 8 000 habitants, plein emploi, ville heureuse, trésor public, capitale culturelle, destination touristique, autosuffisance.
 - **Lois** : onze lois, chacune avec un effet et une contrepartie.
-- Un bâtiment ne fonctionne que s'il est relié par la route à la sortie de la ville. Au-delà de 2 000 habitants il faut une mairie.
+- Un bâtiment ne fonctionne que s'il est relié par la route à la sortie de la ville. Au-delà de 2 000 habitants il faut une mairie (une seule par ville).
+- **Ressources** : les habitants consomment eau, électricité et nourriture ; les activités aussi (irrigation des fermes, eau des usines et des centrales, électricité des postes de travail).
+- **Pollution** : centrale à charbon, usines, grandes fermes en émettent ; parcs et forêts en absorbent. Elle se dilue avec la taille de la ville et pèse sur le bonheur et l'attractivité.
+- **Diagnostic** : `Ville.FreinsCroissance()` et `Ville.DetailBonheur()` disent au joueur ce qui bloque sa ville ; l'interface les affiche (alertes, panneau Ville, infobulles).
 
 ## Tests et équilibrage
 
@@ -50,8 +55,10 @@ City ShowDown > Banc d'équilibrage.
 ## Outils de l'éditeur (menu City ShowDown)
 
 - **Éclaircir les arbres du décor** : ramène les forêts du prefab `Alentour` à une densité raisonnable.
-- **Préparer la scène de jeu** : décor en place, éclairage d'ambiance, menu principal au démarrage.
-- **Compiler le jeu (Windows)** : build de développement dans `Build/`. Lancé avec `-captures <dossier>`, il se pilote seul et prend une capture d'écran de chaque étape (menu, partie, lois, fin).
+- **Préparer la scène de jeu** : décor en place, éclairage d'ambiance et brume, banque de ressources de l'interface remplie (icônes, photos, voitures), menu principal au démarrage.
+- **Compiler le jeu (Windows)** : build de développement dans `Build/`. Lancé avec `-captures <dossier>`, il se pilote seul et prend une capture d'écran de chaque étape (menu, tutoriel, construction, panneaux, fin) ; avec `-catalogue` en plus, il pose un exemplaire de chaque bâtiment pour vérifier les emprises.
+
+Les scripts `tests.sh`, `unity.sh` et `captures.sh` à la racine lancent ces opérations depuis Git Bash, éditeur fermé.
 
 ## État
 

@@ -96,13 +96,18 @@ public class CapturesAuto : MonoBehaviour
         // Menu de construction et son infobulle
         ui.ChoisirFamille("Logements", true);
         Infobulle bulle = ui.Repere("Carte:Immeuble Moyenne") != null ? ui.Repere("Carte:Immeuble Moyenne").GetComponent<Infobulle>() : null;
+        ui.PositionInfobulleForcee = new Vector2(Screen.width * 0.62f, Screen.height * 0.62f);
         if (bulle != null) ui.MontrerInfobulle(bulle);
         yield return new WaitForSecondsRealtime(0.4f);
         yield return Capturer("05-menu-construction");
         if (bulle != null) ui.CacherInfobulle(bulle);
-        ui.ChoisirFamille("Tourisme", true);
+        ui.ChoisirFamille("Ressources", true);
+        bulle = ui.Repere("Carte:Centrale à Charbon") != null ? ui.Repere("Carte:Centrale à Charbon").GetComponent<Infobulle>() : null;
+        if (bulle != null) ui.MontrerInfobulle(bulle);
         yield return new WaitForSecondsRealtime(0.4f);
-        yield return Capturer("06-menu-tourisme");
+        yield return Capturer("06-menu-ressources");
+        if (bulle != null) ui.CacherInfobulle(bulle);
+        ui.PositionInfobulleForcee = null;
         ui.FermerPanneaux();
 
         // Une petite ville, posée directement dans la simulation
@@ -176,7 +181,7 @@ public class CapturesAuto : MonoBehaviour
         for (int x = 13; x <= 24; x++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y + 12));
         for (int dy = 1; dy <= 11; dy++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", 24, y + dy));
 
-        string[] auDessus = { "Tous Allo", "Parc Eolienne", "Ferme Bio", "Usine De recyclage", "Ecole", "Le Buisson", "Caffe", "Petit Bureau", "Cinéma", "Merry Chrismas" };
+        string[] auDessus = { "Tous Allo", "Centrale à Charbon", "Ferme Bio", "Usine De recyclage", "Ecole", "Le Buisson", "Caffe", "Petit Bureau", "Cinéma", "Merry Chrismas" };
         int curseur = 1;
         foreach (string nom in auDessus)
         {

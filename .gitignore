@@ -34,3 +34,4 @@ Thumbs.db
 # Jeu compilé et captures de vérification
 /Build/
 /Captures/
+/Captures*/

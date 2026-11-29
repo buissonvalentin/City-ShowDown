@@ -55,6 +55,8 @@ public partial class InterfaceJeu : MonoBehaviour
     RectTransform infobulle;
     Text texteInfobulle;
     Infobulle infobulleActive;
+    /// <summary>Position imposée à l'infobulle (captures automatiques, où la souris n'est pas pilotée).</summary>
+    public Vector2? PositionInfobulleForcee;
 
     class Carte
     {
@@ -154,18 +156,18 @@ public partial class InterfaceJeu : MonoBehaviour
         RectTransform argent = CreerPastille(racine, "Argent", 14, 268, "Coin", UiRuntime.Or, out texteArgent, out texteRevenu);
         Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nRevenu du mois : impôts, loyers et ventes, moins l'entretien des bâtiments et le coût des lois.\nLe score compte 1 point par " + Texte.Nombre(Equilibrage.EurosParPointArgent) + " en caisse et 1 point par " + Texte.Nombre(Equilibrage.EurosParPointRevenu) + " de revenu mensuel.");
 
-        RectTransform pop = CreerPastille(racine, "Population", 290, 236, "MultiPlayer", UiRuntime.Bleu, out textePopulation, out texteLogements);
+        RectTransform pop = CreerPastille(racine, "Population", 290, 262, "MultiPlayer", UiRuntime.Bleu, out textePopulation, out texteLogements);
         Infobulle.Ajouter(pop, () => "<b>Population</b>\nDe nouveaux habitants arrivent chaque mois s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %.\nEn dessous de " + Equilibrage.BonheurDepart + " %, ils repartent.\nChômage : " + Texte.Nombre(V.PersonneChomage) + " personnes." + TexteFreins());
 
-        RectTransform bonheur = CreerPastille(racine, "Bonheur", 534, 190, "SmileyHappy", UiRuntime.Vert, out texteBonheur, out inutile);
+        RectTransform bonheur = CreerPastille(racine, "Bonheur", 560, 190, "SmileyHappy", UiRuntime.Vert, out texteBonheur, out inutile);
         jaugeBonheur = CreerJauge(bonheur, UiRuntime.Vert);
         Infobulle.Ajouter(bonheur, DetailBonheur);
 
-        RectTransform culture = CreerPastille(racine, "Culture", 732, 170, "Book", UiRuntime.AccentClair, out texteCulture, out inutile);
+        RectTransform culture = CreerPastille(racine, "Culture", 758, 170, "Book", UiRuntime.AccentClair, out texteCulture, out inutile);
         jaugeCulture = CreerJauge(culture, UiRuntime.AccentClair);
         Infobulle.Ajouter(culture, "<b>Culture</b>\nChaque point de culture couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants. Construisez écoles, cinémas et lieux de vie à mesure que la ville grandit.");
 
-        RectTransform attrait = CreerPastille(racine, "Attractivite", 910, 170, "Location", UiRuntime.Orange, out texteAttractivite, out inutile);
+        RectTransform attrait = CreerPastille(racine, "Attractivite", 936, 170, "Location", UiRuntime.Orange, out texteAttractivite, out inutile);
         jaugeAttractivite = CreerJauge(attrait, UiRuntime.Orange);
         Infobulle.Ajouter(attrait, "<b>Attractivité</b>\nChaque point de tourisme couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants et rapporte des recettes.");
 
@@ -262,8 +264,8 @@ public partial class InterfaceJeu : MonoBehaviour
         texteRevenu.text = Texte.NombreSigne(v.Revenu) + " / mois";
         texteRevenu.color = v.Revenu >= 0 ? UiRuntime.Vert : UiRuntime.Rouge;
         textePopulation.text = Texte.Nombre(v.Population);
-        string variation = v.NumeroTour > 0 && v.VariationPopulation != 0 ? "   " + Texte.NombreSigne(v.VariationPopulation) + " ce mois" : "";
-        texteLogements.text = "sur " + Texte.Nombre(v.CapaciteLogement) + " places" + variation;
+        string variation = v.NumeroTour > 0 && v.VariationPopulation != 0 ? "   (" + Texte.NombreSigne(v.VariationPopulation) + ")" : "";
+        texteLogements.text = "places : " + Texte.Nombre(v.CapaciteLogement) + variation;
         texteLogements.color = v.VariationPopulation < 0 ? UiRuntime.Rouge : v.CapaciteLogement > 0 && v.Population >= v.CapaciteLogement ? UiRuntime.Orange : UiRuntime.Gris;
         texteBonheur.text = Texte.Pourcent(v.Bonheur);
         Color couleurBonheur = v.Bonheur >= Equilibrage.BonheurMinPourArriver ? UiRuntime.Vert : v.Bonheur >= Equilibrage.BonheurDepart ? UiRuntime.Orange : UiRuntime.Rouge;
@@ -723,7 +725,7 @@ public partial class InterfaceJeu : MonoBehaviour
 
         // À côté de la souris, sans sortir de l'écran.
         float echelle = racine.GetComponent<Canvas>().scaleFactor;
-        Vector2 souris = Input.mousePosition;
+        Vector2 souris = PositionInfobulleForcee ?? (Vector2)Input.mousePosition;
         bool aGauche = souris.x + (largeur + 30f) * echelle > Screen.width;
         bool enBas = souris.y - (hauteur + 20f) * echelle < 0f;
         infobulle.pivot = new Vector2(aGauche ? 1 : 0, enBas ? 0 : 1);

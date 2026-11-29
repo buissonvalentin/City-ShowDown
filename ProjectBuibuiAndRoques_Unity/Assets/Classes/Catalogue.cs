@@ -55,7 +55,7 @@ namespace ProjectRoquesAndBuiBui
 
             // ----- Eau : production max, aisés, classe moyenne, ouvriers, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Tous Allo", () => new CompagnieEau(7000, 4, 12, 20, 1000, "Tous Allo", 1200000, 4, 2));
-            Ajouter("Chateau d'O", () => new CompagnieEau(7000, 4, 12, 20, 1000, "Chateau d'O", 1200000, 4, 2));
+            Ajouter("Chateau d'O", () => new CompagnieEau(2000, 1, 3, 6, 400, "Chateau d'O", 450000, 1, 1));
 
             // ----- Électricité : mêmes paramètres que l'eau -----
             Ajouter("Parc Eolienne", () => new CompagnieElectricite(450000, 2, 14, 20, 3000, "Parc Eolienne", 750000, 2, 1));
@@ -86,7 +86,7 @@ namespace ProjectRoquesAndBuiBui
             Ajouter("Station Essence", () => new Culture(1, 1000, "Station Essence", 350000, 2, 2));
             Ajouter("Cinéma", () => new Culture(3, 2500, "Cinéma", 1100000, 3, 2));
             Ajouter("Ecole", () => new Culture(2, 2500, "Ecole", 700000, 4, 3));
-            Ajouter("Eglise", () => new Culture(2, 1500, "Eglise", 750000, 2, 3));
+            Ajouter("Eglise", () => new Culture(3, 1500, "Eglise", 750000, 4, 3));
 
             // ----- Tourisme : impact, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Petit parc", () => new Tourisme(1, 1000, "Petit parc", 300000, 1, 1));
