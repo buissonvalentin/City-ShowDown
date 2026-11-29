@@ -27,6 +27,8 @@ public class BanqueInterface : MonoBehaviour
     public List<Icone> icones = new List<Icone>();
     public List<Batiment> batiments = new List<Batiment>();
     public List<GameObject> voitures = new List<GameObject>();
+    /// <summary>Modèles d'arbres plantés sur les cases de forêt.</summary>
+    public List<GameObject> arbres = new List<GameObject>();
 
     static BanqueInterface instance;
 

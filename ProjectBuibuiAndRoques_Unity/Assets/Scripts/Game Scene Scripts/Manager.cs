@@ -15,9 +15,13 @@ public class Manager : MonoBehaviour {
         StartGame(ConfigChoisie ?? ConfigPartie.Pour(ModeDeJeu.ContreLaMontre));
     }
 
+    /// <summary>Graine imposée (captures automatiques) ; sinon chaque partie tire la sienne.</summary>
+    public static int? GraineForcee;
+
     public void StartGame(ConfigPartie config)
     {
-        ConfigChoisie = config;
+        int graine = GraineForcee ?? new System.Random().Next(1, 1000000);
+        ConfigChoisie = ConfigPartie.PourJouer(config.Mode, graine);
         // cacher menu
         // afficher game gameobject
         GameObject menuPrincipal = GameObject.Find("MainMenu");

@@ -85,14 +85,14 @@ public class Tutoriel : MonoBehaviour
         etapes.Add(new Etape
         {
             titre = "Tracez une route",
-            texte = "Tout part de la route. Cliquez sur <b>Routes</b>, puis <b>cliquez et glissez</b> depuis la sortie de la ville pour tracer.\nLe coût s'affiche à côté de la souris ; relâchez pour construire. Posez au moins 8 cases.",
+            texte = "Tout part de la route. Ouvrez <b>Routes</b>, choisissez la <b>Route</b>, puis <b>cliquez et glissez</b> depuis la sortie de la ville pour tracer.\nLe coût s'affiche à côté de la souris ; relâchez pour construire. Posez au moins 8 cases.",
             repere = "Famille:Routes",
             validee = () => Compter(a => a is Route && a.EstConnecte) >= 9,
         });
         etapes.Add(new Etape
         {
             titre = "Logez vos habitants",
-            texte = "Ouvrez <b>Logements</b> et posez trois habitations <b>contre la route</b>. Un bâtiment qui ne touche pas une route reliée à la sortie ne sert à rien.\nSurvolez une carte pour voir ce que le bâtiment apporte. <b>Clic droit</b> pour reposer l'outil.",
+            texte = "Ouvrez <b>Logements</b> et posez trois habitations <b>contre la route</b>. Un bâtiment qui ne touche pas une route reliée à la sortie ne sert à rien. L'emplacement compte : loin des usines, près des parcs.\nSurvolez une carte pour voir ce que le bâtiment apporte. <b>Clic droit</b> pour reposer l'outil.",
             repere = "Famille:Logements",
             validee = () => Compter(a => a is Logement && a.EstConnecte) >= 3,
         });

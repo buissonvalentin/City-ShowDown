@@ -206,8 +206,15 @@ public static class OutilsProjet
             foreach (GameObject voiture in ancien.cars)
                 if (voiture != null) banque.voitures.Add(voiture);
 
+        banque.arbres.Clear();
+        foreach (string chemin in new[] { "Assets/SimplePoly World/Prefab/Natures/Tree/SPW_Natures_Tree_01.prefab", "Assets/SimplePoly World/Prefab/Natures/Tree/SPW_Natures_Tree_02.prefab" })
+        {
+            GameObject arbre = AssetDatabase.LoadAssetAtPath<GameObject>(chemin);
+            if (arbre != null) banque.arbres.Add(arbre);
+        }
+
         EditorUtility.SetDirty(banque);
-        Debug.Log("Banque : " + banque.icones.Count + " icônes, " + banque.batiments.Count + " bâtiments, " + banque.voitures.Count + " voitures, police " + (banque.police != null ? banque.police.name : "absente"));
+        Debug.Log("Banque : " + banque.icones.Count + " icônes, " + banque.batiments.Count + " bâtiments, " + banque.voitures.Count + " voitures, " + banque.arbres.Count + " arbres, police " + (banque.police != null ? banque.police.name : "absente"));
     }
 
     /// <summary>Retire de la scène l'interface de jeu de 2019 ; le menu de pause et les réglages sont gardés.</summary>

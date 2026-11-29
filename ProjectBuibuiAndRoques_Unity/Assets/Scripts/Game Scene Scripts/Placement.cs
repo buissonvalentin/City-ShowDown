@@ -46,6 +46,7 @@ public static class Placement
         {
             t.rotation = Quaternion.Euler(a.Rotation);
             t.position = CentreEmprise(a, HauteurRoutes);
+            HabillerVoie(modele, a);
             return;
         }
         AjusterEchelle(modele, a);
@@ -66,6 +67,22 @@ public static class Placement
                 t.position += Vector3.up * marque.relevage;
             }
         }
+    }
+
+    static MaterialPropertyBlock teinteAvenue;
+
+    /// <summary>Une avenue reprend le modèle de la route, en plus sombre, pour qu'on la distingue.</summary>
+    public static void HabillerVoie(GameObject modele, Amenagement a)
+    {
+        Renderer rendu = modele.GetComponent<Renderer>();
+        if (rendu == null) return;
+        if (a.Nom != "Avenue") { rendu.SetPropertyBlock(null); return; }
+        if (teinteAvenue == null)
+        {
+            teinteAvenue = new MaterialPropertyBlock();
+            teinteAvenue.SetColor("_Color", new Color(0.55f, 0.53f, 0.62f));
+        }
+        rendu.SetPropertyBlock(teinteAvenue);
     }
 
     /// <summary>Part de l'emprise qu'un modèle doit occuper au plus, et en dessous de laquelle il est agrandi.</summary>

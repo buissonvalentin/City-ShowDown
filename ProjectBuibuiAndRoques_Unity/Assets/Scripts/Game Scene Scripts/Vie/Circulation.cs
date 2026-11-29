@@ -220,7 +220,10 @@ public class Circulation : MonoBehaviour
             return;
         }
 
-        float cible = v.vitesse * Ralentissement(v);
+        Vector2Int ici = Placement.Case(v.t.position);
+        float saturation = ville.SaturationEn(ici.x, ici.y);
+        float fluidite = saturation > 1f ? 0.3f : saturation > 0.8f ? 0.65f : 1f;
+        float cible = v.vitesse * Ralentissement(v) * fluidite;
         v.vitesseActuelle = Mathf.MoveTowards(v.vitesseActuelle, cible, 30f * dt);
 
         float reste = v.vitesseActuelle * dt;

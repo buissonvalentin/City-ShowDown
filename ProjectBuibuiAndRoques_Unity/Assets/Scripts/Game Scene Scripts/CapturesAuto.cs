@@ -49,6 +49,7 @@ public class CapturesAuto : MonoBehaviour
     IEnumerator Start()
     {
         Directory.CreateDirectory(dossier);
+        Manager.GraineForcee = 5;
         Application.logMessageReceived += (message, pile, type) =>
         {
             if (type == LogType.Exception || type == LogType.Error)
@@ -184,6 +185,8 @@ public class CapturesAuto : MonoBehaviour
     /// <summary>Petite ville posée directement dans la simulation, le long de la route de sortie.</summary>
     static void ConstruireVilleDeDemonstration(Ville v)
     {
+        // La démonstration pose d'emblée des bâtiments normalement débloqués plus tard.
+        v.PopulationMax = 100000;
         int y = Ville.SortieY;
         for (int x = 1; x <= 40; x++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y));
         for (int dy = 1; dy <= 12; dy++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", 12, y + dy));
@@ -234,8 +237,8 @@ public class CapturesAuto : MonoBehaviour
         System.Collections.Generic.List<Amenagement> poses = new System.Collections.Generic.List<Amenagement>();
         foreach (string nom in ProjectRoquesAndBuiBui.Catalogue.Noms)
         {
-            if (nom == "Route") continue;
             Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
+            if (a is Route) continue;
             if (x + a.Taille > 44)
             {
                 x = 2;

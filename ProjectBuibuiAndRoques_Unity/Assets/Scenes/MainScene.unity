@@ -15608,6 +15608,9 @@ MonoBehaviour:
   - {fileID: 120182, guid: 2724e60ea4c484f45a6960dcd9ba9eec, type: 3}
   - {fileID: 192074, guid: e24722716c3ccdd4fa8c93e03e552381, type: 3}
   - {fileID: 104216, guid: a7544e7a9816fbd4e808407013718478, type: 3}
+  arbres:
+  - {fileID: 127714, guid: b18a65e0a50e1c24791d8a45283f0706, type: 3}
+  - {fileID: 168574, guid: 78063b670976b12419b30752dc3f76e5, type: 3}
 --- !u!1 &1210080722
 GameObject:
   m_ObjectHideFlags: 0

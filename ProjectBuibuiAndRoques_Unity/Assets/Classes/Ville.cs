@@ -763,13 +763,10 @@ namespace ProjectRoquesAndBuiBui
             d.Add(new FacteurBonheur { Nom = "Attractivité", Points = Equilibrage.PoidsAttractivite * attractivite / 100f, Max = Equilibrage.PoidsAttractivite });
             d.Add(new FacteurBonheur { Nom = "Transports", Points = bonheurTransports, Max = Equilibrage.BonheurTransportMax });
             d.Add(new FacteurBonheur { Nom = "Pollution", Points = -pollution * Equilibrage.BonheurPerduParPointDePollution, Max = 0 });
-            if (population > 0)
-            {
-                float besoins = (populationAisee * besoinsAisee + populationMoyenne * besoinsMoyenne + populationOuvriere * besoinsOuvriere) / population;
-                d.Add(new FacteurBonheur { Nom = "Attentes des classes", Points = besoins, Max = besoins > 0 ? 6 : 0 });
-                float voisinage = AgrementMoyen * Equilibrage.BonheurParPointDAgrement;
-                d.Add(new FacteurBonheur { Nom = "Voisinage", Points = voisinage, Max = voisinage > 0 ? 8 : 0 });
-            }
+            float besoins = population > 0 ? (populationAisee * besoinsAisee + populationMoyenne * besoinsMoyenne + populationOuvriere * besoinsOuvriere) / population : 0f;
+            d.Add(new FacteurBonheur { Nom = "Attentes des classes", Points = besoins, Max = besoins > 0 ? 6 : 0 });
+            float voisinage = AgrementMoyen * Equilibrage.BonheurParPointDAgrement;
+            d.Add(new FacteurBonheur { Nom = "Voisinage", Points = voisinage, Max = voisinage > 0 ? 8 : 0 });
             d.Add(new FacteurBonheur { Nom = "Embouteillages", Points = -embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage, Max = 0 });
             d.Add(new FacteurBonheur { Nom = "Événements", Points = -(malusCommun - embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage), Max = 0 });
             float impots = 0;

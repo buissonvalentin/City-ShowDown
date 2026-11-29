@@ -115,6 +115,25 @@ public static class Fiche
         return texte;
     }
 
+    /// <summary>Effet d'un bâtiment sur les logements voisins, en une phrase ; chaîne vide s'il n'en a pas.</summary>
+    public static string Zone(Amenagement a)
+    {
+        string texte = "";
+        int nuisance = Ville.RayonDeNuisance(a);
+        if (nuisance > 0) texte = "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Gêne les logements à moins de " + nuisance + " cases.</color>";
+        int agrement = Ville.RayonDAgrement(a);
+        if (agrement > 0) texte += (texte == "" ? "" : "\n") + "<color=" + UiRuntime.Hex(UiRuntime.Vert) + ">Valorise les logements à moins de " + agrement + " cases.</color>";
+        if (a is Logement) texte = "Son bonheur dépend du voisinage : loin des usines, près des parcs et de la culture.";
+        Route r = a as Route;
+        if (r != null) texte = "Débit : " + Texte.Nombre(r.Capacite) + " véhicules par mois avant embouteillage. Sur l'eau, c'est un pont : " + Equilibrage.MultiplicateurPont + " fois le prix.";
+        return texte;
+    }
+
+    public static string NomAgrement(float agrement)
+    {
+        return agrement >= 25f ? "très recherché" : agrement >= 5f ? "agréable" : agrement > -5f ? "neutre" : agrement > -25f ? "gêné" : "invivable";
+    }
+
     /// <summary>Texte de l'infobulle d'une carte du menu de construction.</summary>
     public static string Achat(Amenagement a)
     {
@@ -128,6 +147,8 @@ public static class Fiche
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append("\n").Append(contreparties);
         if (a is BatimentAdministratif) sb.Append("\nUne seule mairie par ville.");
+        string zone = Zone(a);
+        if (zone != "") sb.Append("\n").Append(zone);
         return sb.ToString();
     }
 
@@ -150,7 +171,12 @@ public static class Fiche
         Tourisme t = a as Tourisme;
         CompagnieTransport tr = a as CompagnieTransport;
 
-        if (l != null) sb.Append("Habitants : ").Append(l.OccupationActuelle).Append(" / ").Append(l.CapaciteMax).Append(" (classe ").Append(NomClasse(l.Classe)).Append(")\n");
+        if (l != null)
+        {
+            sb.Append("Logement de la classe ").Append(NomClasse(l.Classe)).Append(" : ").Append(l.CapaciteMax).Append(" places\n");
+            Color teinte = l.Agrement >= 5f ? UiRuntime.Vert : l.Agrement > -5f ? UiRuntime.Gris : UiRuntime.Rouge;
+            sb.Append("Voisinage : <color=").Append(UiRuntime.Hex(teinte)).Append(">").Append(l.Agrement >= 0 ? "+" : "").Append(l.Agrement.ToString("0")).Append(" (").Append(NomAgrement(l.Agrement)).Append(")</color>\n");
+        }
         if (p != null)
         {
             sb.Append("Nourriture produite : ").Append(Texte.Nombre(p.NourritureProduite)).Append(" / ").Append(Texte.Nombre(p.ProductionMax)).Append("\n");

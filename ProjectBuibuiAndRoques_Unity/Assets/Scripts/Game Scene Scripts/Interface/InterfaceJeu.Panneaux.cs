@@ -30,6 +30,7 @@ public partial class InterfaceJeu
     Image ficheLogo;
     RectTransform ficheReglages;
     Amenagement amenagementFiche;
+    Button boutonAmeliorer;
     readonly List<Action> miseAJourFiche = new List<Action>();
 
     // Écran de fin
@@ -415,6 +416,10 @@ public partial class InterfaceJeu
         reglages.childControlWidth = true;
         reglages.childForceExpandHeight = false;
 
+        boutonAmeliorer = UiRuntime.CreerBouton(fiche, "Ameliorer", "", 17, () => souris.AmeliorerSelection());
+        UiRuntime.Hauteur(boutonAmeliorer, 36);
+        Infobulle.Ajouter(boutonAmeliorer, () => amenagementFiche != null ? (V.RaisonDuRefusDAmelioration(amenagementFiche) ?? "Remplace le bâtiment par sa version supérieure, au même endroit. Les habitants restent.") : "");
+
         Button demolir = UiRuntime.CreerBouton(fiche, "Demolir", "Démolir", 18, () => souris.DemolirSelection(), new Color(0.72f, 0.30f, 0.32f));
         UiRuntime.Hauteur(demolir, 36);
         fiche.gameObject.SetActive(false);
@@ -517,6 +522,13 @@ public partial class InterfaceJeu
         if (amenagementFiche == null || !fiche.gameObject.activeSelf) return;
         if (!V.Amenagements.Contains(amenagementFiche)) { CacherFiche(); return; }
         ficheEtat.text = Fiche.Etat(amenagementFiche);
+        Amenagement suivant = V.AmeliorationPossible(amenagementFiche);
+        boutonAmeliorer.gameObject.SetActive(suivant != null);
+        if (suivant != null)
+        {
+            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer en " + suivant.Nom.Trim() + "  ·  " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
+            boutonAmeliorer.interactable = V.RaisonDuRefusDAmelioration(amenagementFiche) == null;
+        }
         foreach (Action a in miseAJourFiche) a();
         // La fiche s'écarte quand le plateau de construction passe par-dessus.
         fiche.anchoredPosition = new Vector2(14, familleOuverte != null ? 334 : 14);

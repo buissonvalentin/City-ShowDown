@@ -140,7 +140,7 @@ namespace Assets.Scripts.Others
                 // La route de sortie fait partie du décor : elle n'a pas de modèle à recréer.
                 if (a is Route && (a as Route).EstSortie) continue;
 
-                GameObject prefab = inventaire.GetPrefebBuilding(a.Nom);
+                GameObject prefab = a is Route ? inventaire.route : inventaire.GetPrefebBuilding(a.Nom);
                 if (prefab == null) continue;
                 GameObject go = UnityEngine.Object.Instantiate(prefab);
                 go.GetComponent<AmenagementPrefab>().Amenagement = a;

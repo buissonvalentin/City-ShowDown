@@ -44,6 +44,14 @@ public class MouseRayCast : MonoBehaviour {
     // Outil en main
     Outil outil = Outil.Aucun;
     GameObject modeleChoisi;
+    string nomVoie = "Route";
+    readonly List<DalleAuSol> dallesZones = new List<DalleAuSol>();
+    static readonly Color CouleurNuisance = new Color(0.92f, 0.25f, 0.20f, 0.16f);
+    static readonly Color CouleurAgrement = new Color(0.30f, 0.80f, 0.40f, 0.16f);
+
+    /// <summary>Agrément de l'emplacement visé, quand on tient un logement.</summary>
+    public float AgrementVise { get; private set; }
+    public string NomVoie { get { return nomVoie; } }
     GameObject apercu;
     Amenagement amenagementApercu;
     Vector3 rotation;
@@ -157,8 +165,16 @@ public class MouseRayCast : MonoBehaviour {
         AmenagementPrefab lien = modele.GetComponent<AmenagementPrefab>();
         bool estRoute = lien != null && (lien.type == Type.Route || lien.nom == "Route");
         outil = estRoute ? Outil.Route : Outil.Batiment;
+        nomVoie = "Route";
         Deselectionner();
         if (outil == Outil.Batiment) CreerApercu();
+    }
+
+    /// <summary>Prend l'outil de tracé pour une route ou une avenue.</summary>
+    public void SetVoie(GameObject modeleRoute, string nom)
+    {
+        SetAmenagement(modeleRoute);
+        nomVoie = nom;
     }
 
     public void ToggleDestroyMode()
@@ -181,6 +197,7 @@ public class MouseRayCast : MonoBehaviour {
         modeleChoisi = null;
         materiauxApercu.Restaurer();
         dalleEmprise.gameObject.SetActive(false);
+        CacherLesZones();
         ArreterTrace();
         LibererCibleDemolition();
         outil = Outil.Aucun;
@@ -207,7 +224,7 @@ public class MouseRayCast : MonoBehaviour {
 
         apercu.SetActive(sourisSurCarte);
         dalleEmprise.gameObject.SetActive(sourisSurCarte);
-        if (!sourisSurCarte) return;
+        if (!sourisSurCarte) { CacherLesZones(); return; }
 
         // Le bâtiment est centré sur la souris, quelle que soit sa taille.
         int demi = (amenagementApercu.Taille - 1) / 2;
@@ -221,6 +238,7 @@ public class MouseRayCast : MonoBehaviour {
         materiauxApercu.Appliquer(apercu, placeLibre ? disponibleMat : indisponibleMat);
         dalleEmprise.Couvrir(amenagementApercu.PosX, amenagementApercu.PosY, amenagementApercu.Taille, HauteurDalles, 0.4f);
         dalleEmprise.Couleur(placeLibre ? CouleurLibre : CouleurBloquee);
+        MontrerLesZones(amenagementApercu);
 
         if (!Input.GetMouseButtonDown(0)) return;
         if (!gameManager.PeutConstruire)
@@ -280,16 +298,25 @@ public class MouseRayCast : MonoBehaviour {
         if (!traceEnCours) return;
 
         Vector2Int arrivee = sourisSurCarte ? caseSouris : (devis != null && devis.Cases.Count > 0 ? devis.Cases[devis.Cases.Count - 1] : departTrace);
-        devis = Reseau.Evaluer(ville, Reseau.TraceEnEquerre(departTrace, arrivee));
+        devis = Reseau.Evaluer(ville, Reseau.TraceEnEquerre(departTrace, arrivee), nomVoie);
         AfficherTrace();
 
         if (Input.GetMouseButtonUp(0))
         {
-            if (devis.Bloquees.Count > 0) gameManager.Notifier("Un bâtiment est sur le tracé de la route.");
-            else if (!devis.Finance) gameManager.Notifier("Pas assez d'argent pour cette route (" + Texte.Nombre(devis.Cout) + ").");
-            else if (devis.Nouvelles.Count > 0)
+            if (devis.Bloquees.Count > 0) gameManager.Notifier("Un bâtiment est sur le tracé.");
+            else if (devis.Verrouille) gameManager.Notifier("« " + nomVoie + " » se débloque à " + Texte.Nombre(Catalogue.Creer(nomVoie).PopulationRequise) + " habitants.");
+            else if (!devis.Finance) gameManager.Notifier("Pas assez d'argent pour ce tracé (" + Texte.Nombre(devis.Cout) + ").");
+            else if (devis.Constructible)
             {
-                foreach (Amenagement route in Reseau.Construire(ville, devis))
+                List<Amenagement> retirees = new List<Amenagement>();
+                List<Amenagement> posees = Reseau.Construire(ville, devis, retirees);
+                // Les routes remplacées par une avenue perdent leur modèle.
+                foreach (Amenagement ancienne in retirees)
+                {
+                    AmenagementPrefab lien = AmenagementPrefab.Trouver(ancienne);
+                    if (lien != null) Destroy(lien.gameObject);
+                }
+                foreach (Amenagement route in posees)
                 {
                     GameObject go = Instantiate(modeleChoisi);
                     go.GetComponent<AmenagementPrefab>().Amenagement = route;
@@ -305,6 +332,7 @@ public class MouseRayCast : MonoBehaviour {
         while (dallesTrace.Count < devis.Cases.Count) dallesTrace.Add(Placement.CreerDalle(aides, "Trace"));
         HashSet<Vector2Int> bloquees = new HashSet<Vector2Int>(devis.Bloquees);
         HashSet<Vector2Int> nouvelles = new HashSet<Vector2Int>(devis.Nouvelles);
+        nouvelles.UnionWith(devis.ARemplacer);
         for (int i = 0; i < dallesTrace.Count; i++)
         {
             DalleAuSol dalle = dallesTrace[i];
@@ -440,6 +468,77 @@ public class MouseRayCast : MonoBehaviour {
         Deselectionner();
         ville.SupprimerAmenagement(a);
         Destroy(go);
+    }
+
+    /// <summary>Améliore sur place le bâtiment sélectionné (bouton de sa fiche).</summary>
+    public void AmeliorerSelection()
+    {
+        if (selection == null) return;
+        if (!gameManager.PeutConstruire)
+        {
+            gameManager.Notifier("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour améliorer.");
+            return;
+        }
+        Amenagement ancien = selection.Amenagement;
+        string refus = ville.RaisonDuRefusDAmelioration(ancien);
+        if (refus != null) { gameManager.Notifier(refus); return; }
+        Amenagement nouveau = ville.Ameliorer(ancien);
+        if (nouveau == null) return;
+        GameObject prefab = FindObjectOfType<BuildingInventory>().GetPrefebBuilding(nouveau.Nom);
+        if (prefab == null) return;
+        GameObject vieux = selection.gameObject;
+        GameObject go = Instantiate(prefab);
+        go.GetComponent<AmenagementPrefab>().Amenagement = nouveau;
+        go.name = nouveau.Nom;
+        Placement.Poser(go, nouveau);
+        Habillage.Installer(go, nouveau);
+        if (amenagementSpawner != null) amenagementSpawner.GetComponent<AmenagementSpawner>().Spawn(go.transform);
+        Destroy(vieux);
+        selection = go.GetComponent<AmenagementPrefab>();
+        menu.AfficheInfoAmenagement(go.transform);
+    }
+
+    /// <summary>
+    /// Montre au sol les zones d'effet : celle du bâtiment tenu en main (rouge s'il gêne, verte s'il valorise)
+    /// et, quand on tient un logement, celles des bâtiments proches qui agiront sur lui.
+    /// </summary>
+    void MontrerLesZones(Amenagement enMain)
+    {
+        int n = 0;
+        ZoneDe(enMain, ref n);
+        if (enMain is Logement)
+        {
+            foreach (Amenagement b in ville.Amenagements)
+            {
+                if (b is Route || b is Logement || !b.EstConnecte) continue;
+                if (Ville.Distance(enMain.PosX, enMain.PosY, enMain.Taille, b) > 16) continue;
+                ZoneDe(b, ref n);
+            }
+            AgrementVise = ville.AgrementEn(enMain.PosX, enMain.PosY, enMain.Taille);
+        }
+        for (int i = n; i < dallesZones.Count; i++) dallesZones[i].gameObject.SetActive(false);
+    }
+
+    void ZoneDe(Amenagement b, ref int n)
+    {
+        int nuisance = Ville.RayonDeNuisance(b);
+        if (nuisance > 0) Zone(b, nuisance, CouleurNuisance, ref n);
+        int agrement = Ville.RayonDAgrement(b);
+        if (agrement > 0) Zone(b, agrement, CouleurAgrement, ref n);
+    }
+
+    void Zone(Amenagement b, int rayon, Color couleur, ref int n)
+    {
+        if (n >= dallesZones.Count) dallesZones.Add(Placement.CreerDalle(aides, "Zone"));
+        DalleAuSol dalle = dallesZones[n++];
+        dalle.gameObject.SetActive(true);
+        dalle.Couvrir(b.PosX - rayon, b.PosY - rayon, b.Taille + 2 * rayon, 0.24f, 0f);
+        dalle.Couleur(couleur);
+    }
+
+    void CacherLesZones()
+    {
+        foreach (DalleAuSol dalle in dallesZones) dalle.gameObject.SetActive(false);
     }
 
     void SuivreSelection()

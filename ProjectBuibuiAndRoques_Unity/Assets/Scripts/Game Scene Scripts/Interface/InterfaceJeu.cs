@@ -29,6 +29,8 @@ public partial class InterfaceJeu : MonoBehaviour
     Image jaugeBonheur, jaugeCulture, jaugeAttractivite, jaugeMois;
     Text texteChrono, texteMois, texteScore, texteRecord, texteDefis;
     Image iconeLecture;
+    RectTransform panneauObjectif;
+    Text texteObjectif;
     Image fondLecture;
 
     // Alertes
@@ -212,6 +214,19 @@ public partial class InterfaceJeu : MonoBehaviour
         jaugeMois.rectTransform.parent.GetComponent<RectTransform>().offsetMin = new Vector2(74, 9);
         Infobulle.Ajouter(chrono, "Un mois de simulation passe toutes les " + Equilibrage.DureeTourSecondes + " secondes : les habitants arrivent, les impôts tombent. La barre montre l'avancement du mois.");
         reperes["Chrono"] = chrono;
+
+        // Objectif intermédiaire en cours, sous le bandeau de droite
+        panneauObjectif = UiRuntime.CreerPanneau(racine, "Objectif", UiRuntime.Fond, 14);
+        UiRuntime.Placer(panneauObjectif, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -90), new Vector2(752, 40));
+        Image cible = UiRuntime.CreerIcone(panneauObjectif, "Icone", Icone("Flag"), UiRuntime.Or);
+        UiRuntime.Placer(cible.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(22, 22));
+        texteObjectif = UiRuntime.CreerTexte(panneauObjectif, "Text", "", 17, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        UiRuntime.Etirer(texteObjectif.rectTransform, 44, 2);
+        texteObjectif.rectTransform.offsetMax = new Vector2(-10, -2);
+        texteObjectif.horizontalOverflow = HorizontalWrapMode.Overflow;
+        Infobulle.Ajouter(panneauObjectif, "Objectif intermédiaire : atteignez la cible avant le mois indiqué pour toucher la prime. Manqué, il laisse place au suivant.");
+        panneauObjectif.gameObject.SetActive(false);
+        reperes["Objectif"] = panneauObjectif;
     }
 
     /// <summary>Ce qui freine la croissance, en liste pour une infobulle (chaîne vide si rien ne freine).</summary>
@@ -297,6 +312,14 @@ public partial class InterfaceJeu : MonoBehaviour
             texteRecord.text = "sans score";
         }
         texteDefis.text = "Défis  " + v.NombreDefisRemportes + " / " + v.Defis.Count;
+
+        Objectif objectif = v.ObjectifEnCours;
+        panneauObjectif.gameObject.SetActive(objectif != null && !gameManager.PartieTerminee);
+        if (objectif != null)
+        {
+            int reste = objectif.TourLimite - v.NumeroTour;
+            texteObjectif.text = "Objectif : " + objectif.Description + "   <color=" + UiRuntime.Hex(UiRuntime.Or) + ">prime " + Texte.Nombre(objectif.Prime) + "</color>   <color=" + UiRuntime.Hex(reste <= 3 ? UiRuntime.Rouge : UiRuntime.Gris) + ">reste " + reste + " mois</color>";
+        }
     }
 
     #endregion
@@ -357,6 +380,14 @@ public partial class InterfaceJeu : MonoBehaviour
             if (freins.Count > 0)
                 liste.Add(new Alerte { texte = v.VariationPopulation < 0 ? "La ville se vide" : "La ville ne grandit plus", aide = "<b>Ce qui freine la croissance :</b>\n- " + string.Join("\n- ", freins.ToArray()), panneau = "Ville", couleur = v.VariationPopulation < 0 ? UiRuntime.Rouge : UiRuntime.Orange });
         }
+        if (v.EvenementEnCours != null)
+            liste.Add(new Alerte { texte = v.EvenementEnCours.Nom + " (" + v.EvenementEnCours.ToursRestants + " mois)", aide = "<b>" + v.EvenementEnCours.Nom + "</b>\n" + v.EvenementEnCours.Description, panneau = "Journal", couleur = UiRuntime.Bleu });
+        if (v.FinDeMandat)
+            liste.Add(new Alerte { texte = "Fin de mandat", aide = "Jusqu'à la fin de la partie, l'entretien des bâtiments coûte " + Mathf.Round((Equilibrage.EntretienFinDeMandat - 1f) * 100f) + " % de plus.", panneau = "Ville", couleur = UiRuntime.Orange });
+        if (v.Embouteillage >= 8f)
+            liste.Add(new Alerte { texte = "Embouteillages : " + Texte.Nombre(v.Embouteillage), aide = "Des routes sont saturées (dalles rouges sur la carte) : le bonheur baisse et les commerces vendent moins. Tracez une avenue par-dessus la route, ou ouvrez un autre trajet vers la sortie.", famille = "Routes", couleur = v.Embouteillage >= 30f ? UiRuntime.Rouge : UiRuntime.Orange });
+        if (v.Population > 0 && v.AgrementMoyen < -15f)
+            liste.Add(new Alerte { texte = "Logements mal placés", aide = "Trop de logements sont près d'usines ou de centrales. Éloignez-les, ou posez parcs et lieux de culture à côté : en prenant un logement en main, les zones s'affichent au sol.", famille = "Tourisme", couleur = UiRuntime.Orange });
         if (v.Revenu < 0 && v.NumeroTour > 0)
             liste.Add(new Alerte { texte = "Budget en déficit", aide = "La ville perd " + Texte.Nombre(-v.Revenu) + " par mois. Attirez des habitants et des entreprises, ou revoyez les impôts.", panneau = "Ville", couleur = UiRuntime.Orange });
         return liste;
@@ -467,6 +498,11 @@ public partial class InterfaceJeu : MonoBehaviour
             }
         }
 
+        // Les voies partagent le modèle de la route : une carte pour la route, une pour l'avenue.
+        if (modeleRoute != null)
+            foreach (string voie in new[] { "Route", "Avenue" })
+                CreerCarte(PlateauDe("Routes"), Catalogue.Creer(voie), new BanqueInterface.Batiment { prefab = modeleRoute, photo = null });
+
         // Bandeau d'aide de l'outil en main
         bandeauAide = UiRuntime.CreerPanneau(racine, "AideOutil", UiRuntime.Fond, 14);
         UiRuntime.Placer(bandeauAide, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(900, 40));
@@ -480,7 +516,7 @@ public partial class InterfaceJeu : MonoBehaviour
         bulleCurseur.GetComponent<Image>().raycastTarget = false;
         bulleCurseur.pivot = new Vector2(0, 0);
         bulleCurseur.anchorMin = bulleCurseur.anchorMax = Vector2.zero;
-        bulleCurseur.sizeDelta = new Vector2(250, 36);
+        bulleCurseur.sizeDelta = new Vector2(330, 36);
         texteBulleCurseur = UiRuntime.CreerTexte(bulleCurseur, "Text", "", 18, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Etirer(texteBulleCurseur.rectTransform, 8, 2);
         bulleCurseur.gameObject.SetActive(false);
@@ -559,7 +595,17 @@ public partial class InterfaceJeu : MonoBehaviour
         voile.GetComponent<Image>().raycastTarget = false;
 
         GameObject prefab = entree.prefab;
-        bouton.onClick.AddListener(() => { souris.SetAmenagement(prefab); });
+        bouton.onClick.AddListener(() =>
+        {
+            if (modele is Route) souris.SetVoie(prefab, modele.Nom);
+            else souris.SetAmenagement(prefab);
+        });
+        if (entree.photo == null)
+        {
+            // Pas de photo (les voies) : le pictogramme de la famille à la place.
+            Image picto = UiRuntime.CreerIcone(cadre, "Picto", Icone("Map"), UiRuntime.Gris);
+            UiRuntime.Etirer(picto.rectTransform, 44, 18);
+        }
         Infobulle.Ajouter(bouton, () => Fiche.Achat(modele));
         cartes.Add(new Carte { modele = modele, prefab = prefab, prix = prix, voile = voile.GetComponent<Image>() });
         reperes["Carte:" + modele.Nom] = c;
@@ -568,13 +614,6 @@ public partial class InterfaceJeu : MonoBehaviour
     /// <summary>Ouvre le plateau d'une famille (ou le referme s'il est déjà ouvert), ou prend l'outil route.</summary>
     public void ChoisirFamille(string famille, bool forcerOuverture)
     {
-        if (famille == "Routes")
-        {
-            FermerPlateau();
-            if (modeleRoute != null && (forcerOuverture || souris.OutilActif != MouseRayCast.Outil.Route)) souris.SetAmenagement(modeleRoute);
-            else souris.Annuler();
-            return;
-        }
         bool dejaOuvert = familleOuverte == famille;
         FermerPlateau();
         if (dejaOuvert && !forcerOuverture) return;
@@ -601,8 +640,11 @@ public partial class InterfaceJeu : MonoBehaviour
             bool payable = v.Argent >= c.modele.Prix;
             // La mairie est unique : sa carte se grise une fois posée.
             bool disponible = !(c.modele is BatimentAdministratif) || v.NombreDeMairies == 0;
-            c.voile.enabled = !payable || !disponible;
-            c.prix.color = payable ? UiRuntime.Or : UiRuntime.Rouge;
+            bool debloque = v.EstDebloque(c.modele);
+            c.voile.enabled = !payable || !disponible || !debloque;
+            // Un bâtiment verrouillé affiche la population qui le débloque à la place de son prix.
+            c.prix.text = debloque ? Texte.Nombre(c.modele.Prix) : "à " + Texte.Nombre(c.modele.PopulationRequise) + " hab.";
+            c.prix.color = !debloque ? UiRuntime.Gris : payable ? UiRuntime.Or : UiRuntime.Rouge;
         }
         foreach (KeyValuePair<string, Button> paire in boutonsFamille)
         {
@@ -620,10 +662,12 @@ public partial class InterfaceJeu : MonoBehaviour
         {
             case MouseRayCast.Outil.Batiment:
                 Amenagement a = souris.AmenagementEnMain;
-                if (a != null) aide = "<b>" + a.Nom.Trim() + "</b>  ·  " + Texte.Nombre(a.Prix) + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler";
+                if (a != null) aide = "<b>" + a.Nom.Trim() + "</b>  ·  " + Texte.Nombre(a.Prix)
+                    + (a is Logement ? "  ·  voisinage ici : " + (souris.AgrementVise >= 0 ? "+" : "") + souris.AgrementVise.ToString("0") + " (" + Fiche.NomAgrement(souris.AgrementVise) + ")" : "")
+                    + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Route:
-                aide = "<b>Route</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
+                aide = "<b>" + souris.NomVoie + "</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Demolition:
                 aide = "<b>Démolition</b>  ·  cliquez sur un bâtiment ou une route   ·   clic droit : quitter";
@@ -643,7 +687,8 @@ public partial class InterfaceJeu : MonoBehaviour
         {
             if (devis.Bloquees.Count > 0) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">Bâtiment sur le tracé</color>";
             else if (!devis.Finance) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">" + Texte.Nombre(devis.Cout) + " : trop cher</color>";
-            else texteBulleCurseur.text = devis.Nouvelles.Count + " case" + (devis.Nouvelles.Count > 1 ? "s" : "") + "  ·  <color=" + UiRuntime.Hex(UiRuntime.Or) + ">" + Texte.Nombre(devis.Cout) + "</color>";
+            else if (devis.Verrouille) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">Pas encore débloqué</color>";
+            else texteBulleCurseur.text = (devis.Nouvelles.Count + devis.ARemplacer.Count) + " case" + (devis.Nouvelles.Count + devis.ARemplacer.Count > 1 ? "s" : "") + (devis.Ponts > 0 ? " dont " + devis.Ponts + " de pont" : "") + "  ·  <color=" + UiRuntime.Hex(UiRuntime.Or) + ">" + Texte.Nombre(devis.Cout) + "</color>";
             bulleCurseur.position = Input.mousePosition + new Vector3(22, 18, 0);
         }
     }
