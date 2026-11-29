@@ -5,10 +5,76 @@ using System.Text;
 
 namespace ProjectRoquesAndBuiBui
 {
+    /// <summary>Ce que porte une case avant toute construction.</summary>
+    public enum Nature { Aucune, Eau, Foret }
+
     public class Terrain
     {
         Amenagement[,] carte;
         int taille;
+        Nature[,] nature;
+        int nombreDeForets;
+
+        /// <summary>Vrai si la carte a un relief (rivière et forêts).</summary>
+        public bool AUnRelief { get { return nature != null; } }
+        /// <summary>Cases de forêt encore debout.</summary>
+        public int NombreDeForets { get { return nombreDeForets; } }
+
+        public Nature NatureEn(int x, int y)
+        {
+            if (nature == null || x < 0 || y < 0 || x >= taille || y >= taille) return Nature.Aucune;
+            return nature[y, x];
+        }
+
+        /// <summary>Cases de forêt dans l'emprise élargie de <paramref name="rayon"/> cases.</summary>
+        public int ForetsAutour(int x, int y, int tailleEmprise, int rayon)
+        {
+            if (nature == null) return 0;
+            int n = 0;
+            for (int j = Math.Max(0, y - rayon); j < Math.Min(taille, y + tailleEmprise + rayon); j++)
+                for (int i = Math.Max(0, x - rayon); i < Math.Min(taille, x + tailleEmprise + rayon); i++)
+                    if (nature[j, i] == Nature.Foret) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Dessine le relief : une rivière qui traverse la carte du nord au sud en serpentant, et des bois épars.
+        /// Les abords de la sortie de la ville restent dégagés. Une même graine redonne la même carte.
+        /// </summary>
+        public void GenererRelief(int graine)
+        {
+            nature = new Nature[taille, taille];
+            nombreDeForets = 0;
+            Random hasard = new Random(graine);
+
+            // Rivière : large de deux cases, elle dérive d'une case de temps en temps.
+            int x = taille * 2 / 5 + hasard.Next(-8, 9);
+            int derive = 0;
+            for (int y = 0; y < taille; y++)
+            {
+                if (hasard.Next(3) == 0) derive = hasard.Next(-1, 2);
+                x = Math.Max(taille / 5, Math.Min(taille * 4 / 5, x + derive));
+                nature[y, x] = Nature.Eau;
+                nature[y, x + 1] = Nature.Eau;
+            }
+
+            // Bois : une douzaine de taches irrégulières.
+            for (int b = 0; b < 12; b++)
+            {
+                int cx = hasard.Next(6, taille - 6), cy = hasard.Next(6, taille - 6), rayon = hasard.Next(3, 7);
+                for (int j = cy - rayon; j <= cy + rayon; j++)
+                    for (int i = cx - rayon; i <= cx + rayon; i++)
+                    {
+                        if (i < 0 || j < 0 || i >= taille || j >= taille || nature[j, i] != Nature.Aucune) continue;
+                        float d = (float)Math.Sqrt((i - cx) * (i - cx) + (j - cy) * (j - cy));
+                        if (d > rayon - hasard.NextDouble() * 1.5) continue;
+                        // Abords de la sortie dégagés, pour que la partie puisse démarrer.
+                        if (i < 12 && Math.Abs(j - Ville.SortieY) < 8) continue;
+                        nature[j, i] = Nature.Foret;
+                        nombreDeForets++;
+                    }
+            }
+        }
 
         public Terrain(int taille)
         {
@@ -49,6 +115,8 @@ namespace ProjectRoquesAndBuiBui
                 for (int j = a.PosX; j < a.PosX + a.Taille; j++)
                 {
                     if (carte[i, j] != null) return false;
+                    // Sur l'eau, seule une route peut passer : c'est un pont.
+                    if (nature != null && nature[i, j] == Nature.Eau && !(a is Route)) return false;
                 }
             }
             return true;
@@ -67,6 +135,12 @@ namespace ProjectRoquesAndBuiBui
                 for (int j = a.PosX; j < a.PosX + a.Taille; j++)
                 {
                     carte[i, j] = a;
+                    // Construire sur un bois le rase, définitivement.
+                    if (nature != null && nature[i, j] == Nature.Foret)
+                    {
+                        nature[i, j] = Nature.Aucune;
+                        nombreDeForets--;
+                    }
                 }
             }
         }

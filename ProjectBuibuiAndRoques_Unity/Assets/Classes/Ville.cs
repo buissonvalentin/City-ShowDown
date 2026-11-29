@@ -8,7 +8,7 @@ namespace ProjectRoquesAndBuiBui
     /// le jeu appelle <see cref="Tour"/> à intervalle régulier, les tests l'appellent directement.
     /// Tous les chiffres viennent de <see cref="Equilibrage"/> et du <see cref="Catalogue"/>.
     /// </summary>
-    public class Ville
+    public partial class Ville
     {
         // Emplacement de la route qui relie la ville au reste du monde.
         public const int SortieX = 0;
@@ -52,6 +52,7 @@ namespace ProjectRoquesAndBuiBui
         float eauProduite;
         float nourritureProduite;
         float bonheurTransports;
+        float besoinsAisee, besoinsMoyenne, besoinsOuvriere, malusCommun;
         float pollution;
         float emissions;
         float couvNourriture = 1f, couvEau = 1f, couvEnergie = 1f;
@@ -99,10 +100,12 @@ namespace ProjectRoquesAndBuiBui
         public static Ville NouvellePartie(ConfigPartie config)
         {
             Ville v = new Ville(config.ArgentDepart, Equilibrage.TailleCarte);
+            if (config.Options.Relief) v.map.GenererRelief(config.Options.Graine);
             Route sortie = new Route("Route", 0, 1, SortieX, SortieY, true);
             v.PlacerUnAmenagement(sortie);
             v.tempsRestant = config.DureeSecondes;
             v.Mode = config.Mode;
+            v.AppliquerOptions(config.Options);
             return v;
         }
 
@@ -175,9 +178,18 @@ namespace ProjectRoquesAndBuiBui
         public string RaisonDuRefus(Amenagement a)
         {
             if (a.Prix > argent) return "Pas assez d'argent : « " + a.Nom.Trim() + " » coûte " + Texte.Nombre(a.Prix) + ".";
-            if (!map.VerifierPlace(a)) return "Emplacement occupé ou hors de la carte.";
+            if (!EstDebloque(a)) return "« " + a.Nom.Trim() + " » se débloque à " + Texte.Nombre(a.PopulationRequise) + " habitants.";
+            if (!map.VerifierPlace(a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
             if (a is BatimentAdministratif && NombreDeMairies > 0) return "La ville a déjà sa mairie : une seule suffit.";
             return null;
+        }
+
+        bool SurLEau(Amenagement a)
+        {
+            for (int j = a.PosY; j < a.PosY + a.Taille; j++)
+                for (int i = a.PosX; i < a.PosX + a.Taille; i++)
+                    if (map.NatureEn(i, j) == Nature.Eau) return true;
+            return false;
         }
 
         /// <summary>Mairies posées sur la carte, reliées ou non.</summary>
@@ -296,11 +308,14 @@ namespace ProjectRoquesAndBuiBui
         public void Tour()
         {
             numeroTour++;
+            GererEvenements();
             map.RecalculerConnexions(amenagements);
             CalculLogements();
             CalculBureaux();
             CalculerPopulation();
             CalculChomage();
+            CalculTrafic();
+            CalculVoisinage();
             CalculRessourcesConsomme();
             CalculRessourcesProduite();
             CalculPollution();
@@ -311,6 +326,9 @@ namespace ProjectRoquesAndBuiBui
             argent += revenu;
             DecompterBonus();
             VerifierDefis();
+            VerifierObjectifs();
+            AnnoncerFinDeMandat();
+            populationMax = Math.Max(populationMax, population);
         }
 
         void Annoncer(string message)
@@ -493,6 +511,7 @@ namespace ProjectRoquesAndBuiBui
             nourritureConsomme = (int)(population * Equilibrage.NourritureParHabitant);
             energieConsomme = population * Equilibrage.EnergieParHabitant;
             eauConsomme = population * Equilibrage.EauParHabitant;
+            if (EvenementActif(TypeEvenement.Canicule)) eauConsomme *= Equilibrage.EauPendantCanicule;
             // Les activités consomment aussi : irrigation des fermes, eau des usines et des centrales, électricité des postes de travail.
             foreach (Amenagement a in amenagements)
             {
@@ -535,6 +554,8 @@ namespace ProjectRoquesAndBuiBui
             emissions = 0;
             foreach (Amenagement a in amenagements)
                 if (a.EstConnecte) emissions += a.Pollution;
+            // Chaque case de forêt laissée debout absorbe un peu de pollution.
+            emissions -= map.NombreDeForets * Equilibrage.AbsorptionParCaseDeForet;
             float ressentie = emissions / (1f + population / Equilibrage.PopulationDeDilution);
             pollution = Math.Max(0f, Math.Min(100f, ressentie));
         }
@@ -627,6 +648,7 @@ namespace ProjectRoquesAndBuiBui
 
             attractivite = 50f * allure + 50f * tourisme;
             attractivite -= pollution * Equilibrage.AttractivitePerdueParPointDePollution;
+            if (EvenementActif(TypeEvenement.Festival)) attractivite += Equilibrage.AttractiviteFestival;
             attractivite *= CoefficientLois<LoiTourisme>();
             if (BonusActif(BonusTheShow)) attractivite *= 1.2f;
             attractivite = Math.Max(0f, Math.Min(100f, attractivite));
@@ -683,9 +705,23 @@ namespace ProjectRoquesAndBuiBui
             bool penurieGrave = couvNourriture < Equilibrage.SeuilPenurieGrave || couvEau < Equilibrage.SeuilPenurieGrave;
             float coefLois = CoefficientLois<LoiSociale>();
 
-            bonheurAisee = BonheurClasse(services, populationAisee, personneChomageAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, coefLois, penurieGrave);
-            bonheurMoyenne = BonheurClasse(services, populationMoyenne, personneChomageMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, coefLois, penurieGrave);
-            bonheurOuvriere = BonheurClasse(services, populationOuvriere, personneChomageOuvriere, coefImpotOuvriere, Equilibrage.SeuilImpotOuvriere, coefLois, penurieGrave);
+            // Ce qui touche tout le monde : bouchons, événements.
+            malusCommun = embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage + malusMoral
+                + (EvenementActif(TypeEvenement.Greve) ? Equilibrage.MoralPerduGreve : 0f);
+
+            // Ce que chaque classe attend en propre. Les commerces couvrent la population selon leur niveau.
+            int niveauxCommerce = 0;
+            foreach (Amenagement a in amenagements)
+                if (a is Commercant && a.EstConnecte) niveauxCommerce += Math.Max(1, a.Niveau);
+            float commerces = Math.Min(1f, niveauxCommerce * Equilibrage.ClientsMaxParNiveau / (float)population);
+            float cultureSur1 = culture / 100f;
+            besoinsAisee = Equilibrage.BesoinCultureAisee * (cultureSur1 - 0.5f) - pollution * Equilibrage.CalmeAisee;
+            besoinsMoyenne = Equilibrage.BesoinsMoyenne * (0.5f * commerces + 0.5f * cultureSur1 - 0.5f);
+            besoinsOuvriere = Equilibrage.BesoinCommercesOuvriere * (commerces - 0.5f) + bonheurTransports;
+
+            bonheurAisee = BonheurClasse(services + besoinsAisee + agrementAisee * Equilibrage.BonheurParPointDAgrement - malusCommun, populationAisee, personneChomageAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, coefLois, penurieGrave);
+            bonheurMoyenne = BonheurClasse(services + besoinsMoyenne + agrementMoyenne * Equilibrage.BonheurParPointDAgrement - malusCommun, populationMoyenne, personneChomageMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, coefLois, penurieGrave);
+            bonheurOuvriere = BonheurClasse(services + besoinsOuvriere + agrementOuvriere * Equilibrage.BonheurParPointDAgrement - malusCommun, populationOuvriere, personneChomageOuvriere, coefImpotOuvriere, Equilibrage.SeuilImpotOuvriere, coefLois, penurieGrave);
 
             bonheur = (populationAisee * bonheurAisee + populationMoyenne * bonheurMoyenne + populationOuvriere * bonheurOuvriere) / population;
         }
@@ -727,6 +763,15 @@ namespace ProjectRoquesAndBuiBui
             d.Add(new FacteurBonheur { Nom = "Attractivité", Points = Equilibrage.PoidsAttractivite * attractivite / 100f, Max = Equilibrage.PoidsAttractivite });
             d.Add(new FacteurBonheur { Nom = "Transports", Points = bonheurTransports, Max = Equilibrage.BonheurTransportMax });
             d.Add(new FacteurBonheur { Nom = "Pollution", Points = -pollution * Equilibrage.BonheurPerduParPointDePollution, Max = 0 });
+            if (population > 0)
+            {
+                float besoins = (populationAisee * besoinsAisee + populationMoyenne * besoinsMoyenne + populationOuvriere * besoinsOuvriere) / population;
+                d.Add(new FacteurBonheur { Nom = "Attentes des classes", Points = besoins, Max = besoins > 0 ? 6 : 0 });
+                float voisinage = AgrementMoyen * Equilibrage.BonheurParPointDAgrement;
+                d.Add(new FacteurBonheur { Nom = "Voisinage", Points = voisinage, Max = voisinage > 0 ? 8 : 0 });
+            }
+            d.Add(new FacteurBonheur { Nom = "Embouteillages", Points = -embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage, Max = 0 });
+            d.Add(new FacteurBonheur { Nom = "Événements", Points = -(malusCommun - embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage), Max = 0 });
             float impots = 0;
             if (population > 0)
                 impots = (populationAisee * EffetImpot(coefImpotAisee, Equilibrage.SeuilImpotAisee)
@@ -769,6 +814,8 @@ namespace ProjectRoquesAndBuiBui
                 if (couvEnergie < 1f) freins.Add("Pénurie d'électricité : " + Texte.Pourcent(100f * couvEnergie) + " des besoins couverts.");
                 if (culture < 60f) freins.Add("Culture insuffisante (" + Texte.Pourcent(culture) + ") : il manque des lieux de culture pour cette population.");
                 if (pollution >= 15f) freins.Add("Pollution (" + Texte.Nombre(pollution) + ") : elle retire " + Texte.Nombre(pollution * Equilibrage.BonheurPerduParPointDePollution) + " points de bonheur.");
+                if (embouteillage >= 15f) freins.Add("Embouteillages (" + Texte.Nombre(embouteillage) + ") : des routes sont saturées, passez-les en avenues ou ouvrez un autre trajet.");
+                if (AgrementMoyen < -15f) freins.Add("Mauvais voisinage : des logements sont trop près d'usines ou de centrales.");
                 if (attractivite < 40f) freins.Add("Ville peu attractive (" + Texte.Pourcent(attractivite) + ") : moins de candidats à l'installation.");
             }
             return freins;
@@ -810,23 +857,24 @@ namespace ProjectRoquesAndBuiBui
                 if (b == null) continue;
 
                 // L'entretien est dû même si le bâtiment n'est pas relié à la route.
-                total -= b.CoutMensuel;
+                total -= b.CoutMensuel * CoefficientEntretien;
                 if (!b.EstConnecte) continue;
+                bool greve = EvenementActif(TypeEvenement.Greve);
 
                 IEmployable e = b as IEmployable;
-                if (e != null)
+                if (e != null && !greve)
                 {
                     int employes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
                     total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise;
                 }
 
                 Bureau bureau = b as Bureau;
-                if (bureau != null)
+                if (bureau != null && !greve)
                     total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise);
 
                 Commercant commerce = b as Commercant;
                 if (commerce != null)
-                    total += RecetteCommerce(commerce, niveauxCommerce);
+                    total += RecetteCommerce(commerce, niveauxCommerce) * FluiditeDesRecettes;
             }
 
             // Impôts sur le revenu : seuls les habitants qui travaillent en paient.
@@ -840,7 +888,7 @@ namespace ProjectRoquesAndBuiBui
             total += BilanRessource(nourritureProduite, nourritureConsomme, Equilibrage.CoutNourriture, Equilibrage.PrixNourriture, Equilibrage.ExportNourriture);
 
             total += CalculTransports();
-            total += niveauTourisme * Equilibrage.RecetteParPointDeTourisme * attractivite / 100f;
+            total += niveauTourisme * Equilibrage.RecetteParPointDeTourisme * attractivite / 100f * FluiditeDesRecettes;
 
             // Lois : coût fixe, puis recette ou dépense par habitant
             int[] populations = { population, populationAisee, populationMoyenne, populationOuvriere };
@@ -858,6 +906,12 @@ namespace ProjectRoquesAndBuiBui
             if (BonusActif(BonusAideVersement)) total += Equilibrage.VersementAideUE;
 
             revenu = total;
+        }
+
+        /// <summary>Part des recettes des commerces et du tourisme qui arrive malgré les bouchons, entre 0,5 et 1.</summary>
+        float FluiditeDesRecettes
+        {
+            get { return 1f - Equilibrage.RecettesPerduesDansLesBouchons * embouteillage / 100f; }
         }
 
         float RecetteCommerce(Commercant commerce, int niveauxCommerce)
@@ -950,6 +1004,12 @@ namespace ProjectRoquesAndBuiBui
         public float Emissions { get { return emissions; } }
         /// <summary>Habitants gagnés (ou perdus) au dernier mois.</summary>
         public int VariationPopulation { get { return variationPopulation; } }
+        /// <summary>Ce que les attentes propres d'une classe ajoutent ou retirent à son bonheur.</summary>
+        public float BesoinsDeClasse(ClasseSocial classe)
+        {
+            return classe == ClasseSocial.aisee ? besoinsAisee : classe == ClasseSocial.moyenne ? besoinsMoyenne : besoinsOuvriere;
+        }
+
         /// <summary>Bonheur apporté par les transports en commun au dernier mois.</summary>
         public float BonheurTransports { get { return bonheurTransports; } }
         public float BonheurAisee { get { return bonheurAisee; } set { bonheurAisee = value; } }

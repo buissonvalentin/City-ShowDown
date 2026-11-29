@@ -44,6 +44,9 @@ namespace ProjectRoquesAndBuiBui
         /// </summary>
         public int Pollution { get; set; }
 
+        /// <summary>Population que la ville doit avoir atteinte pour pouvoir le construire (0 : disponible d'emblée). Fixée par le catalogue.</summary>
+        public int PopulationRequise { get; set; }
+
         public override string ToString()
         {
             return "";

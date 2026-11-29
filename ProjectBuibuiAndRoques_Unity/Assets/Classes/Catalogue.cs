@@ -36,6 +36,7 @@ namespace ProjectRoquesAndBuiBui
         {
             // ----- Route -----
             Ajouter("Route", () => new Route("Route", 100, 1, false));
+            Ajouter("Avenue", () => new Route("Avenue", 400, 1, false) { Capacite = Equilibrage.CapaciteAvenue });
 
             // ----- Logements : capacité, classe, (bonheur inutilisé), coût mensuel, nom, prix, taille, niveau -----
             Ajouter("maison d'ouvrier", () => new Logement(10, ClasseSocial.ouvriere, 0, 300, "maison d'ouvrier", 90000, 1, 1));
@@ -114,6 +115,63 @@ namespace ProjectRoquesAndBuiBui
             Pollution("Station Essence", 4);
             Pollution("Petit parc", -2);
             Pollution("Foret", -6);
+
+            // ----- Paliers : population à atteindre pour débloquer un aménagement -----
+            Palier("Avenue", 500);
+            Palier("Résidence Ouvrière", 100);
+            Palier("Résidence Moyenne", 100);
+            Palier("Immeuble d'Ouvriers", 500);
+            Palier("Immeuble Moyenne", 500);
+            Palier("Immeuble de Luxe", 800);
+            Palier("Ferme t'a Bouc Heu", 400);
+            Palier("Ferme Eau Jé Aime", 1500);
+            Palier("Centrale à Charbon", 300);
+            Palier("Centrale Nucléaire", 2000);
+            Palier("Parking", 300);
+            Palier("Usine de Aime ST", 400);
+            Palier("Usine A Monsieur Cocktail", 1500);
+            Palier("SuperMarché", 500);
+            Palier("Moyen Bureau", 400);
+            Palier("Grand Bureau", 1200);
+            Palier("Ecole", 200);
+            Palier("Eglise", 200);
+            Palier("Cinéma", 300);
+            Palier("Centre 2C Minaire", 500);
+            Palier("Merry Chrismas", 600);
+            Palier("Le Buisson", 800);
+            Palier("Le Roques", 800);
+            Palier("The Hempire S'Tête Bulle Ding ", 1500);
+            Palier("Groupe Hama Stade", 2500);
+            Palier("Chat Haut", 3000);
+
+            // ----- Améliorations sur place : même emprise, niveau supérieur -----
+            ameliorations["maison d'ouvrier"] = "Résidence Ouvrière";
+            ameliorations["Résidence Ouvrière"] = "Immeuble d'Ouvriers";
+            ameliorations["Maison Moyenne 2"] = "Résidence Moyenne";
+            ameliorations["Maison Moyenne 3"] = "Résidence Moyenne";
+            ameliorations["Petit Bureau"] = "Moyen Bureau";
+            ameliorations["Moyen Bureau"] = "Grand Bureau";
+        }
+
+        static readonly Dictionary<string, string> ameliorations = new Dictionary<string, string>();
+
+        /// <summary>Déclare la population à atteindre pour débloquer un aménagement déjà ajouté.</summary>
+        static void Palier(string nom, int population)
+        {
+            Func<Amenagement> fabrique = fabriques[nom];
+            fabriques[nom] = () =>
+            {
+                Amenagement a = fabrique();
+                a.PopulationRequise = population;
+                return a;
+            };
+        }
+
+        /// <summary>Nom de l'aménagement en lequel celui-ci s'améliore sur place, ou null.</summary>
+        public static string Amelioration(string nom)
+        {
+            string suivant;
+            return nom != null && ameliorations.TryGetValue(nom, out suivant) ? suivant : null;
         }
 
         /// <summary>Noms de tous les aménagements du catalogue.</summary>

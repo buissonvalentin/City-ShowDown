@@ -14,6 +14,28 @@ namespace ProjectRoquesAndBuiBui
         BacASable
     }
 
+    /// <summary>
+    /// Règles optionnelles d'une partie. Toutes éteintes par défaut : c'est le socle sur lequel tournent
+    /// les tests et le banc d'équilibrage. Le jeu les allume par <see cref="ConfigPartie.PourJouer"/>.
+    /// </summary>
+    public class OptionsPartie
+    {
+        /// <summary>Carte avec rivière et forêts.</summary>
+        public bool Relief;
+        /// <summary>Canicule, grève, incendie, visite officielle, festival.</summary>
+        public bool Evenements;
+        /// <summary>Objectifs intermédiaires chronométrés, avec prime.</summary>
+        public bool Objectifs;
+        /// <summary>Bâtiments débloqués par paliers de population.</summary>
+        public bool Paliers;
+        /// <summary>Entretien plus cher dans les derniers mois.</summary>
+        public bool FinDeMandat;
+        /// <summary>Graine du relief et des événements : une même graine redonne la même partie.</summary>
+        public int Graine;
+        /// <summary>Durée de la partie en mois (0 si elle n'a pas de fin).</summary>
+        public int NombreDeTours;
+    }
+
     /// <summary>Réglages d'une partie solo.</summary>
     public class ConfigPartie
     {
@@ -25,6 +47,8 @@ namespace ProjectRoquesAndBuiBui
         public float ArgentDepart { get; private set; }
         /// <summary>Faux pour les modes dont le score n'entre pas dans les records.</summary>
         public bool ScoreEnregistre { get; private set; }
+        /// <summary>Règles optionnelles (relief, événements, objectifs, paliers) ; toutes éteintes sauf via <see cref="PourJouer"/>.</summary>
+        public OptionsPartie Options { get; private set; }
 
         public bool AUneLimiteDeTemps
         {
@@ -45,6 +69,28 @@ namespace ProjectRoquesAndBuiBui
             DureeSecondes = dureeSecondes;
             ArgentDepart = argentDepart;
             ScoreEnregistre = scoreEnregistre;
+            Options = new OptionsPartie();
+        }
+
+        /// <summary>
+        /// Réglages d'une partie telle que le joueur la joue : relief partout ; événements, objectifs,
+        /// paliers et fin de mandat dans les modes chronométrés (le bac à sable reste libre).
+        /// </summary>
+        public static ConfigPartie PourJouer(ModeDeJeu mode, int graine)
+        {
+            ConfigPartie c = Pour(mode);
+            bool chrono = c.AUneLimiteDeTemps;
+            c.Options = new OptionsPartie
+            {
+                Relief = true,
+                Evenements = chrono,
+                Objectifs = chrono,
+                Paliers = chrono,
+                FinDeMandat = chrono,
+                Graine = graine,
+                NombreDeTours = c.NombreDeTours,
+            };
+            return c;
         }
 
         public static ConfigPartie Pour(ModeDeJeu mode)

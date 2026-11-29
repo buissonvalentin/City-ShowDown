@@ -121,6 +121,58 @@ namespace ProjectRoquesAndBuiBui
         /// divisée par (1 + population / cette valeur).
         /// </summary>
         public const float PopulationDeDilution = 1500f;
+
+        // ----- Voisinage -----
+        /// <summary>Rayon minimal, en cases, de la gêne d'un bâtiment polluant ; s'y ajoute un quart de sa pollution.</summary>
+        public const int RayonNuisanceDeBase = 3;
+        /// <summary>Agrément retiré à un logement collé à un pollueur, par point de pollution.</summary>
+        public const float NuisanceParPointDePollution = 2.5f;
+        public const float AgrementParCaseDeForet = 1.5f;
+        public const float AgrementMaxDesForets = 20f;
+        /// <summary>Points de bonheur d'une classe par point d'agrément moyen de ses logements (de -100 à +100).</summary>
+        public const float BonheurParPointDAgrement = 0.08f;
+        /// <summary>Points de pollution absorbés par chaque case de forêt laissée sur la carte.</summary>
+        public const float AbsorptionParCaseDeForet = 0.04f;
+        /// <summary>Une route posée sur l'eau est un pont : elle coûte ce multiple du prix normal.</summary>
+        public const int MultiplicateurPont = 10;
+
+        // ----- Besoins propres à chaque classe (points de bonheur, centrés sur zéro) -----
+        /// <summary>Les aisés veulent de la culture : de -4 sans culture à +4 avec 100 %.</summary>
+        public const float BesoinCultureAisee = 8f;
+        /// <summary>Les aisés veulent du calme : bonheur perdu par point de pollution, en plus de la règle commune.</summary>
+        public const float CalmeAisee = 0.15f;
+        /// <summary>Les ouvriers veulent des commerces : de -4 sans commerce à +4 quand ils couvrent la population.</summary>
+        public const float BesoinCommercesOuvriere = 8f;
+        /// <summary>La classe moyenne veut un peu des deux : de -3 à +3.</summary>
+        public const float BesoinsMoyenne = 6f;
+
+        // ----- Trafic -----
+        public const float PersonnesParVehicule = 10f;
+        public const float CapaciteRoute = 150f;
+        public const float CapaciteAvenue = 900f;
+        public const float BonheurPerduParPointDEmbouteillage = 0.12f;
+        /// <summary>Part des recettes des commerces et du tourisme perdue quand tout est bloqué.</summary>
+        public const float RecettesPerduesDansLesBouchons = 0.5f;
+
+        // ----- Événements -----
+        public const float EauPendantCanicule = 1.6f;
+        public const float MoralPerduGreve = 4f;
+        public const float MoralPerduIncendie = 5f;
+        public const float DegatsIncendieFixes = 100000f;
+        public const float DegatsIncendiePart = 0.04f;
+        public const float BonheurPourVisite = 70f;
+        public const float PollutionMaxPourVisite = 20f;
+        public const float PrimeVisiteFixe = 500000f;
+        public const float PrimeVisiteParHabitant = 100f;
+        public const float AttractiviteFestival = 15f;
+        public const float PollutionMaxObjectif = 15f;
+
+        // ----- Fin de mandat et améliorations -----
+        /// <summary>Part finale de la partie pendant laquelle l'entretien coûte plus cher.</summary>
+        public const float PartFinDeMandat = 0.15f;
+        public const float EntretienFinDeMandat = 1.3f;
+        /// <summary>Part du prix de l'ancien bâtiment déduite du prix de son amélioration.</summary>
+        public const float RepriseAmelioration = 0.6f;
         /// <summary>En dessous de ce taux de couverture en eau ou en nourriture, le bonheur est divisé par deux.</summary>
         public const float SeuilPenurieGrave = 0.5f;
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -85,6 +85,9 @@ namespace ProjectRoquesAndBuiBui
                 classe = value;
             }
         }
+
+        /// <summary>Agrément du voisinage, de -100 (invivable) à +100 (très recherché). Recalculé chaque mois.</summary>
+        public float Agrement { get; set; }
 
         public override string ToString()
         {

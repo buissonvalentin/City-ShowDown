@@ -38,7 +38,7 @@ namespace ProjectRoquesAndBuiBui
     /// </summary>
     public class EtatPartie
     {
-        public int Version = 1;
+        public int Version = 2;
         public ModeDeJeu Mode;
         public int TempsRestant;
         public int NumeroTour;
@@ -58,6 +58,16 @@ namespace ProjectRoquesAndBuiBui
         public float BonheurOuvriere;
         public float Culture;
         public float Attractivite;
+        // Règles optionnelles et progression de la partie
+        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat;
+        public int Graine;
+        public int NombreDeTours;
+        public int PopulationMax;
+        public TypeEvenement Evenement;
+        public int EvenementToursRestants;
+        public int ProchainEvenement = -1;
+        public List<int> EtatsObjectifs = new List<int>();
+
         public List<EtatAmenagement> Amenagements = new List<EtatAmenagement>();
         public List<string> LoisActives = new List<string>();
         public List<EtatBonus> Bonus = new List<EtatBonus>();
@@ -85,6 +95,15 @@ namespace ProjectRoquesAndBuiBui
             e.BonheurOuvriere = v.BonheurOuvriere;
             e.Culture = v.Culture;
             e.Attractivite = v.Attractivite;
+            OptionsPartie o = v.Options;
+            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat;
+            e.Graine = o.Graine;
+            e.NombreDeTours = o.NombreDeTours;
+            e.PopulationMax = v.PopulationMax;
+            e.Evenement = v.EvenementEnCours != null ? v.EvenementEnCours.Type : TypeEvenement.Aucun;
+            e.EvenementToursRestants = v.EvenementEnCours != null ? v.EvenementEnCours.ToursRestants : 0;
+            e.ProchainEvenement = v.ProchainEvenement;
+            foreach (Objectif objectif in v.Objectifs) e.EtatsObjectifs.Add((int)objectif.Etat);
 
             foreach (Amenagement a in v.Amenagements)
             {
@@ -120,6 +139,8 @@ namespace ProjectRoquesAndBuiBui
         {
             Ville v = new Ville(Argent, Equilibrage.TailleCarte);
             v.Mode = Mode;
+            // Le relief d'abord : les bâtiments reposés ensuite rasent les mêmes bois qu'à l'origine.
+            if (Relief) v.Map.GenererRelief(Graine);
 
             foreach (EtatAmenagement ea in Amenagements)
             {
@@ -140,6 +161,7 @@ namespace ProjectRoquesAndBuiBui
 
             v.TempsRestant = TempsRestant;
             v.NumeroTour = NumeroTour;
+            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Graine = Graine, NombreDeTours = NombreDeTours });
             v.QuotaPointBonus = QuotaPointBonus;
             v.Argent = Argent;
             v.Revenu = Revenu;
@@ -180,6 +202,8 @@ namespace ProjectRoquesAndBuiBui
                         d.TourRemporte = ed.TourRemporte;
                     }
 
+            v.Argent = Argent;
+            v.RestaurerProgression(PopulationMax, Evenement, EvenementToursRestants, ProchainEvenement, EtatsObjectifs);
             v.CalculLogements();
             v.CalculRessourcesConsomme();
             v.CalculRessourcesProduite();

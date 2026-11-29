@@ -13,12 +13,20 @@ namespace ProjectRoquesAndBuiBui
         public List<Vector2Int> Nouvelles = new List<Vector2Int>();
         /// <summary>Cases occupées par un bâtiment ou hors de la carte : elles empêchent le tracé.</summary>
         public List<Vector2Int> Bloquees = new List<Vector2Int>();
+        /// <summary>Cases de route ordinaire que le tracé d'une avenue vient remplacer.</summary>
+        public List<Vector2Int> ARemplacer = new List<Vector2Int>();
+        /// <summary>Nombre de cases posées sur l'eau (ponts).</summary>
+        public int Ponts;
+        /// <summary>« Route » ou « Avenue ».</summary>
+        public string NomRoute = "Route";
+        /// <summary>Vrai si la ville n'a pas encore débloqué ce type de voie.</summary>
+        public bool Verrouille;
         public int Cout;
         public bool Finance;
 
         public bool Constructible
         {
-            get { return Bloquees.Count == 0 && Finance && Nouvelles.Count > 0; }
+            get { return Bloquees.Count == 0 && Finance && !Verrouille && Nouvelles.Count + ARemplacer.Count > 0; }
         }
     }
 
@@ -98,34 +106,63 @@ namespace ProjectRoquesAndBuiBui
             return cases;
         }
 
-        /// <summary>Examine un tracé : ce qu'il coûte, ce qui le bloque, si la ville peut le payer.</summary>
-        public static DevisRoute Evaluer(Ville ville, List<Vector2Int> cases)
+        /// <summary>
+        /// Examine un tracé : ce qu'il coûte, ce qui le bloque, si la ville peut le payer.
+        /// Une case sur l'eau est un pont, plus cher. Une avenue tracée sur une route ordinaire la remplace.
+        /// </summary>
+        public static DevisRoute Evaluer(Ville ville, List<Vector2Int> cases, string nomRoute = "Route")
         {
             DevisRoute devis = new DevisRoute();
             devis.Cases = cases;
-            int prix = Catalogue.Creer("Route").Prix;
+            devis.NomRoute = nomRoute;
+            Amenagement modele = Catalogue.Creer(nomRoute);
+            devis.Verrouille = !ville.EstDebloque(modele);
+            int prix = modele.Prix;
             Terrain map = ville.Map;
             foreach (Vector2Int c in cases)
             {
                 if (c.x < 0 || c.y < 0 || c.x >= map.Taille || c.y >= map.Taille) { devis.Bloquees.Add(c); continue; }
                 Amenagement occupant = map.Carte[c.y, c.x];
-                if (occupant is Route) continue;
+                Route route = occupant as Route;
+                if (route != null)
+                {
+                    if (route.Nom != nomRoute && nomRoute == "Avenue" && !route.EstSortie)
+                    {
+                        devis.ARemplacer.Add(c);
+                        devis.Cout += prix;
+                    }
+                    continue;
+                }
                 if (occupant != null) { devis.Bloquees.Add(c); continue; }
                 devis.Nouvelles.Add(c);
+                bool pont = map.NatureEn(c.x, c.y) == Nature.Eau;
+                if (pont) devis.Ponts++;
+                devis.Cout += prix * (pont ? Equilibrage.MultiplicateurPont : 1);
             }
-            devis.Cout = devis.Nouvelles.Count * prix;
             devis.Finance = ville.Argent >= devis.Cout;
             return devis;
         }
 
-        /// <summary>Pose les routes d'un tracé constructible et renvoie celles qui ont été créées.</summary>
-        public static List<Amenagement> Construire(Ville ville, DevisRoute devis)
+        /// <summary>
+        /// Pose les voies d'un tracé constructible et renvoie celles qui ont été créées.
+        /// Les routes remplacées par une avenue sont ajoutées à <paramref name="retirees"/>.
+        /// </summary>
+        public static List<Amenagement> Construire(Ville ville, DevisRoute devis, List<Amenagement> retirees = null)
         {
             List<Amenagement> posees = new List<Amenagement>();
             if (devis == null || !devis.Constructible) return posees;
-            foreach (Vector2Int c in devis.Nouvelles)
+            foreach (Vector2Int c in devis.ARemplacer)
             {
-                Amenagement route = Catalogue.Creer("Route", c.x, c.y);
+                Amenagement ancienne = ville.Map.Carte[c.y, c.x];
+                ville.SupprimerAmenagement(ancienne);
+                if (retirees != null) retirees.Add(ancienne);
+            }
+            List<Vector2Int> aPoser = new List<Vector2Int>(devis.Nouvelles);
+            aPoser.AddRange(devis.ARemplacer);
+            foreach (Vector2Int c in aPoser)
+            {
+                Amenagement route = Catalogue.Creer(devis.NomRoute, c.x, c.y);
+                if (ville.Map.NatureEn(c.x, c.y) == Nature.Eau) route.Prix *= Equilibrage.MultiplicateurPont;
                 if (ville.PlacerUnAmenagement(route)) posees.Add(route);
             }
             return posees;
