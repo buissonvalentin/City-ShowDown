@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+﻿#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
 using System.IO;
@@ -328,6 +328,22 @@ public class CapturesAuto : MonoBehaviour
             debut = fin + 1;
         }
         File.WriteAllText(Path.Combine(dossier, "plan.txt"), plan.ToString());
+
+        // Le dernier bâtiment ajouté au catalogue, vu de près sous deux angles, puis son croquis dans le menu.
+        Amenagement dernier = poses[poses.Count - 1];
+        Vector3 centre = Placement.CentreEmprise(dernier, 0f);
+        Viser(centre + new Vector3(18f, 26f, -30f), new Vector3(36f, -31f, 0f));
+        yield return new WaitForSecondsRealtime(0.3f);
+        yield return Capturer("nouveau-1");
+        Viser(centre + new Vector3(-24f, 20f, -26f), new Vector3(28f, 43f, 0f));
+        yield return new WaitForSecondsRealtime(0.3f);
+        yield return Capturer("nouveau-2");
+        InterfaceJeu.Instance.Racine.gameObject.SetActive(true);
+        InterfaceJeu.Instance.ChoisirFamille(Fiche.Famille(dernier), true);
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("nouveau-menu");
+        InterfaceJeu.Instance.FermerPlateau();
+        InterfaceJeu.Instance.Racine.gameObject.SetActive(false);
 
         // Ce qui est affiché au ras du sol sur le bord de chaque grand bâtiment (pour retrouver l'origine d'une couleur).
         System.Text.StringBuilder sol = new System.Text.StringBuilder();

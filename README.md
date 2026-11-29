@@ -20,7 +20,7 @@ Projet de Sébastien Roques et Valentin Buisson (2018-2019), repris en 2026.
 | `Assets/Scripts/Game Scene Scripts/Interface` | Toute l'interface de la partie, construite par le code : `InterfaceJeu` (bandeau, alertes, menu de construction, panneaux, fiche bâtiment, écran de fin), `Tutoriel`, `Fiche` (textes qui décrivent les bâtiments), `UiRuntime` (thème et fabriques), `BanqueInterface` (police, icônes, photos, voitures). |
 | `Assets/Scripts/Game Scene Scripts/Vie` | Ce qui anime la ville : `Circulation` (voitures sur la grille des routes), `Habillage` (parcelles, fumée), `Ambiance` (course du soleil, fond sonore). |
 | `Assets/Tests/EditMode` | Tests unitaires de la simulation et banc d'équilibrage (`Banc/`). |
-| `Assets/Editor` | Outils du menu « City ShowDown » de l'éditeur. |
+| `Assets/Editor` | Outils du menu « City ShowDown » de l'éditeur. `FabriqueCaserne` construit par le code le modèle de la caserne de pompiers (maillages et matériaux dans `Assets/Modeles/Caserne`) : c'est le patron à suivre pour ajouter un bâtiment sans modeleur 3D. |
 
 Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer une règle chiffrée
 (impôts, bonheur, score...) : `Equilibrage.cs`. Les prefabs ne portent plus que l'apparence.

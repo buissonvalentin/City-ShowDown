@@ -181,6 +181,7 @@ namespace ProjectRoquesAndBuiBui
             if (!EstDebloque(a)) return "« " + a.Nom.Trim() + " » se débloque à " + Texte.Nombre(a.PopulationRequise) + " habitants.";
             if (!map.VerifierPlace(a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
             if (a is BatimentAdministratif && NombreDeMairies > 0) return "La ville a déjà sa mairie : une seule suffit.";
+            if (a is Caserne && DejaPose(a)) return "La ville a déjà sa caserne : une seule suffit.";
             return null;
         }
 
@@ -190,6 +191,26 @@ namespace ProjectRoquesAndBuiBui
                 for (int i = a.PosX; i < a.PosX + a.Taille; i++)
                     if (map.NatureEn(i, j) == Nature.Eau) return true;
             return false;
+        }
+
+        /// <summary>Vrai pour un bâtiment unique (mairie, caserne) dont la ville a déjà un exemplaire, relié ou non.</summary>
+        public bool DejaPose(Amenagement modele)
+        {
+            if (!(modele is BatimentAdministratif) && !(modele is Caserne)) return false;
+            foreach (Amenagement a in amenagements)
+                if (a != modele && a.GetType() == modele.GetType()) return true;
+            return false;
+        }
+
+        /// <summary>Vrai si une caserne de pompiers est reliée à la route.</summary>
+        public bool AUneCaserne
+        {
+            get
+            {
+                foreach (Amenagement a in amenagements)
+                    if (a is Caserne && a.EstConnecte) return true;
+                return false;
+            }
         }
 
         /// <summary>Mairies posées sur la carte, reliées ou non.</summary>

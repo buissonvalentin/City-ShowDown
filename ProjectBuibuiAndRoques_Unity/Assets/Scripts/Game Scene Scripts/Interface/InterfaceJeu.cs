@@ -751,8 +751,8 @@ public partial class InterfaceJeu : MonoBehaviour
         foreach (Carte c in cartes)
         {
             bool payable = v.Argent >= c.modele.Prix;
-            // La mairie est unique : sa carte se grise une fois posée.
-            bool disponible = !(c.modele is BatimentAdministratif) || v.NombreDeMairies == 0;
+            // La mairie et la caserne sont uniques : leur carte se grise une fois posées.
+            bool disponible = !v.DejaPose(c.modele);
             bool debloque = v.EstDebloque(c.modele);
             c.voile.enabled = !payable || !disponible || !debloque;
             // Un bâtiment verrouillé affiche la population qui le débloque à la place de son prix.

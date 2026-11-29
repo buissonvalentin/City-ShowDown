@@ -168,6 +168,8 @@ namespace ProjectRoquesAndBuiBui
         public const float MoralPerduIncendie = 5f;
         public const float DegatsIncendieFixes = 100000f;
         public const float DegatsIncendiePart = 0.04f;
+        /// <summary>Part des dégâts d'un incendie qui reste à payer quand la ville a une caserne reliée.</summary>
+        public const float DegatsIncendieAvecCaserne = 0.25f;
         public const float BonheurPourVisite = 70f;
         public const float PollutionMaxPourVisite = 20f;
         public const float PrimeVisiteFixe = 500000f;

@@ -15588,6 +15588,8 @@ MonoBehaviour:
     photo: {fileID: 21300000, guid: 8dc29a288293f3b43865b1e79f81604a, type: 3}
   - prefab: {fileID: 1031774888588966, guid: 73c7a0cb450c84d45b18a9313f9ddf57, type: 3}
     photo: {fileID: 21300000, guid: eb139850be1f21f46ae74f8e44031c14, type: 3}
+  - prefab: {fileID: 5553742593593496287, guid: 771cb5a9e6c89f241aeed627e6bdfe91, type: 3}
+    photo: {fileID: 0}
   voitures:
   - {fileID: 162944, guid: 4472a12c6f7b16a4b84daee3d6fd27c2, type: 3}
   - {fileID: 147670, guid: 5fa4ee0df10001c47bab1e5da83b624f, type: 3}

@@ -103,6 +103,9 @@ namespace ProjectRoquesAndBuiBui
             // ----- Administration : habitants nécessaires, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Merry Chrismas", () => new BatimentAdministratif(1000, 5000, "Merry Chrismas", 1500000, 4, 0));
 
+            // ----- Secours : coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Caserne de pompiers", () => new Caserne(2000, "Caserne de pompiers", 600000, 2, 1));
+
             // ----- Pollution : ce qui produit beaucoup pour pas cher salit la ville ; parcs et forêts l'assainissent -----
             Pollution("Centrale à Charbon", 30);
             Pollution("Centrale Nucléaire", 5);
@@ -137,6 +140,7 @@ namespace ProjectRoquesAndBuiBui
             Palier("Eglise", 200);
             Palier("Cinéma", 300);
             Palier("Centre 2C Minaire", 500);
+            Palier("Caserne de pompiers", 200);
             Palier("Merry Chrismas", 600);
             Palier("Le Buisson", 800);
             Palier("Le Roques", 800);

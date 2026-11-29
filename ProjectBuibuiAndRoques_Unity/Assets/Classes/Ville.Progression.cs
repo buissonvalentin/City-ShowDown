@@ -148,11 +148,21 @@ namespace ProjectRoquesAndBuiBui
                     break;
                 case TypeEvenement.Incendie:
                     float degats = (float)Math.Round(Equilibrage.DegatsIncendieFixes + Math.Max(0f, argent) * Equilibrage.DegatsIncendiePart);
-                    argent -= degats;
-                    malusMoral = Equilibrage.MoralPerduIncendie;
-                    toursDeMalus = 3;
                     evenement.Nom = "Incendie";
-                    evenement.Description = "Un quartier a brûlé : " + Texte.Nombre(degats) + " de réparations, et un moral en berne pour trois mois.";
+                    if (AUneCaserne)
+                    {
+                        // Les pompiers arrivent à temps : le feu ne prend qu'un bâtiment, personne ne s'en émeut.
+                        degats = (float)Math.Round(degats * Equilibrage.DegatsIncendieAvecCaserne);
+                        argent -= degats;
+                        evenement.Description = "Les pompiers ont contenu le feu : " + Texte.Nombre(degats) + " de réparations seulement.";
+                    }
+                    else
+                    {
+                        argent -= degats;
+                        malusMoral = Equilibrage.MoralPerduIncendie;
+                        toursDeMalus = 3;
+                        evenement.Description = "Un quartier a brûlé : " + Texte.Nombre(degats) + " de réparations, et un moral en berne pour trois mois. Une caserne de pompiers aurait limité les dégâts.";
+                    }
                     evenement.ToursRestants = 1;
                     break;
                 case TypeEvenement.VisiteOfficielle:

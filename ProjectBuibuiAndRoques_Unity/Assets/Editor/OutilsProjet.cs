@@ -148,6 +148,7 @@ public static class OutilsProjet
         { "Assets/Prefabs/Tertiaire/Tourisme/Stade.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/Stade.png" },
         { "Assets/Prefabs/Tertiaire/Tourisme/Chateau.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/Chateau.png" },
         { "Assets/Prefabs/Tertiaire/Administratif/Mairie.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Administratif/Mairie.png" },
+        { "Assets/Prefabs/Tertiaire/Administratif/Caserne.prefab", "" },
     };
 
     /// <summary>Éléments de l'interface de 2019, remplacés par celle construite par le code (InterfaceJeu).</summary>

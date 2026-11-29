@@ -256,6 +256,49 @@ namespace CityShowdown.Tests
         }
 
         [Test]
+        public void LaCaserneContientLIncendie()
+        {
+            Ville v = Outils.PetiteVille();
+            Outils.AuDessus(v, "Caserne de pompiers", 14);
+            Assert.IsTrue(v.AUneCaserne);
+            float avant = v.Argent;
+            v.DeclencherEvenement(TypeEvenement.Incendie);
+            float pleinsDegats = Equilibrage.DegatsIncendieFixes + avant * Equilibrage.DegatsIncendiePart;
+            Assert.AreEqual(avant - pleinsDegats * Equilibrage.DegatsIncendieAvecCaserne, v.Argent, avant * 0.0001f);
+
+            // Sans caserne, le moral baisse ; avec, non.
+            Ville sans = Outils.PetiteVille();
+            Ville avec = Outils.PetiteVille();
+            Outils.AuDessus(avec, "Caserne de pompiers", 14);
+            Outils.Tours(sans, 6);
+            Outils.Tours(avec, 6);
+            sans.DeclencherEvenement(TypeEvenement.Incendie);
+            avec.DeclencherEvenement(TypeEvenement.Incendie);
+            Outils.Tours(sans, 1);
+            Outils.Tours(avec, 1);
+            Assert.Greater(avec.Bonheur, sans.Bonheur);
+        }
+
+        [Test]
+        public void UneCaserneSansRouteNeSertARien()
+        {
+            Ville v = Outils.PetiteVille();
+            v.PlacerUnAmenagement(Catalogue.Creer("Caserne de pompiers", 30, Outils.YRue + 10));
+            Assert.IsFalse(v.AUneCaserne);
+            float avant = v.Argent;
+            v.DeclencherEvenement(TypeEvenement.Incendie);
+            Assert.AreEqual(avant - (Equilibrage.DegatsIncendieFixes + avant * Equilibrage.DegatsIncendiePart), v.Argent, avant * 0.0001f);
+        }
+
+        [Test]
+        public void UneSeuleCaserneParVille()
+        {
+            Ville v = Outils.PetiteVille();
+            Outils.AuDessus(v, "Caserne de pompiers", 14);
+            Assert.IsNotNull(v.RaisonDuRefus(Catalogue.Creer("Caserne de pompiers", 20, Outils.YRue + 10)));
+        }
+
+        [Test]
         public void LaGrevePriveLaVilleDesImpotsDesEntreprises()
         {
             Ville calme = Outils.PetiteVille();

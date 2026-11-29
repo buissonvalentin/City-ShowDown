@@ -24,6 +24,7 @@ public static class Habillage
         if (a is Culture) return new Color(0.74f, 0.66f, 0.54f);                                    // pierre chaude
         if (a is Tourisme) return new Color(0.50f, 0.68f, 0.40f);                                   // pelouse
         if (a is BatimentAdministratif) return new Color(0.76f, 0.74f, 0.70f);                      // pierre blanche
+        if (a is Caserne) return new Color(0.56f, 0.57f, 0.60f);                                    // cour bitumée
         return new Color(0.7f, 0.7f, 0.7f);
     }
 

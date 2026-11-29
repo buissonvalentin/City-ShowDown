@@ -33,7 +33,7 @@ public static class Fiche
             case "Emplois": return "<b>Emplois</b>\nUsines, commerces et bureaux donnent du travail et rapportent des impôts. Ils consomment de l'électricité ; les usines consomment aussi de l'eau et polluent.";
             case "Culture": return "<b>Culture</b>\nÉcoles, cinémas, lieux de vie : la culture pèse autant que la nourriture dans le bonheur.";
             case "Tourisme": return "<b>Tourisme</b>\nParcs et monuments rendent la ville attractive et rapportent des recettes. Parcs et forêts absorbent la pollution.";
-            default: return "<b>Services</b>\nLa mairie lève le plafond de " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Les transports ajoutent un peu de bonheur.";
+            default: return "<b>Services</b>\nLa mairie lève le plafond de " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Les transports ajoutent un peu de bonheur. La caserne de pompiers contient les incendies.";
         }
     }
 
@@ -51,7 +51,7 @@ public static class Fiche
         if (a is Bureau) return "Bureau";
         if (a is Culture) return "Culture";
         if (a is Tourisme) return "Tourisme";
-        if (a is BatimentAdministratif) return "Administration";
+        if (a is BatimentAdministratif || a is Caserne) return "Administration";
         return "";
     }
 
@@ -91,6 +91,7 @@ public static class Fiche
         Tourisme t = a as Tourisme;
         if (t != null) return "Attractivité +" + t.ImpactTourisme + " (1 point couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants) et recettes touristiques.";
         if (a is BatimentAdministratif) return "Sans mairie, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.";
+        if (a is Caserne) return "Contient les incendies : " + System.Math.Round((1f - Equilibrage.DegatsIncendieAvecCaserne) * 100f) + " % de dégâts en moins, et le moral ne baisse pas.";
         if (a is CompagnieTransport) return "Transports en commun : jusqu'à +" + Equilibrage.BonheurTransportMax + " de bonheur, et des recettes de billets.";
         if (a is Route) return "Relie les bâtiments à la sortie de la ville.";
         return "";
@@ -147,6 +148,7 @@ public static class Fiche
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append("\n").Append(contreparties);
         if (a is BatimentAdministratif) sb.Append("\nUne seule mairie par ville.");
+        if (a is Caserne) sb.Append("\nUne seule caserne par ville. Elle doit toucher une route.");
         string zone = Zone(a);
         if (zone != "") sb.Append("\n").Append(zone);
         return sb.ToString();
@@ -202,6 +204,7 @@ public static class Fiche
         if (t != null) sb.Append("Attractivité +").Append(t.ImpactTourisme).Append("\n");
         if (tr != null) sb.Append("Voyageurs du mois : ").Append(Texte.Nombre(tr.Frequentation)).Append("\n");
         if (a is BatimentAdministratif) sb.Append("Lève le plafond de ").Append(Texte.Nombre(Equilibrage.PopulationMaxSansMairie)).Append(" habitants.\n");
+        if (a is Caserne) sb.Append(a.EstConnecte ? "Les pompiers veillent : un incendie sera contenu.\n" : "Sans route, les pompiers ne peuvent pas sortir.\n");
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append(contreparties).Append("\n");
         if (bat != null) sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Entretien : ").Append(Texte.Nombre(bat.CoutMensuel)).Append(" / mois</color>");

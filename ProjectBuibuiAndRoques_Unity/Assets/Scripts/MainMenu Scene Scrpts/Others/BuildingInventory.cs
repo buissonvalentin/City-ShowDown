@@ -109,6 +109,14 @@ public class BuildingInventory : MonoBehaviour
         if (name == "Groupe Hama Stade") return tourismeN25;
         if (name == "Chat Haut") return tourismeN30;
         if (name == "Route") return route;
+        // Les bâtiments ajoutés depuis 2019 ne sont pas dans la liste ci-dessus : on les retrouve dans la banque de l'interface.
+        BanqueInterface banque = BanqueInterface.Instance;
+        if (banque != null)
+            foreach (BanqueInterface.Batiment b in banque.batiments)
+            {
+                AmenagementPrefab lien = b != null && b.prefab != null ? b.prefab.GetComponent<AmenagementPrefab>() : null;
+                if (lien != null && lien.nom == name) return b.prefab;
+            }
         return null;
     }
 }
