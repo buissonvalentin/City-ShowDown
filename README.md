@@ -35,6 +35,14 @@ Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer u
 - **Ressources** : les habitants consomment eau, électricité et nourriture ; les activités aussi (irrigation des fermes, eau des usines et des centrales, électricité des postes de travail).
 - **Pollution** : centrale à charbon, usines, grandes fermes en émettent ; parcs et forêts en absorbent. Elle se dilue avec la taille de la ville et pèse sur le bonheur et l'attractivité.
 - **Diagnostic** : `Ville.FreinsCroissance()` et `Ville.DetailBonheur()` disent au joueur ce qui bloque sa ville ; l'interface les affiche (alertes, panneau Ville, infobulles).
+- **Voisinage** (`Ville.Voisinage.cs`) : un bâtiment polluant gêne les logements proches, un parc, un monument, un lieu de culture ou un bois les valorise. L'agrément moyen de chaque classe pèse sur son bonheur ; les zones s'affichent au sol à la pose.
+- **Attentes des classes** : les aisés veulent de la culture et du calme, les ouvriers des commerces et des transports, la classe moyenne un peu des deux.
+- **Trafic** : chaque bâtiment charge son trajet vers la sortie. Une route sature vite, une avenue (tracée par-dessus) absorbe six fois plus ; les embouteillages coûtent du bonheur et des recettes.
+- **Règles de partie** (`Ville.Progression.cs`, allumées par `ConfigPartie.PourJouer`) : relief avec rivière et bois, événements (canicule, grève, incendie, visite officielle, festival), objectifs intermédiaires avec prime, entretien plus cher en fin de mandat, bâtiments débloqués par paliers de population, améliorations sur place. Les tests et le banc d'équilibrage tournent sans ces options, sur le socle de règles.
+
+## Style
+
+L'interface est un carnet de croquis : pages de papier, traits de crayon, machine à écrire, annotations manuscrites au crayon rouge (thème dans `UiRuntime.cs`). Le décor 3D est étalonné dans les mêmes tons par un filtre sur la caméra (`Etalonnage.cs`). Les polices viennent pour l'instant du système (Courier New, Segoe Print) : à remplacer par des polices embarquées avant une sortie.
 
 ## Tests et équilibrage
 

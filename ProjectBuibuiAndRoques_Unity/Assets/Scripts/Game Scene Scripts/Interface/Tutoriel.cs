@@ -150,16 +150,16 @@ public class Tutoriel : MonoBehaviour
     void Construire()
     {
         Transform racine = ui.Racine;
-        cadre = UiRuntime.CreerPanneau(racine, "CadreTutoriel", UiRuntime.Or, 5);
+        cadre = UiRuntime.CreerPanneau(racine, "CadreTutoriel", UiRuntime.Rouge, 5);
         Image imageCadre = cadre.GetComponent<Image>();
         imageCadre.raycastTarget = false;
         imageCadre.fillCenter = false;
         cadre.gameObject.SetActive(false);
 
-        panneau = UiRuntime.CreerPanneau(racine, "Tutoriel", new Color(0.13f, 0.11f, 0.22f, 0.97f), 20);
-        UiRuntime.Placer(panneau, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(860, 200));
+        panneau = UiRuntime.CreerPanneau(racine, "Tutoriel", UiRuntime.FondLeger, 20);
+        UiRuntime.Placer(panneau, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -200), new Vector2(900, 200));
         VerticalLayoutGroup pile = panneau.gameObject.AddComponent<VerticalLayoutGroup>();
-        pile.padding = new RectOffset(26, 26, 16, 16);
+        pile.padding = new RectOffset(32, 32, 22, 22);
         pile.spacing = 8;
         pile.childControlHeight = true;
         pile.childControlWidth = true;
@@ -168,7 +168,8 @@ public class Tutoriel : MonoBehaviour
 
         RectTransform entete = UiRuntime.CreerVide(panneau, "Entete");
         UiRuntime.Hauteur(entete, 34);
-        titre = UiRuntime.CreerTexte(entete, "Titre", "", 26, TextAnchor.MiddleLeft, UiRuntime.Or);
+        titre = UiRuntime.CreerTexte(entete, "Titre", "", 24, TextAnchor.MiddleLeft, UiRuntime.Rouge);
+        titre.font = UiRuntime.PoliceManuscrite;
         UiRuntime.Etirer(titre.rectTransform, 0, 0);
         progression = UiRuntime.CreerTexte(entete, "Progression", "", 18, TextAnchor.MiddleRight, UiRuntime.Gris);
         UiRuntime.Etirer(progression.rectTransform, 0, 0);
@@ -240,7 +241,7 @@ public class Tutoriel : MonoBehaviour
             cadre.position = (coins[0] + coins[2]) / 2f;
             float echelle = cadre.lossyScale.x > 0f ? cadre.lossyScale.x : 1f;
             cadre.sizeDelta = new Vector2((coins[2].x - coins[0].x) / echelle + marge * 2f, (coins[2].y - coins[0].y) / echelle + marge * 2f);
-            Color c = UiRuntime.Or;
+            Color c = UiRuntime.Rouge;
             c.a = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f);
             cadre.GetComponent<Image>().color = c;
         }

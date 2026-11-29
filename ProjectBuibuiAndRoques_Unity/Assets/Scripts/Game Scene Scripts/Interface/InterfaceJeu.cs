@@ -130,7 +130,7 @@ public partial class InterfaceJeu : MonoBehaviour
 
     Image CreerJauge(RectTransform pastille, Color couleur)
     {
-        RectTransform fond = UiRuntime.CreerPanneau(pastille, "Jauge", new Color(1, 1, 1, 0.12f), 3);
+        RectTransform fond = UiRuntime.CreerPanneau(pastille, "Jauge", new Color(0, 0, 0, 0.13f), 3);
         fond.anchorMin = new Vector2(0, 0);
         fond.anchorMax = new Vector2(1, 0);
         fond.pivot = new Vector2(0.5f, 0);
@@ -144,6 +144,9 @@ public partial class InterfaceJeu : MonoBehaviour
         plein.offsetMax = Vector2.zero;
         Image image = plein.GetComponent<Image>();
         image.raycastTarget = false;
+        // Remplissage en hachures de crayon.
+        image.sprite = UiRuntime.Hachures;
+        image.type = Image.Type.Tiled;
         return image;
     }
 
@@ -200,7 +203,7 @@ public partial class InterfaceJeu : MonoBehaviour
 
         RectTransform chrono = UiRuntime.CreerPanneau(droite, "Chrono", UiRuntime.Fond, 16);
         UiRuntime.Placer(chrono, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-452, 0), new Vector2(300, 68));
-        Button lecture = UiRuntime.CreerBoutonIcone(chrono, "Lecture", Icone("Play"), BasculerPause, UiRuntime.Vert, 13);
+        Button lecture = UiRuntime.CreerBoutonIcone(chrono, "Lecture", Icone("Play"), BasculerPause, new Color(0.62f, 0.80f, 0.56f), 13);
         UiRuntime.Placer(lecture.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 0), new Vector2(52, 52));
         iconeLecture = lecture.transform.Find("Icone").GetComponent<Image>();
         fondLecture = lecture.GetComponent<Image>();
@@ -217,11 +220,11 @@ public partial class InterfaceJeu : MonoBehaviour
 
         // Objectif intermédiaire en cours, sous le bandeau de droite
         panneauObjectif = UiRuntime.CreerPanneau(racine, "Objectif", UiRuntime.Fond, 14);
-        UiRuntime.Placer(panneauObjectif, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -90), new Vector2(752, 40));
+        UiRuntime.Placer(panneauObjectif, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -88), new Vector2(752, 46));
         Image cible = UiRuntime.CreerIcone(panneauObjectif, "Icone", Icone("Flag"), UiRuntime.Or);
-        UiRuntime.Placer(cible.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(22, 22));
+        UiRuntime.Placer(cible.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(22, 22));
         texteObjectif = UiRuntime.CreerTexte(panneauObjectif, "Text", "", 17, TextAnchor.MiddleLeft, UiRuntime.Clair);
-        UiRuntime.Etirer(texteObjectif.rectTransform, 44, 2);
+        UiRuntime.Etirer(texteObjectif.rectTransform, 48, 2);
         texteObjectif.rectTransform.offsetMax = new Vector2(-10, -2);
         texteObjectif.horizontalOverflow = HorizontalWrapMode.Overflow;
         Infobulle.Ajouter(panneauObjectif, "Objectif intermédiaire : atteignez la cible avant le mois indiqué pour toucher la prime. Manqué, il laisse place au suivant.");
@@ -298,7 +301,7 @@ public partial class InterfaceJeu : MonoBehaviour
         Remplir(jaugeMois, gameManager.AvancementDuMois);
         iconeLecture.sprite = Icone(v.JeuEnPause ? "Play" : "Pause");
         iconeLecture.enabled = iconeLecture.sprite != null;
-        UiRuntime.Teinter(fondLecture.GetComponent<Button>(), v.JeuEnPause ? UiRuntime.Vert : UiRuntime.FondLeger);
+        UiRuntime.Teinter(fondLecture.GetComponent<Button>(), v.JeuEnPause ? new Color(0.62f, 0.80f, 0.56f) : UiRuntime.FondLeger);
 
         if (gameManager.Config.ScoreEnregistre)
         {
@@ -311,14 +314,14 @@ public partial class InterfaceJeu : MonoBehaviour
             texteScore.text = "libre";
             texteRecord.text = "sans score";
         }
-        texteDefis.text = "Défis  " + v.NombreDefisRemportes + " / " + v.Defis.Count;
+        texteDefis.text = "Défis " + v.NombreDefisRemportes + "/" + v.Defis.Count;
 
         Objectif objectif = v.ObjectifEnCours;
         panneauObjectif.gameObject.SetActive(objectif != null && !gameManager.PartieTerminee);
         if (objectif != null)
         {
             int reste = objectif.TourLimite - v.NumeroTour;
-            texteObjectif.text = "Objectif : " + objectif.Description + "   <color=" + UiRuntime.Hex(UiRuntime.Or) + ">prime " + Texte.Nombre(objectif.Prime) + "</color>   <color=" + UiRuntime.Hex(reste <= 3 ? UiRuntime.Rouge : UiRuntime.Gris) + ">reste " + reste + " mois</color>";
+            texteObjectif.text = objectif.Description + "   <color=" + UiRuntime.Hex(UiRuntime.Or) + ">prime " + Texte.Nombre(objectif.Prime) + "</color>   <color=" + UiRuntime.Hex(reste <= 3 ? UiRuntime.Rouge : UiRuntime.Gris) + ">reste " + reste + " mois</color>";
         }
     }
 
@@ -399,13 +402,14 @@ public partial class InterfaceJeu : MonoBehaviour
         while (pucesAlerte.Count < alertes.Count)
         {
             Button puce = UiRuntime.CreerBouton(zoneAlertes, "Alerte", "", 18, null, UiRuntime.Fond);
-            UiRuntime.Hauteur(puce, 38);
+            UiRuntime.Hauteur(puce, 44);
             Text t = puce.GetComponentInChildren<Text>();
+            t.font = UiRuntime.PoliceManuscrite;
             t.alignment = TextAnchor.MiddleLeft;
-            UiRuntime.Etirer(t.rectTransform, 40, 2);
+            UiRuntime.Etirer(t.rectTransform, 44, 2);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             Image i = UiRuntime.CreerIcone(puce.transform, "Icone", Icone("Warning"), UiRuntime.Orange);
-            UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(22, 22));
+            UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(22, 22));
             Infobulle.Ajouter(puce, "");
             pucesAlerte.Add(puce);
         }
@@ -421,7 +425,7 @@ public partial class InterfaceJeu : MonoBehaviour
             puce.transform.Find("Icone").GetComponent<Image>().color = a.couleur;
             puce.GetComponent<Infobulle>().texte = a.aide;
             RectTransform rt = puce.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(Mathf.Min(500f, 62f + t.preferredWidth), 38);
+            rt.sizeDelta = new Vector2(Mathf.Min(520f, 76f + t.preferredWidth), 44);
             puce.onClick.RemoveAllListeners();
             string famille = a.famille, panneau = a.panneau;
             puce.onClick.AddListener(() =>
@@ -443,14 +447,14 @@ public partial class InterfaceJeu : MonoBehaviour
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;
-        string[] icones = { "Route", "Logement", "Primaire", "Secondaire", "Film", "Location", "Tertiaire" };
+        string[] icones = { "Map", "Home", "Energy", "Hammer", "Film", "Camera", "Flag" };
         float x = 18;
         for (int i = 0; i < Fiche.Familles.Length; i++)
         {
             string famille = Fiche.Familles[i];
             Sprite sprite = Icone(icones[i]);
-            // Les logos d'origine portent déjà leur pastille violette ; les autres sont des pictogrammes blancs.
-            bool pictogramme = icones[i] == "Film" || icones[i] == "Location";
+            // Un pictogramme à l'encre sur une pastille de papier.
+            bool pictogramme = true;
             RectTransform b = UiRuntime.CreerVide(barre, famille);
             UiRuntime.Placer(b, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(112, 92));
             Image fond = b.gameObject.AddComponent<Image>();
@@ -458,11 +462,11 @@ public partial class InterfaceJeu : MonoBehaviour
             fond.type = Image.Type.Sliced;
             Button bouton = b.gameObject.AddComponent<Button>();
             UiRuntime.Teinter(bouton, new Color(1, 1, 1, 0.001f));
-            Image rond = UiRuntime.CreerIcone(b, "Rond", pictogramme ? UiRuntime.Cercle : sprite, pictogramme ? Violet : Color.white);
+            Image rond = UiRuntime.CreerIcone(b, "Rond", UiRuntime.Cercle, UiRuntime.FondLeger);
             UiRuntime.Placer(rond.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(54, 54));
             if (pictogramme)
             {
-                Image picto = UiRuntime.CreerIcone(rond.transform, "Picto", sprite, Color.white);
+                Image picto = UiRuntime.CreerIcone(rond.transform, "Picto", sprite, UiRuntime.Clair);
                 UiRuntime.Etirer(picto.rectTransform, 12, 12);
             }
             Text libelle = UiRuntime.CreerTexte(b, "Libelle", famille, 17, TextAnchor.MiddleCenter, UiRuntime.Clair);
@@ -476,7 +480,7 @@ public partial class InterfaceJeu : MonoBehaviour
         }
 
         // Démolition
-        RectTransform separateur = UiRuntime.CreerPanneau(barre, "Separateur", new Color(1, 1, 1, 0.15f), 0);
+        RectTransform separateur = UiRuntime.CreerPanneau(barre, "Separateur", new Color(0, 0, 0, 0.3f), 0);
         UiRuntime.Placer(separateur, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 6, 0), new Vector2(2, 70));
         Button demolir = UiRuntime.CreerBoutonIcone(barre, "Demolir", Icone("Bomb"), () => { FermerPlateau(); souris.ToggleDestroyMode(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(demolir.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 22, 0), new Vector2(72, 72));
@@ -572,11 +576,12 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Placer(cadre, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(156, 100));
         cadre.gameObject.AddComponent<Mask>().showMaskGraphic = true;
         cadre.GetComponent<Image>().raycastTarget = false;
-        Image photo = UiRuntime.CreerIcone(cadre, "Photo", entree.photo, Color.white);
+        // Teinte sépia : une vieille photo collée dans le carnet.
+        Image photo = UiRuntime.CreerIcone(cadre, "Photo", entree.photo, new Color(0.94f, 0.86f, 0.72f));
         photo.preserveAspect = false;
         UiRuntime.Etirer(photo.rectTransform, 0, 0);
 
-        Image logo = UiRuntime.CreerIcone(c, "Logo", Icone(Fiche.Logo(modele)), Color.white);
+        Image logo = UiRuntime.CreerIcone(c, "Logo", Icone(Fiche.Logo(modele)), new Color(0.86f, 0.80f, 0.70f));
         UiRuntime.Placer(logo.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-2, -2), new Vector2(40, 40));
 
         Text nom = UiRuntime.CreerTexte(c, "Nom", modele.Nom.Trim(), 15, TextAnchor.MiddleCenter, UiRuntime.Clair);
@@ -590,7 +595,7 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Placer(prix.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(160, 26));
 
         // Voile sombre quand la caisse ne suffit pas
-        RectTransform voile = UiRuntime.CreerPanneau(c, "Voile", new Color(0.05f, 0.05f, 0.08f, 0.55f), 12);
+        RectTransform voile = UiRuntime.CreerPanneau(c, "Voile", new Color(0.30f, 0.26f, 0.20f, 0.50f), 12);
         UiRuntime.Etirer(voile, 0, 0);
         voile.GetComponent<Image>().raycastTarget = false;
 
@@ -649,7 +654,7 @@ public partial class InterfaceJeu : MonoBehaviour
         foreach (KeyValuePair<string, Button> paire in boutonsFamille)
         {
             bool actif = paire.Key == familleOuverte || (paire.Key == "Routes" && souris.OutilActif == MouseRayCast.Outil.Route);
-            UiRuntime.Teinter(paire.Value, actif ? new Color(1, 1, 1, 0.18f) : new Color(1, 1, 1, 0.001f));
+            UiRuntime.Teinter(paire.Value, actif ? UiRuntime.Selection : new Color(1, 1, 1, 0.001f));
         }
         UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
     }
@@ -700,9 +705,10 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMessages()
     {
         bandeauMessage = UiRuntime.CreerPanneau(racine, "Message", UiRuntime.Fond, 16);
-        UiRuntime.Placer(bandeauMessage, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(900, 48));
+        UiRuntime.Placer(bandeauMessage, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(900, 52));
         bandeauMessage.GetComponent<Image>().raycastTarget = false;
-        texteMessage = UiRuntime.CreerTexte(bandeauMessage, "Text", "", 20, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        texteMessage = UiRuntime.CreerTexte(bandeauMessage, "Text", "", 20, TextAnchor.MiddleCenter, UiRuntime.Rouge);
+        texteMessage.font = UiRuntime.PoliceManuscrite;
         UiRuntime.Etirer(texteMessage.rectTransform, 16, 4);
         bandeauMessage.gameObject.SetActive(false);
     }
@@ -724,7 +730,7 @@ public partial class InterfaceJeu : MonoBehaviour
         if (!bandeauMessage.gameObject.activeSelf && messagesEnAttente.Count > 0)
         {
             texteMessage.text = messagesEnAttente.Dequeue();
-            bandeauMessage.sizeDelta = new Vector2(Mathf.Clamp(texteMessage.preferredWidth + 60f, 300f, 1400f), 48);
+            bandeauMessage.sizeDelta = new Vector2(Mathf.Clamp(texteMessage.preferredWidth + 80f, 300f, 1500f), 52);
             // S'il reste des messages, celui-ci passe plus vite.
             finMessage = Time.unscaledTime + (messagesEnAttente.Count > 0 ? 2.5f : DureeMessage);
             bandeauMessage.gameObject.SetActive(true);
@@ -733,11 +739,11 @@ public partial class InterfaceJeu : MonoBehaviour
 
     void ConstruireInfobulle()
     {
-        infobulle = UiRuntime.CreerPanneau(racine, "Infobulle", new Color(0.05f, 0.06f, 0.10f, 0.97f), 12);
+        infobulle = UiRuntime.CreerPanneau(racine, "Infobulle", UiRuntime.FondLeger, 12);
         infobulle.GetComponent<Image>().raycastTarget = false;
         infobulle.anchorMin = infobulle.anchorMax = Vector2.zero;
         texteInfobulle = UiRuntime.CreerTexte(infobulle, "Text", "", 18, TextAnchor.UpperLeft, UiRuntime.Clair);
-        UiRuntime.Etirer(texteInfobulle.rectTransform, 14, 10);
+        UiRuntime.Etirer(texteInfobulle.rectTransform, 18, 14);
         texteInfobulle.lineSpacing = 1.1f;
         infobulle.gameObject.SetActive(false);
     }
@@ -763,9 +769,9 @@ public partial class InterfaceJeu : MonoBehaviour
         infobulle.gameObject.SetActive(true);
         infobulle.SetAsLastSibling();
         texteInfobulle.text = contenu;
-        const float largeur = 460f;
-        TextGenerationSettings reglages = texteInfobulle.GetGenerationSettings(new Vector2(largeur - 28f, 0f));
-        float hauteur = texteInfobulle.cachedTextGeneratorForLayout.GetPreferredHeight(contenu, reglages) / texteInfobulle.pixelsPerUnit + 22f;
+        const float largeur = 520f;
+        TextGenerationSettings reglages = texteInfobulle.GetGenerationSettings(new Vector2(largeur - 36f, 0f));
+        float hauteur = texteInfobulle.cachedTextGeneratorForLayout.GetPreferredHeight(contenu, reglages) / texteInfobulle.pixelsPerUnit + 32f;
         infobulle.sizeDelta = new Vector2(largeur, hauteur);
 
         // À côté de la souris, sans sortir de l'écran.

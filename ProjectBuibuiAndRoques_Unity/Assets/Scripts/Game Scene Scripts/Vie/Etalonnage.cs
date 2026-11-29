@@ -12,16 +12,16 @@ public class Etalonnage : MonoBehaviour
     public static bool Actif = true;
 
     /// <summary>1 = couleurs d'origine, 0 = noir et blanc.</summary>
-    public float saturation = 0.80f;
+    public float saturation = 0.68f;
     public float contraste = 1.06f;
     /// <summary>Force du glissement des verts vifs vers l'olive.</summary>
-    public float vertVersOlive = 0.20f;
+    public float vertVersOlive = 0.30f;
     /// <summary>Assombrissement des bords de l'écran.</summary>
-    public float vignette = 0.36f;
+    public float vignette = 0.44f;
     /// <summary>Teinte générale, celle d'un papier jauni.</summary>
-    public Color teinte = new Color(1.03f, 1.00f, 0.93f, 1f);
+    public Color teinte = new Color(1.04f, 1.00f, 0.90f, 1f);
     /// <summary>Couleur des ombres ; l'alpha règle leur force.</summary>
-    public Color ombres = new Color(0.20f, 0.16f, 0.12f, 0.22f);
+    public Color ombres = new Color(0.20f, 0.16f, 0.12f, 0.28f);
 
     Material materiau;
 

@@ -45,7 +45,7 @@ public partial class InterfaceJeu
         RectTransform barre = UiRuntime.CreerPanneau(racine, "BarrePanneaux", UiRuntime.Fond, 20);
         UiRuntime.Placer(barre, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 14), new Vector2(372, 104));
         string[] noms = { "Ville", "Lois", "Bonus", "Journal" };
-        string[] icones = { "Stats", "Balance", "Star", "News" };
+        string[] icones = { "Stats", "FileDocument", "Star", "List" };
         string[] aides =
         {
             "<b>Ville</b>\nPopulation par classe, ressources, bonheur et réglage des impôts.",
@@ -57,8 +57,7 @@ public partial class InterfaceJeu
         {
             string nom = noms[i];
             Sprite sprite = Icone(icones[i]);
-            // « Stats » et « Star » sont des pictogrammes blancs ; « Balance » et « News » portent déjà leur pastille.
-            bool pictogramme = icones[i] == "Stats" || icones[i] == "Star";
+            bool pictogramme = true;
             RectTransform b = UiRuntime.CreerVide(barre, nom);
             UiRuntime.Placer(b, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12 + i * 88, 0), new Vector2(84, 92));
             Image fond = b.gameObject.AddComponent<Image>();
@@ -66,11 +65,11 @@ public partial class InterfaceJeu
             fond.type = Image.Type.Sliced;
             Button bouton = b.gameObject.AddComponent<Button>();
             UiRuntime.Teinter(bouton, new Color(1, 1, 1, 0.001f));
-            Image rond = UiRuntime.CreerIcone(b, "Rond", pictogramme ? UiRuntime.Cercle : sprite, pictogramme ? Violet : Color.white);
+            Image rond = UiRuntime.CreerIcone(b, "Rond", UiRuntime.Cercle, UiRuntime.FondLeger);
             UiRuntime.Placer(rond.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(54, 54));
             if (pictogramme)
             {
-                Image picto = UiRuntime.CreerIcone(rond.transform, "Picto", sprite, Color.white);
+                Image picto = UiRuntime.CreerIcone(rond.transform, "Picto", sprite, UiRuntime.Clair);
                 UiRuntime.Etirer(picto.rectTransform, 13, 13);
             }
             Text libelle = UiRuntime.CreerTexte(b, "Libelle", nom, 17, TextAnchor.MiddleCenter, UiRuntime.Clair);
@@ -87,11 +86,11 @@ public partial class InterfaceJeu
         cadrePanneau.anchorMax = new Vector2(1, 1);
         cadrePanneau.pivot = new Vector2(1, 0.5f);
         cadrePanneau.offsetMin = new Vector2(-534, 132);
-        cadrePanneau.offsetMax = new Vector2(-14, -96);
+        cadrePanneau.offsetMax = new Vector2(-14, -142);
         titrePanneau = UiRuntime.CreerTexte(cadrePanneau, "Titre", "", 28, TextAnchor.MiddleLeft, UiRuntime.Clair);
-        UiRuntime.Placer(titrePanneau.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -12), new Vector2(400, 44));
+        UiRuntime.Placer(titrePanneau.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -18), new Vector2(400, 44));
         Button fermer = UiRuntime.CreerBoutonIcone(cadrePanneau, "Fermer", Icone("Close"), () => FermerPanneaux(), UiRuntime.FondLeger, 11);
-        UiRuntime.Placer(fermer.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -14), new Vector2(40, 40));
+        UiRuntime.Placer(fermer.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -20), new Vector2(40, 40));
         cadrePanneau.gameObject.SetActive(false);
         reperes["Panneau"] = cadrePanneau;
 
@@ -106,7 +105,7 @@ public partial class InterfaceJeu
     {
         RectTransform conteneur = UiRuntime.CreerVide(cadrePanneau, nom);
         UiRuntime.Etirer(conteneur, 0, 0);
-        RectTransform liste = UiRuntime.CreerListe(conteneur, 18, 66, 18, 16, 8);
+        RectTransform liste = UiRuntime.CreerListe(conteneur, 24, 70, 24, 22, 8);
         conteneur.gameObject.SetActive(false);
         panneaux[nom] = conteneur.gameObject;
         titres[nom] = titre;
@@ -142,7 +141,7 @@ public partial class InterfaceJeu
     void RafraichirPanneau()
     {
         foreach (KeyValuePair<string, Button> paire in boutonsPanneau)
-            UiRuntime.Teinter(paire.Value, paire.Key == panneauOuvert ? new Color(1, 1, 1, 0.18f) : new Color(1, 1, 1, 0.001f));
+            UiRuntime.Teinter(paire.Value, paire.Key == panneauOuvert ? UiRuntime.Selection : new Color(1, 1, 1, 0.001f));
         if (panneauOuvert == null) return;
         List<Action> actions = panneauOuvert == "Ville" ? miseAJourVille : panneauOuvert == "Lois" ? miseAJourLois : panneauOuvert == "Bonus" ? miseAJourBonus : panneauOuvert == "Defis" ? miseAJourDefis : null;
         if (actions != null) foreach (Action a in actions) a();
@@ -270,7 +269,7 @@ public partial class InterfaceJeu
     {
         RectTransform bloc = UiRuntime.CreerPanneau(liste, titre, UiRuntime.FondLeger, 12);
         VerticalLayoutGroup pile = bloc.gameObject.AddComponent<VerticalLayoutGroup>();
-        pile.padding = new RectOffset(14, 14, 10, 12);
+        pile.padding = new RectOffset(18, 18, 14, 16);
         pile.spacing = 6;
         pile.childControlHeight = true;
         pile.childControlWidth = true;
@@ -362,7 +361,7 @@ public partial class InterfaceJeu
             {
                 if (index >= V.Defis.Count) return;
                 Defi d = V.Defis[index];
-                coche.color = d.Remporte ? UiRuntime.Vert : new Color(1, 1, 1, 0.15f);
+                coche.color = d.Remporte ? UiRuntime.Vert : new Color(0, 0, 0, 0.15f);
                 texte.text = (d.Remporte ? Colore("<b>" + d.Nom + "</b>", UiRuntime.Vert) : "<b>" + d.Nom + "</b>") + "\n<size=16>" + Colore(d.Description, UiRuntime.Gris) + "</size>";
             });
         }
@@ -385,7 +384,7 @@ public partial class InterfaceJeu
         fiche = UiRuntime.CreerPanneau(racine, "Fiche", UiRuntime.Fond, 20);
         UiRuntime.Placer(fiche, new Vector2(0, 0), new Vector2(0, 0), new Vector2(14, 14), new Vector2(430, 300));
         VerticalLayoutGroup pile = fiche.gameObject.AddComponent<VerticalLayoutGroup>();
-        pile.padding = new RectOffset(18, 18, 14, 16);
+        pile.padding = new RectOffset(24, 24, 20, 22);
         pile.spacing = 8;
         pile.childControlHeight = true;
         pile.childControlWidth = true;
@@ -420,7 +419,7 @@ public partial class InterfaceJeu
         UiRuntime.Hauteur(boutonAmeliorer, 36);
         Infobulle.Ajouter(boutonAmeliorer, () => amenagementFiche != null ? (V.RaisonDuRefusDAmelioration(amenagementFiche) ?? "Remplace le bâtiment par sa version supérieure, au même endroit. Les habitants restent.") : "");
 
-        Button demolir = UiRuntime.CreerBouton(fiche, "Demolir", "Démolir", 18, () => souris.DemolirSelection(), new Color(0.72f, 0.30f, 0.32f));
+        Button demolir = UiRuntime.CreerBouton(fiche, "Demolir", "Démolir", 18, () => souris.DemolirSelection(), new Color(0.86f, 0.62f, 0.56f));
         UiRuntime.Hauteur(demolir, 36);
         fiche.gameObject.SetActive(false);
         reperes["Fiche"] = fiche;
@@ -464,7 +463,7 @@ public partial class InterfaceJeu
         UiRuntime.Etirer(libelle.rectTransform, 0, 0);
 
         // Curseur : une piste, une partie pleine, une poignée ronde.
-        RectTransform piste = UiRuntime.CreerPanneau(ligne, "Curseur", new Color(1, 1, 1, 0.15f), 4);
+        RectTransform piste = UiRuntime.CreerPanneau(ligne, "Curseur", new Color(0, 0, 0, 0.18f), 4);
         piste.anchorMin = new Vector2(0, 0);
         piste.anchorMax = new Vector2(1, 0);
         piste.pivot = new Vector2(0.5f, 0);
@@ -540,7 +539,7 @@ public partial class InterfaceJeu
 
     void ConstruireFin()
     {
-        ecranFin = UiRuntime.CreerPanneau(racine, "Fin", new Color(0.03f, 0.04f, 0.08f, 0.72f), 0);
+        ecranFin = UiRuntime.CreerPanneau(racine, "Fin", new Color(0.12f, 0.10f, 0.08f, 0.70f), 0);
         UiRuntime.Etirer(ecranFin, 0, 0);
         RectTransform boite = UiRuntime.CreerPanneau(ecranFin, "Boite", UiRuntime.Fond, 24);
         UiRuntime.Placer(boite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(820, 640));
