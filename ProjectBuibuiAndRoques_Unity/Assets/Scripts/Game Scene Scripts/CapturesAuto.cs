@@ -280,6 +280,25 @@ public class CapturesAuto : MonoBehaviour
             debut = fin + 1;
         }
         File.WriteAllText(Path.Combine(dossier, "plan.txt"), plan.ToString());
+
+        // Ce qui est affiché au ras du sol sur le bord de chaque grand bâtiment (pour retrouver l'origine d'une couleur).
+        System.Text.StringBuilder sol = new System.Text.StringBuilder();
+        foreach (Amenagement a in poses)
+        {
+            if (a.Taille < 10) continue;
+            Vector3 point = new Vector3(a.PosX * 10f + 5f, 0f, a.PosY * 10f + a.Taille * 5f);
+            sol.AppendLine(a.Nom + " : au point " + point);
+            foreach (Renderer r in FindObjectsOfType<Renderer>())
+            {
+                Bounds b = r.bounds;
+                if (!r.enabled || b.min.y > 1f || b.size.y > 2f) continue;
+                if (point.x < b.min.x || point.x > b.max.x || point.z < b.min.z || point.z > b.max.z) continue;
+                Material m = r.sharedMaterial;
+                sol.AppendLine("  " + r.name + " (parent " + (r.transform.parent != null ? r.transform.parent.name : "-") + ") y " + b.center.y.ToString("0.00")
+                    + " matériau " + (m != null ? m.name + " / " + m.shader.name + (m.HasProperty("_Color") ? " " + m.color : "") + " file " + m.renderQueue : "aucun"));
+            }
+        }
+        File.WriteAllText(Path.Combine(dossier, "sol.txt"), sol.ToString());
     }
 }
 #endif

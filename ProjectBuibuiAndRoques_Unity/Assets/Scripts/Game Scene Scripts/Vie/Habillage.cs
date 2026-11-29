@@ -47,6 +47,11 @@ public static class Habillage
         if (modele == null || a == null || a is Route) return;
         if (modele.transform.Find("Parcelle") != null) return;
 
+        // Les pièces d'eau (douves du château, bassins) reçoivent un matériau bleu créé ici. Dans le jeu compilé,
+        // le matériau « Eau » du projet s'affiche vert vif quelle que soit sa couleur ; la cause n'est pas identifiée.
+        foreach (Renderer r in modele.GetComponentsInChildren<Renderer>(true))
+            if (r.sharedMaterial != null && r.sharedMaterial.name == "Eau") r.sharedMaterial = MateriauParcelle(new Color(0.27f, 0.52f, 0.72f));
+
         GameObject parcelle = new GameObject("Parcelle");
         parcelle.layer = 2;
         parcelle.AddComponent<HorsVolume>();
