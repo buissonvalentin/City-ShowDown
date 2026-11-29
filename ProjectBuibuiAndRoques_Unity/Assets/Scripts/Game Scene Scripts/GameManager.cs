@@ -24,6 +24,14 @@ public class GameManager : MonoBehaviour {
     public Score ScoreFinal { get; private set; }
     public bool NouveauRecord { get; private set; }
 
+    float vitesse = 1f;
+    /// <summary>Vitesse du jeu : 1, 2 ou 3. Tout s'accélère ensemble : mois, chrono, voitures, chantiers.</summary>
+    public float Vitesse
+    {
+        get { return vitesse; }
+        set { vitesse = Mathf.Max(0.1f, value); }
+    }
+
     float tempsDepuisDernierTour;
     float tempsRestant;
     float tempsEcoule;
@@ -99,6 +107,7 @@ public class GameManager : MonoBehaviour {
         ville.CalculRessourcesProduite();
         ville.CalculLogements();
 
+        Time.timeScale = PartieTerminee || ville.JeuEnPause ? 1f : vitesse;
         if (PartieTerminee || ville.JeuEnPause) return;
 
         float dt = Time.deltaTime;
@@ -178,6 +187,7 @@ public class GameManager : MonoBehaviour {
 
     void OnDestroy()
     {
+        Time.timeScale = 1f;
         if (ville != null) ville.Actualite -= Notifier;
     }
 }

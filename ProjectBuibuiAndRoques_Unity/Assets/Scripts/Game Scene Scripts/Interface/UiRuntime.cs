@@ -390,8 +390,9 @@ public static class UiRuntime
         {
             t.font = Police;
             t.fontStyle = FontStyle.Bold;
-            // Le titre posé sur l'image de fond reste clair ; tout le reste passe à l'encre.
-            if (t.name != "Title" || t.transform.parent != racine) t.color = Clair;
+            t.color = Clair;
+            // Le titre du jeu, posé sur le dessin de fond : à la main.
+            if (t.name == "Title" && t.transform.parent == racine) t.font = PoliceManuscrite;
         }
         foreach (Image image in racine.GetComponentsInChildren<Image>(true))
         {

@@ -25,6 +25,12 @@ public class Etalonnage : MonoBehaviour
 
     /// <summary>Force du contour au crayon autour des volumes (0 : aucun).</summary>
     public float trait = 0.8f;
+    /// <summary>Force du trait sur les arêtes intérieures (angles de murs, bords de toits).</summary>
+    public float aretes = 0.7f;
+    /// <summary>Estompage des arêtes avec la distance : au loin elles se resserrent en bouillie. 0 pour ne rien estomper.</summary>
+    public float estompe = 9f;
+    /// <summary>Lavis : part de la couleur effacée vers le blanc du papier (croquis du menu).</summary>
+    public float lavis = 0f;
     /// <summary>Force des hachures dans les zones sombres.</summary>
     public float hachures = 0.22f;
     /// <summary>Grain de papier sur toute l'image.</summary>
@@ -45,7 +51,7 @@ public class Etalonnage : MonoBehaviour
         materiau = new Material(shader);
         materiau.hideFlags = HideFlags.HideAndDontSave;
         // Le contour se lit dans la profondeur de la scène.
-        GetComponent<Camera>().depthTextureMode |= DepthTextureMode.Depth;
+        GetComponent<Camera>().depthTextureMode |= DepthTextureMode.Depth | DepthTextureMode.DepthNormals;
     }
 
     void OnRenderImage(RenderTexture source, RenderTexture destination)
@@ -62,6 +68,9 @@ public class Etalonnage : MonoBehaviour
         materiau.SetColor("_Teinte", teinte);
         materiau.SetColor("_Ombres", ombres);
         materiau.SetFloat("_Trait", trait);
+        materiau.SetFloat("_Aretes", aretes);
+        materiau.SetFloat("_Estompe", estompe);
+        materiau.SetFloat("_Lavis", lavis);
         materiau.SetFloat("_Hachures", hachures);
         materiau.SetFloat("_Grain", grain);
         materiau.SetColor("_Crayon", crayon);

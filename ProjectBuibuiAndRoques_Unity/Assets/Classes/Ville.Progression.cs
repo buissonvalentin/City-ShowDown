@@ -285,13 +285,33 @@ namespace ProjectRoquesAndBuiBui
             return !options.Paliers || a.PopulationRequise <= Math.Max(population, populationMax);
         }
 
-        /// <summary>Aménagement que celui-ci peut devenir sur place, ou null. Le nouveau garde la même emprise.</summary>
+        /// <summary>
+        /// Aménagement que celui-ci peut devenir, ou null. S'il est plus grand, il lui faudra de la place
+        /// autour de l'ancien pour s'agrandir (voir <see cref="RaisonDuRefusDAmelioration"/>).
+        /// </summary>
         public Amenagement AmeliorationPossible(Amenagement a)
         {
             string nom = Catalogue.Amelioration(a.Nom);
             if (nom == null) return null;
-            Amenagement suivant = Catalogue.Creer(nom, a.PosX, a.PosY);
-            return suivant.Taille == a.Taille ? suivant : null;
+            return Catalogue.Creer(nom, a.PosX, a.PosY);
+        }
+
+        /// <summary>
+        /// Place le nouveau bâtiment sur l'ancien. S'il est plus grand, on cherche un emplacement libre
+        /// qui recouvre toute l'ancienne emprise, en débordant d'un côté ou de l'autre.
+        /// </summary>
+        bool TrouverLEmplacement(Amenagement ancien, Amenagement nouveau)
+        {
+            int ecart = nouveau.Taille - ancien.Taille;
+            if (ecart < 0) return false;
+            for (int dy = 0; dy <= ecart; dy++)
+                for (int dx = 0; dx <= ecart; dx++)
+                {
+                    nouveau.PosX = ancien.PosX - dx;
+                    nouveau.PosY = ancien.PosY - dy;
+                    if (map.PlaceLibreEnIgnorant(nouveau, ancien)) return true;
+                }
+            return false;
         }
 
         /// <summary>Prix d'une amélioration : celui du nouveau bâtiment, moins une reprise de l'ancien.</summary>
@@ -307,6 +327,7 @@ namespace ProjectRoquesAndBuiBui
         {
             Amenagement suivant = AmeliorationPossible(a);
             if (suivant == null || !amenagements.Contains(a)) return "Ce bâtiment ne s'améliore pas.";
+            if (!TrouverLEmplacement(a, suivant)) return "Pas la place de s'agrandir : « " + suivant.Nom.Trim() + " » occupe " + suivant.Taille + " × " + suivant.Taille + " cases, libérez-en autour.";
             if (!EstDebloque(suivant)) return "« " + suivant.Nom.Trim() + " » se débloque à " + Texte.Nombre(suivant.PopulationRequise) + " habitants.";
             float cout = CoutAmelioration(a);
             if (cout > argent) return "Pas assez d'argent : l'amélioration coûte " + Texte.Nombre(cout) + ".";
@@ -321,6 +342,7 @@ namespace ProjectRoquesAndBuiBui
         {
             if (RaisonDuRefusDAmelioration(a) != null) return null;
             Amenagement suivant = AmeliorationPossible(a);
+            TrouverLEmplacement(a, suivant);
             argent -= CoutAmelioration(a);
             suivant.Rotation = a.Rotation;
             Bureau ancien = a as Bureau, nouveau = suivant as Bureau;

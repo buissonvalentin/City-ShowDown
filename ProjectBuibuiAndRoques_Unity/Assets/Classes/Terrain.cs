@@ -122,6 +122,22 @@ namespace ProjectRoquesAndBuiBui
             return true;
         }
 
+        /// <summary>
+        /// Vrai si l'aménagement tient à sa position en considérant comme libres les cases de <paramref name="ignore"/>
+        /// (celui qu'il remplacerait). Ne modifie rien.
+        /// </summary>
+        public bool PlaceLibreEnIgnorant(Amenagement a, Amenagement ignore)
+        {
+            if (a.PosY + a.Taille > taille || a.PosX + a.Taille > taille || a.PosX < 0 || a.PosY < 0) return false;
+            for (int i = a.PosY; i < a.PosY + a.Taille; i++)
+                for (int j = a.PosX; j < a.PosX + a.Taille; j++)
+                {
+                    if (carte[i, j] != null && !ReferenceEquals(carte[i, j], ignore)) return false;
+                    if (nature != null && nature[i, j] == Nature.Eau && !(a is Route)) return false;
+                }
+            return true;
+        }
+
         public Amenagement RecupererAmenagement(int z, int x)
         {
             if (z < 0 || z >= taille || x < 0 || x >= taille) return null;

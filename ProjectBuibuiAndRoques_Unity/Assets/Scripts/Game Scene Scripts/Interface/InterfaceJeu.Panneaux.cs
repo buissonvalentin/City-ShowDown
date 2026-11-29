@@ -31,6 +31,7 @@ public partial class InterfaceJeu
     RectTransform ficheReglages;
     Amenagement amenagementFiche;
     Button boutonAmeliorer;
+    Text texteDemolir;
     readonly List<Action> miseAJourFiche = new List<Action>();
 
     // Écran de fin
@@ -420,6 +421,7 @@ public partial class InterfaceJeu
         Infobulle.Ajouter(boutonAmeliorer, () => amenagementFiche != null ? (V.RaisonDuRefusDAmelioration(amenagementFiche) ?? "Remplace le bâtiment par sa version supérieure, au même endroit. Les habitants restent.") : "");
 
         Button demolir = UiRuntime.CreerBouton(fiche, "Demolir", "Démolir", 18, () => souris.DemolirSelection(), new Color(0.86f, 0.62f, 0.56f));
+        texteDemolir = demolir.GetComponentInChildren<Text>();
         UiRuntime.Hauteur(demolir, 36);
         fiche.gameObject.SetActive(false);
         reperes["Fiche"] = fiche;
@@ -521,6 +523,7 @@ public partial class InterfaceJeu
         if (amenagementFiche == null || !fiche.gameObject.activeSelf) return;
         if (!V.Amenagements.Contains(amenagementFiche)) { CacherFiche(); return; }
         ficheEtat.text = Fiche.Etat(amenagementFiche);
+        texteDemolir.text = "Démolir  ·  +" + Texte.Nombre(V.ValeurDeReprise(amenagementFiche));
         Amenagement suivant = V.AmeliorationPossible(amenagementFiche);
         boutonAmeliorer.gameObject.SetActive(suivant != null);
         if (suivant != null)

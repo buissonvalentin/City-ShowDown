@@ -263,6 +263,7 @@ public class MouseRayCast : MonoBehaviour {
         foreach (Collider c in pose.GetComponentsInChildren<Collider>(true)) c.enabled = true;
         pose.name = amenagementPose.Nom;
         Habillage.Installer(pose, amenagementPose);
+        Memoriser(new List<Amenagement> { amenagementPose });
         if (amenagementSpawner != null) amenagementSpawner.GetComponent<AmenagementSpawner>().Spawn(pose.transform);
         if (!amenagementPose.EstConnecte)
             gameManager.Notifier("« " + amenagementPose.Nom + " » n'est pas relié : il doit toucher une route qui mène à la sortie de la ville.");
@@ -325,6 +326,8 @@ public class MouseRayCast : MonoBehaviour {
                     go.GetComponent<AmenagementPrefab>().Amenagement = route;
                     Placement.Poser(go, route);
                 }
+                // Un tracé neuf s'annule d'un geste ; un remplacement par une avenue, non.
+                if (retirees.Count == 0) Memoriser(posees);
             }
             ArreterTrace();
         }
@@ -427,9 +430,57 @@ public class MouseRayCast : MonoBehaviour {
         GameObject go = cibleDemolition.gameObject;
         materiauxDemolition.Restaurer();
         cibleDemolition = null;
-        ville.SupprimerAmenagement(a);
-        Destroy(go);
+        Demolir(a, go);
     }
+
+    void Demolir(Amenagement a, GameObject go)
+    {
+        float reprise = ville.Demolir(a);
+        Destroy(go);
+        if (reprise > 0f && !(a is Route)) gameManager.Notifier("« " + a.Nom.Trim() + " » démoli : " + Texte.Nombre(reprise) + " récupérés.");
+        dernierePose.Remove(a);
+    }
+
+    #region Annulation de la dernière pose
+
+    readonly List<Amenagement> dernierePose = new List<Amenagement>();
+    int moisDeLaPose = -1;
+
+    void Memoriser(List<Amenagement> poses)
+    {
+        dernierePose.Clear();
+        dernierePose.AddRange(poses);
+        moisDeLaPose = ville.NumeroTour;
+    }
+
+    /// <summary>Vrai tant que la dernière pose peut être annulée : jusqu'à la fin du mois où elle a été faite.</summary>
+    public bool PeutAnnuler
+    {
+        get { return dernierePose.Count > 0 && moisDeLaPose == ville.NumeroTour; }
+    }
+
+    /// <summary>Annule la dernière pose (bâtiment ou tracé de route) et rend tout son prix.</summary>
+    public void AnnulerDernierePose()
+    {
+        if (!PeutAnnuler)
+        {
+            gameManager.Notifier(dernierePose.Count > 0 ? "Trop tard pour annuler : le mois est passé. Il reste la démolition." : "Rien à annuler.");
+            return;
+        }
+        float rendu = 0f;
+        foreach (Amenagement a in dernierePose)
+        {
+            AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
+            if (!ville.AnnulerPose(a)) continue;
+            rendu += a.Prix;
+            if (lien != null) Destroy(lien.gameObject);
+        }
+        dernierePose.Clear();
+        if (selection != null && !ville.Amenagements.Contains(selection.Amenagement)) Deselectionner();
+        gameManager.Notifier("Pose annulée : " + Texte.Nombre(rendu) + " rendus.");
+    }
+
+    #endregion
 
     void LibererCibleDemolition()
     {
@@ -469,8 +520,7 @@ public class MouseRayCast : MonoBehaviour {
         Amenagement a = selection.Amenagement;
         GameObject go = selection.gameObject;
         Deselectionner();
-        ville.SupprimerAmenagement(a);
-        Destroy(go);
+        Demolir(a, go);
     }
 
     /// <summary>Construit un devis de voies établi ailleurs (l'alerte d'embouteillage, par exemple) et pose les modèles.</summary>
@@ -703,6 +753,10 @@ public class MouseRayCast : MonoBehaviour {
     {
         if (MenuPauseOuvert) return;
         if (Input.GetKeyDown(settings.shortcutKeyDelete)) ToggleDestroyMode();
+        if (Input.GetKeyDown(KeyCode.Z) && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))) AnnulerDernierePose();
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) gameManager.Vitesse = 1f;
+        if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) gameManager.Vitesse = 2f;
+        if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) gameManager.Vitesse = 3f;
         if (Input.GetKeyDown(KeyCode.Space))
         {
             if (ville.JeuEnPause) gameManager.Play(); else gameManager.Pause();

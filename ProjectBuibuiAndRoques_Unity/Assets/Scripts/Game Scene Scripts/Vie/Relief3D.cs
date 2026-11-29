@@ -49,41 +49,80 @@ public class Relief3D : MonoBehaviour
         PlanterLesBois(ville);
     }
 
+    /// <summary>
+    /// La rivière de la simulation suit les cases, en escalier. On la dessine comme un ruban lissé qui passe
+    /// par le milieu de ces cases, bordé d'une berge de sable : le tracé est le même, les angles en moins.
+    /// Les cases réellement inondées restent celles de la simulation (l'aperçu de pose fait foi).
+    /// </summary>
     void ConstruireLaRiviere(Ville ville)
     {
-        List<Vector3> sommets = new List<Vector3>();
-        List<int> triangles = new List<int>();
         int taille = ville.Map.Taille;
         float c = Placement.TailleCase;
+        // Milieu de la rivière sur chaque rangée (elle fait deux cases de large).
+        List<float> milieux = new List<float>();
         for (int y = 0; y < taille; y++)
+        {
+            int debut = -1, fin = -1;
             for (int x = 0; x < taille; x++)
             {
                 if (ville.Map.NatureEn(x, y) != Nature.Eau) continue;
-                int i = sommets.Count;
-                sommets.Add(new Vector3(x * c, 0f, y * c));
-                sommets.Add(new Vector3(x * c, 0f, (y + 1) * c));
-                sommets.Add(new Vector3((x + 1) * c, 0f, (y + 1) * c));
-                sommets.Add(new Vector3((x + 1) * c, 0f, y * c));
-                triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+                if (debut < 0) debut = x;
+                fin = x;
             }
-        if (sommets.Count == 0) return;
+            if (debut < 0) return;
+            milieux.Add((debut + fin + 1) * c / 2f);
+        }
+        // Lissage : moyenne pondérée avec les deux rangées voisines de chaque côté.
+        float[] poids = { 1f, 2f, 3f, 2f, 1f };
+        List<float> lisses = new List<float>();
+        for (int y = 0; y < taille; y++)
+        {
+            float somme = 0f, total = 0f;
+            for (int k = -2; k <= 2; k++)
+            {
+                int j = Mathf.Clamp(y + k, 0, taille - 1);
+                somme += milieux[j] * poids[k + 2];
+                total += poids[k + 2];
+            }
+            lisses.Add(somme / total);
+        }
 
+        Ruban("Berge", lisses, c * 1.55f, 0.025f, new Color(0.70f, 0.64f, 0.46f), 0f);
+        Ruban("Riviere", lisses, c * 1.05f, 0.035f, CouleurEau, 0.35f);
+    }
+
+    /// <summary>Ruban plat qui suit une ligne de milieux, une section par rangée de la carte.</summary>
+    void Ruban(string nom, List<float> milieux, float demiLargeur, float hauteur, Color couleur, float brillance)
+    {
+        float c = Placement.TailleCase;
+        List<Vector3> sommets = new List<Vector3>();
+        List<int> triangles = new List<int>();
+        // Une section au bord de chaque rangée ; la première et la dernière débordent un peu de la carte.
+        for (int y = 0; y <= milieux.Count; y++)
+        {
+            float milieu = y == 0 ? milieux[0] : y == milieux.Count ? milieux[milieux.Count - 1] : (milieux[y - 1] + milieux[y]) / 2f;
+            float z = y * c + (y == 0 ? -c : y == milieux.Count ? c : 0f);
+            sommets.Add(new Vector3(milieu - demiLargeur, 0f, z));
+            sommets.Add(new Vector3(milieu + demiLargeur, 0f, z));
+            if (y == 0) continue;
+            int i = sommets.Count - 4;
+            triangles.AddRange(new[] { i, i + 2, i + 3, i, i + 3, i + 1 });
+        }
         Mesh maillage = new Mesh();
-        maillage.name = "Riviere";
-        maillage.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        maillage.name = nom;
         maillage.SetVertices(sommets);
         maillage.SetTriangles(triangles, 0);
         maillage.RecalculateNormals();
 
-        GameObject eau = new GameObject("Riviere");
-        eau.layer = 2;
-        eau.transform.SetParent(racine, false);
-        eau.transform.position = new Vector3(0f, 0.03f, 0f);
-        eau.AddComponent<MeshFilter>().sharedMesh = maillage;
-        MeshRenderer rendu = eau.AddComponent<MeshRenderer>();
+        GameObject go = new GameObject(nom);
+        go.layer = 2;
+        go.transform.SetParent(racine, false);
+        go.transform.position = new Vector3(0f, hauteur, 0f);
+        go.AddComponent<MeshFilter>().sharedMesh = maillage;
+        MeshRenderer rendu = go.AddComponent<MeshRenderer>();
         Material materiau = new Material(Shader.Find("Standard"));
-        materiau.color = CouleurEau;
-        materiau.SetFloat("_Glossiness", 0.35f);
+        materiau.color = couleur;
+        materiau.SetFloat("_Glossiness", brillance);
         rendu.sharedMaterial = materiau;
         rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }

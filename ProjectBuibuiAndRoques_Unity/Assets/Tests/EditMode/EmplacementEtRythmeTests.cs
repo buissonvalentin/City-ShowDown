@@ -357,15 +357,90 @@ namespace CityShowdown.Tests
         {
             Ville v = Outils.VilleVide();
             Outils.Rue(v, 20);
-            Amenagement aisee = Outils.EnDessous(v, "Maison Aisée", 3);
-            Assert.IsNull(v.AmeliorationPossible(aisee), "l'immeuble de luxe n'a pas la même emprise");
-            Assert.IsNull(v.Ameliorer(aisee));
+            Amenagement immeuble = Outils.EnDessous(v, "Immeuble d'Ouvriers", 3);
+            Assert.IsNull(v.AmeliorationPossible(immeuble), "dernier niveau de sa chaîne");
+            Assert.IsNull(v.Ameliorer(immeuble));
 
             Amenagement maison = Outils.EnDessous(v, "maison d'ouvrier", 8);
             v.Argent = 1000f;
             StringAssert.Contains("argent", v.RaisonDuRefusDAmelioration(maison));
             Assert.IsNull(v.Ameliorer(maison));
             Assert.IsTrue(v.Amenagements.Contains(maison));
+        }
+
+        [Test]
+        public void UnBatimentSAgranditSIlALaPlace()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 30);
+            Amenagement maison = Outils.EnDessous(v, "Maison Aisée", 5);   // 3 x 3
+            Assert.IsNull(v.RaisonDuRefusDAmelioration(maison));
+            Amenagement immeuble = v.Ameliorer(maison);
+            Assert.AreEqual("Immeuble de Luxe", immeuble.Nom);
+            Assert.AreEqual(4, immeuble.Taille);
+            // Toute l'ancienne emprise est recouverte, et chaque case de la nouvelle porte le nouveau bâtiment.
+            Assert.LessOrEqual(immeuble.PosX, 5);
+            Assert.GreaterOrEqual(immeuble.PosX + immeuble.Taille, 8);
+            for (int y = immeuble.PosY; y < immeuble.PosY + 4; y++)
+                for (int x = immeuble.PosX; x < immeuble.PosX + 4; x++)
+                    Assert.AreSame(immeuble, v.Map.Carte[y, x]);
+            Assert.IsTrue(immeuble.EstConnecte);
+        }
+
+        [Test]
+        public void UnBatimentCoinceNePeutPasSAgrandir()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 30);
+            Amenagement maison = Outils.EnDessous(v, "Maison Aisée", 5);          // cases 5 à 7, sous la rue
+            Outils.EnDessous(v, "maison d'ouvrier", 4);                          // voisin de gauche
+            Outils.EnDessous(v, "maison d'ouvrier", 8);                          // voisin de droite
+            StringAssert.Contains("place", v.RaisonDuRefusDAmelioration(maison));
+            float argent = v.Argent;
+            Assert.IsNull(v.Ameliorer(maison));
+            Assert.AreEqual(argent, v.Argent);
+            Assert.AreSame(maison, v.Map.Carte[Outils.YRue + 1, 5], "rien n'a bougé");
+        }
+
+        [Test]
+        public void UnAgrandissementCherchePlusieursCotes()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 30);
+            Amenagement maison = Outils.EnDessous(v, "Maison Aisée", 5);
+            Outils.EnDessous(v, "maison d'ouvrier", 8);   // bloque vers la droite : l'immeuble s'étend vers la gauche
+            Amenagement immeuble = v.Ameliorer(maison);
+            Assert.IsNotNull(immeuble);
+            Assert.AreEqual(4, immeuble.PosX);
+        }
+
+        [Test]
+        public void DemolirRendUnePartDuPrix()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 10);
+            Amenagement ferme = Outils.AuDessus(v, "Ferme Bio", 1);
+            float avant = v.Argent;
+            float rendu = v.Demolir(ferme);
+            Assert.AreEqual(ferme.Prix * Equilibrage.RemboursementDemolition, rendu, 1f);
+            Assert.AreEqual(avant + rendu, v.Argent, 20f);
+            Assert.IsFalse(v.Amenagements.Contains(ferme));
+            Assert.AreEqual(0f, v.Demolir(ferme), "déjà démolie");
+            Assert.AreEqual(0f, v.Demolir(v.Map.Carte[Ville.SortieY, Ville.SortieX]), "la sortie ne se démolit pas");
+        }
+
+        [Test]
+        public void AnnulerUnePoseRendToutLePrix()
+        {
+            Ville v = Outils.VilleVide(1000000f);
+            Outils.Rue(v, 10);
+            float avant = v.Argent;
+            Amenagement maison = Outils.EnDessous(v, "maison d'ouvrier", 2);
+            Assert.Less(v.Argent, avant);
+            Assert.IsTrue(v.AnnulerPose(maison));
+            Assert.AreEqual(avant, v.Argent);
+            Assert.IsNull(v.Map.Carte[Outils.YRue + 1, 2]);
+            Assert.IsFalse(v.AnnulerPose(maison), "une pose ne s'annule qu'une fois");
         }
 
         [Test]

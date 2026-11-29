@@ -144,13 +144,23 @@ namespace ProjectRoquesAndBuiBui
             Palier("Groupe Hama Stade", 2500);
             Palier("Chat Haut", 3000);
 
-            // ----- Améliorations sur place : même emprise, niveau supérieur -----
+            // ----- Améliorations sur place : niveau supérieur, même emprise -----
             ameliorations["maison d'ouvrier"] = "Résidence Ouvrière";
             ameliorations["Résidence Ouvrière"] = "Immeuble d'Ouvriers";
             ameliorations["Maison Moyenne 2"] = "Résidence Moyenne";
             ameliorations["Maison Moyenne 3"] = "Résidence Moyenne";
             ameliorations["Petit Bureau"] = "Moyen Bureau";
             ameliorations["Moyen Bureau"] = "Grand Bureau";
+            // Agrandissements : le niveau supérieur occupe plus de cases, il lui faut de la place autour.
+            ameliorations["Résidence Moyenne"] = "Immeuble Moyenne";
+            ameliorations["Maison Aisée"] = "Immeuble de Luxe";
+            ameliorations["Ferme Bio"] = "Ferme t'a Bouc Heu";
+            ameliorations["Ferme t'a Bouc Heu"] = "Ferme Eau Jé Aime";
+            ameliorations["Usine De recyclage"] = "Usine de Aime ST";
+            ameliorations["Usine de Aime ST"] = "Usine A Monsieur Cocktail";
+            ameliorations["Caffe"] = "Draugueux";
+            ameliorations["Draugueux"] = "SuperMarché";
+            ameliorations["Chateau d'O"] = "Tous Allo";
         }
 
         static readonly Dictionary<string, string> ameliorations = new Dictionary<string, string>();

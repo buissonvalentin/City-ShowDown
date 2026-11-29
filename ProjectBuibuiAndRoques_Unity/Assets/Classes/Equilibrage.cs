@@ -181,6 +181,8 @@ namespace ProjectRoquesAndBuiBui
         public const float EntretienFinDeMandat = 1.3f;
         /// <summary>Part du prix de l'ancien bâtiment déduite du prix de son amélioration.</summary>
         public const float RepriseAmelioration = 0.6f;
+        /// <summary>Part du prix d'achat rendue quand on démolit un aménagement.</summary>
+        public const float RemboursementDemolition = 0.4f;
         /// <summary>En dessous de ce taux de couverture en eau ou en nourriture, le bonheur est divisé par deux.</summary>
         public const float SeuilPenurieGrave = 0.5f;
 

@@ -213,6 +213,33 @@ namespace ProjectRoquesAndBuiBui
             CalculLogements();
         }
 
+        /// <summary>Somme rendue si l'on démolit cet aménagement : une part de son prix d'achat.</summary>
+        public float ValeurDeReprise(Amenagement a)
+        {
+            return (float)Math.Round(a.Prix * Equilibrage.RemboursementDemolition);
+        }
+
+        /// <summary>Démolit un aménagement et rend une part de son prix. La route de sortie ne se démolit pas.</summary>
+        /// <returns>La somme rendue (0 si rien n'a été démoli).</returns>
+        public float Demolir(Amenagement a)
+        {
+            Route route = a as Route;
+            if (a == null || !amenagements.Contains(a) || (route != null && route.EstSortie)) return 0f;
+            float reprise = ValeurDeReprise(a);
+            SupprimerAmenagement(a);
+            argent += reprise;
+            return reprise;
+        }
+
+        /// <summary>Annule une pose : l'aménagement disparaît et son prix est rendu en entier.</summary>
+        public bool AnnulerPose(Amenagement a)
+        {
+            if (a == null || !amenagements.Contains(a)) return false;
+            SupprimerAmenagement(a);
+            argent += a.Prix;
+            return true;
+        }
+
         /// <summary>
         /// Reconstruit la carte à partir de la liste des aménagements (après un chargement).
         /// </summary>

@@ -29,6 +29,8 @@ public partial class InterfaceJeu : MonoBehaviour
     Image jaugeBonheur, jaugeCulture, jaugeAttractivite, jaugeMois;
     Text texteChrono, texteMois, texteScore, texteRecord, texteDefis;
     Image iconeLecture;
+    Text texteVitesse;
+    Button boutonAnnuler;
     RectTransform panneauObjectif;
     Text texteObjectif;
     Image fondLecture;
@@ -174,7 +176,7 @@ public partial class InterfaceJeu : MonoBehaviour
         jaugeCulture = CreerJauge(culture, UiRuntime.AccentClair);
         Infobulle.Ajouter(culture, "<b>Culture</b>\nChaque point de culture couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants. Construisez écoles, cinémas et lieux de vie à mesure que la ville grandit.");
 
-        RectTransform attrait = CreerPastille(racine, "Attractivite", 936, 170, "Location", UiRuntime.Orange, out texteAttractivite, out inutile);
+        RectTransform attrait = CreerPastille(racine, "Attractivite", 936, 158, "Location", UiRuntime.Orange, out texteAttractivite, out inutile);
         jaugeAttractivite = CreerJauge(attrait, UiRuntime.Orange);
         Infobulle.Ajouter(attrait, "<b>Attractivité</b>\nChaque point de tourisme couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants et rapporte des recettes.");
 
@@ -204,7 +206,7 @@ public partial class InterfaceJeu : MonoBehaviour
         reperes["Score"] = score;
 
         RectTransform chrono = UiRuntime.CreerPanneau(droite, "Chrono", UiRuntime.Fond, 16);
-        UiRuntime.Placer(chrono, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-452, 0), new Vector2(300, 68));
+        UiRuntime.Placer(chrono, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-452, 0), new Vector2(356, 68));
         Button lecture = UiRuntime.CreerBoutonIcone(chrono, "Lecture", Icone("Play"), BasculerPause, new Color(0.62f, 0.80f, 0.56f), 13);
         UiRuntime.Placer(lecture.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 0), new Vector2(52, 52));
         iconeLecture = lecture.transform.Find("Icone").GetComponent<Image>();
@@ -217,6 +219,13 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Placer(texteMois.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -10), new Vector2(110, 28));
         jaugeMois = CreerJauge(chrono, UiRuntime.AccentClair);
         jaugeMois.rectTransform.parent.GetComponent<RectTransform>().offsetMin = new Vector2(74, 9);
+        jaugeMois.rectTransform.parent.GetComponent<RectTransform>().offsetMax = new Vector2(-84, 15);
+
+        Button vitesse = UiRuntime.CreerBouton(chrono, "Vitesse", "x1", 18, () => gameManager.Vitesse = gameManager.Vitesse >= 3f ? 1f : gameManager.Vitesse + 1f, UiRuntime.FondSurvol);
+        UiRuntime.Placer(vitesse.GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-10, 6), new Vector2(66, 32));
+        texteVitesse = vitesse.GetComponentInChildren<Text>();
+        Infobulle.Ajouter(vitesse, "Vitesse du jeu : x1, x2, x3 (touches 1, 2, 3). Le chrono, les mois et la ville s'accélèrent ensemble.");
+        reperes["Vitesse"] = vitesse.GetComponent<RectTransform>();
         Infobulle.Ajouter(chrono, "Un mois de simulation passe toutes les " + Equilibrage.DureeTourSecondes + " secondes : les habitants arrivent, les impôts tombent. La barre montre l'avancement du mois.");
         reperes["Chrono"] = chrono;
 
@@ -299,6 +308,7 @@ public partial class InterfaceJeu : MonoBehaviour
         texteChrono.text = Texte.Duree(gameManager.SecondesAffichees);
         texteChrono.color = gameManager.Config.AUneLimiteDeTemps && gameManager.SecondesAffichees <= 60 ? UiRuntime.Rouge : UiRuntime.Clair;
         texteMois.text = v.JeuEnPause ? "en pause" : "mois " + (v.NumeroTour + 1);
+        texteVitesse.text = "x" + Mathf.RoundToInt(gameManager.Vitesse);
         texteMois.color = v.JeuEnPause ? UiRuntime.Orange : UiRuntime.Gris;
         Remplir(jaugeMois, gameManager.AvancementDuMois);
         iconeLecture.sprite = Icone(v.JeuEnPause ? "Play" : "Pause");
@@ -528,7 +538,7 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMenuConstruction()
     {
         RectTransform barre = UiRuntime.CreerPanneau(racine, "Construction", UiRuntime.Fond, 20);
-        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1094, 104));
+        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-48, 14), new Vector2(1178, 104));
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;
@@ -570,7 +580,7 @@ public partial class InterfaceJeu : MonoBehaviour
         Button demolir = UiRuntime.CreerBoutonIcone(barre, "Demolir", Icone("Bomb"), () => { FermerPlateau(); souris.ToggleDestroyMode(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(demolir.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 22, 0), new Vector2(72, 72));
         fondDemolition = demolir.GetComponent<Image>();
-        Infobulle.Ajouter(demolir, "<b>Démolir</b> (touche de démolition, X par défaut)\nCliquez sur un bâtiment ou une route pour le supprimer. Rien n'est remboursé.");
+        Infobulle.Ajouter(demolir, "<b>Démolir</b> (touche de démolition, X par défaut)\nCliquez sur un bâtiment ou une route pour le supprimer. " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix d'achat sont rendus.");
         reperes["Demolir"] = demolir.GetComponent<RectTransform>();
 
         Button ameliorer = UiRuntime.CreerBoutonIcone(barre, "Ameliorer", Icone("ArrowUp"), () => { FermerPlateau(); souris.ToggleUpgradeMode(); }, UiRuntime.FondLeger, 16);
@@ -578,6 +588,11 @@ public partial class InterfaceJeu : MonoBehaviour
         fondAmelioration = ameliorer.GetComponent<Image>();
         Infobulle.Ajouter(ameliorer, "<b>Améliorer</b>\nLes bâtiments améliorables sont surlignés en jaune (en gris s'il manque l'argent ou le palier). Cliquez pour améliorer, ou glissez pour améliorer toute une rue. Sur une route, l'outil la passe en avenue.\nLe bâtiment garde sa place : logements ouvriers, maisons moyennes et bureaux montent ainsi en gamme.");
         reperes["Ameliorer"] = ameliorer.GetComponent<RectTransform>();
+
+        boutonAnnuler = UiRuntime.CreerBoutonIcone(barre, "Annuler", Icone("Return"), () => souris.AnnulerDernierePose(), UiRuntime.FondLeger, 16);
+        UiRuntime.Placer(boutonAnnuler.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 190, 0), new Vector2(72, 72));
+        Infobulle.Ajouter(boutonAnnuler, "<b>Annuler la dernière pose</b> (Ctrl + Z)\nLe bâtiment ou le tracé de route disparaît et son prix est rendu en entier. Possible jusqu'à la fin du mois ; ensuite il reste la démolition, qui rend " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix.");
+        reperes["Annuler"] = boutonAnnuler.GetComponent<RectTransform>();
 
         // Plateaux de cartes, un par famille
         if (banque != null)
@@ -668,7 +683,9 @@ public partial class InterfaceJeu : MonoBehaviour
         cadre.gameObject.AddComponent<Mask>().showMaskGraphic = true;
         cadre.GetComponent<Image>().raycastTarget = false;
         // Teinte sépia : une vieille photo collée dans le carnet.
-        Image photo = UiRuntime.CreerIcone(cadre, "Photo", entree.photo, new Color(0.94f, 0.86f, 0.72f));
+        // Un croquis au crayon du modèle 3D ; à défaut, l'ancienne photo.
+        Sprite croquis = Croquis.De(entree.prefab);
+        Image photo = UiRuntime.CreerIcone(cadre, "Photo", croquis != null ? croquis : entree.photo, croquis != null ? new Color(0.97f, 0.93f, 0.84f) : new Color(0.94f, 0.86f, 0.72f));
         photo.preserveAspect = false;
         UiRuntime.Etirer(photo.rectTransform, 0, 0);
 
@@ -696,7 +713,7 @@ public partial class InterfaceJeu : MonoBehaviour
             if (modele is Route) souris.SetVoie(prefab, modele.Nom);
             else souris.SetAmenagement(prefab);
         });
-        if (entree.photo == null)
+        if (entree.photo == null && croquis == null)
         {
             // Pas de photo (les voies) : le pictogramme de la famille à la place.
             Image picto = UiRuntime.CreerIcone(cadre, "Picto", Icone("Map"), UiRuntime.Gris);
@@ -748,6 +765,7 @@ public partial class InterfaceJeu : MonoBehaviour
             UiRuntime.Teinter(paire.Value, actif ? UiRuntime.Selection : new Color(1, 1, 1, 0.001f));
         }
         UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
+        boutonAnnuler.interactable = souris.PeutAnnuler;
         UiRuntime.Teinter(fondAmelioration.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Amelioration ? new Color(0.62f, 0.80f, 0.56f) : UiRuntime.FondLeger);
     }
 

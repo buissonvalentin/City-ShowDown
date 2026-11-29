@@ -123,9 +123,9 @@ public class CapturesAuto : MonoBehaviour
         // Une petite ville, posée directement dans la simulation
         ConstruireVilleDeDemonstration(gm.ville);
         SavesManager.PopulateMap(gm.ville);
-        Time.timeScale = 20f;
+        gm.Vitesse = 20f;
         yield return new WaitForSecondsRealtime(8f);
-        Time.timeScale = 1f;
+        gm.Vitesse = 1f;
         souris.enabled = false;
         Viser(new Vector3(330f, 95f, 300f), new Vector3(40f, 300f, 0f));
         yield return new WaitForSecondsRealtime(1.5f);
@@ -202,9 +202,9 @@ public class CapturesAuto : MonoBehaviour
 
         // Crépuscule
         gm.Play();
-        Time.timeScale = 30f;
+        gm.Vitesse = 30f;
         yield return new WaitForSecondsRealtime(5f);
-        Time.timeScale = 1f;
+        gm.Vitesse = 1f;
         souris.enabled = false;
         Viser(new Vector3(330f, 95f, 300f), new Vector3(40f, 300f, 0f));
         yield return new WaitForSecondsRealtime(1f);
