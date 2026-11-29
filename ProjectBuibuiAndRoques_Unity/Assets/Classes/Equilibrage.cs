@@ -47,7 +47,15 @@ namespace ProjectRoquesAndBuiBui
         public const float VitesseInstallationBureau = 0.25f;
 
         // ----- Ressources : consommation par habitant et par tour -----
-        public const float EauParHabitant = 3f;
+        public const float EauParHabitant = 4f;
+        /// <summary>Eau d'irrigation par unité de nourriture produite : les fermes sont de grosses consommatrices.</summary>
+        public const float EauParNourriture = 1f;
+        /// <summary>Eau consommée par poste de travail dans une usine.</summary>
+        public const float EauParPosteUsine = 3f;
+        /// <summary>Eau de refroidissement d'une centrale, par millier d'unités d'électricité produites.</summary>
+        public const float EauParMillierEnergie = 1f;
+        /// <summary>Électricité consommée par poste de travail (usines, commerces, fermes, bureaux).</summary>
+        public const float EnergieParPoste = 150f;
         public const float EnergieParHabitant = 450f;
         public const float NourritureParHabitant = 1f;
 
@@ -70,7 +78,7 @@ namespace ProjectRoquesAndBuiBui
         // ----- Tourisme -----
         public const float RecetteParPointDeTourisme = 2500f;
         public const int HabitantsParPointDeTourisme = 200;
-        public const int HabitantsParPointDeCulture = 500;
+        public const int HabitantsParPointDeCulture = 250;
 
         // ----- Transports -----
         public const float CoutParVehicule = 200f;
@@ -104,6 +112,15 @@ namespace ProjectRoquesAndBuiBui
         public const float PoidsCulture = 20f;
         public const float PoidsAttractivite = 10f;
         public const float PoidsEmploi = 20f;
+        /// <summary>Points de bonheur perdus par point de pollution (la pollution va de 0 à 100).</summary>
+        public const float BonheurPerduParPointDePollution = 0.3f;
+        /// <summary>Points d'attractivité perdus par point de pollution.</summary>
+        public const float AttractivitePerdueParPointDePollution = 0.4f;
+        /// <summary>
+        /// Une grande ville dilue ses émissions : la pollution ressentie est la somme des émissions
+        /// divisée par (1 + population / cette valeur).
+        /// </summary>
+        public const float PopulationDeDilution = 1500f;
         /// <summary>En dessous de ce taux de couverture en eau ou en nourriture, le bonheur est divisé par deux.</summary>
         public const float SeuilPenurieGrave = 0.5f;
 

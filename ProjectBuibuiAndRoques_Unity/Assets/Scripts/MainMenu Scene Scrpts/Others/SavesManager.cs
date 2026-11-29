@@ -128,8 +128,12 @@ namespace Assets.Scripts.Others
         }
 
         /// <summary>Recrée les modèles 3D des bâtiments de la ville chargée.</summary>
-        static void PopulateMap(Ville v)
+        public static void PopulateMap(Ville v)
         {
+            // Les modèles d'une ville précédente, s'il y en a, sont retirés (la route de sortie appartient à la scène).
+            foreach (AmenagementPrefab ancien in UnityEngine.Object.FindObjectsOfType<AmenagementPrefab>())
+                if (ancien.name != "RouteOrigine") UnityEngine.Object.Destroy(ancien.gameObject);
+
             BuildingInventory inventaire = UnityEngine.Object.FindObjectOfType<BuildingInventory>();
             foreach(Amenagement a in v.Amenagements)
             {
@@ -139,16 +143,9 @@ namespace Assets.Scripts.Others
                 GameObject prefab = inventaire.GetPrefebBuilding(a.Nom);
                 if (prefab == null) continue;
                 GameObject go = UnityEngine.Object.Instantiate(prefab);
-                if (a.Taille % 2 == 0)
-                {
-                    go.transform.position = new Vector3(a.PosX * 10 + (a.Taille - 1) * 5f + 5f, 0.1f, a.PosY * 10 + (a.Taille - 1) * 5f + 5f);
-                }
-                else
-                {
-                    go.transform.position = new Vector3(a.PosX * 10 + Mathf.Max(0, a.Taille - 2) * 10f + 5f, 0.1f, a.PosY * 10 + Mathf.Max(0, a.Taille - 2) * 10f + 5f);
-                }
                 go.GetComponent<AmenagementPrefab>().Amenagement = a;
-                go.transform.rotation = Quaternion.Euler(a.Rotation);
+                Placement.Poser(go, a);
+                Habillage.Installer(go, a);
             }
         }
 

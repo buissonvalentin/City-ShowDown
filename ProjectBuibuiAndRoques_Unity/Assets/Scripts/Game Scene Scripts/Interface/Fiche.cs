@@ -1,0 +1,206 @@
+using System.Collections.Generic;
+using System.Text;
+using ProjectRoquesAndBuiBui;
+using UnityEngine;
+
+/// <summary>
+/// Textes qui décrivent un aménagement au joueur : ce qu'il apporte avant l'achat,
+/// et son état une fois posé. Tout est rédigé à partir des chiffres de la simulation.
+/// </summary>
+public static class Fiche
+{
+    public static readonly string[] Familles = { "Routes", "Logements", "Ressources", "Emplois", "Culture", "Tourisme", "Services" };
+
+    /// <summary>Famille du menu de construction où ranger un aménagement.</summary>
+    public static string Famille(Amenagement a)
+    {
+        if (a is Route) return "Routes";
+        if (a is Logement) return "Logements";
+        if (a is Primaire || a is CompagnieEau || a is CompagnieElectricite) return "Ressources";
+        if (a is Usine || a is Commercant || a is Bureau) return "Emplois";
+        if (a is Culture) return "Culture";
+        if (a is Tourisme) return "Tourisme";
+        return "Services";
+    }
+
+    public static string DescriptionFamille(string famille)
+    {
+        switch (famille)
+        {
+            case "Routes": return "<b>Routes</b>\nCliquez puis glissez pour tracer. Un bâtiment ne fonctionne que s'il touche une route reliée à la sortie de la ville.";
+            case "Logements": return "<b>Logements</b>\nLes habitants s'installent s'il y a de la place et si la ville est heureuse. Trois classes : ouvrière, moyenne, aisée.";
+            case "Ressources": return "<b>Ressources</b>\nEau, électricité et nourriture, pour les habitants mais aussi pour les fermes, les usines et les bureaux. Une pénurie fait chuter le bonheur ; ce qui produit beaucoup pour pas cher pollue.";
+            case "Emplois": return "<b>Emplois</b>\nUsines, commerces et bureaux donnent du travail et rapportent des impôts. Ils consomment de l'électricité ; les usines consomment aussi de l'eau et polluent.";
+            case "Culture": return "<b>Culture</b>\nÉcoles, cinémas, lieux de vie : la culture pèse autant que la nourriture dans le bonheur.";
+            case "Tourisme": return "<b>Tourisme</b>\nParcs et monuments rendent la ville attractive et rapportent des recettes. Parcs et forêts absorbent la pollution.";
+            default: return "<b>Services</b>\nLa mairie lève le plafond de " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Les transports ajoutent un peu de bonheur.";
+        }
+    }
+
+    /// <summary>Nom du logo coloré (dossier LogoTypeBatiment) associé à un aménagement.</summary>
+    public static string Logo(Amenagement a)
+    {
+        Logement l = a as Logement;
+        if (l != null) return l.Classe == ClasseSocial.aisee ? "ResidenceAise" : l.Classe == ClasseSocial.moyenne ? "ResidenceMoyenne" : "ResidenceOuvriere";
+        if (a is Primaire) return "Ferme";
+        if (a is CompagnieEau) return "Eau";
+        if (a is CompagnieElectricite) return "Energie";
+        if (a is CompagnieTransport) return "Transport";
+        if (a is Usine) return "Usine";
+        if (a is Commercant) return "Commerce";
+        if (a is Bureau) return "Bureau";
+        if (a is Culture) return "Culture";
+        if (a is Tourisme) return "Tourisme";
+        if (a is BatimentAdministratif) return "Administration";
+        return "";
+    }
+
+    public static string NomClasse(ClasseSocial c)
+    {
+        return c == ClasseSocial.aisee ? "aisée" : c == ClasseSocial.moyenne ? "moyenne" : "ouvrière";
+    }
+
+    static string Emplois(int aises, int moyens, int ouvriers)
+    {
+        List<string> parts = new List<string>();
+        if (ouvriers > 0) parts.Add(ouvriers + " ouvriers");
+        if (moyens > 0) parts.Add(moyens + " classe moyenne");
+        if (aises > 0) parts.Add(aises + " aisés");
+        return (aises + moyens + ouvriers) + " emplois (" + string.Join(", ", parts.ToArray()) + ")";
+    }
+
+    /// <summary>Ce que le bâtiment apporte, en une ou deux lignes.</summary>
+    public static string Apport(Amenagement a)
+    {
+        Logement l = a as Logement;
+        if (l != null) return "Loge " + l.CapaciteMax + " habitants de la classe " + NomClasse(l.Classe) + ".";
+        Primaire p = a as Primaire;
+        if (p != null) return "Produit jusqu'à " + Texte.Nombre(p.ProductionMax) + " de nourriture (1 par habitant).\n" + Emplois(p.NbrEmployeMaxAise, p.NbrEmployeMaxMoyenne, p.NbrEmployeMaxOuvriere) + ".";
+        CompagnieEau eau = a as CompagnieEau;
+        if (eau != null) return "Produit jusqu'à " + Texte.Nombre(eau.ProductionMax) + " d'eau, de quoi servir " + Texte.Nombre(eau.ProductionMax / Equilibrage.EauParHabitant) + " habitants.\n" + Emplois(eau.NbrEmployeMaxAise, eau.NbrEmployeMaxMoyenne, eau.NbrEmployeMaxOuvriere) + ".";
+        CompagnieElectricite elec = a as CompagnieElectricite;
+        if (elec != null) return "Produit " + Texte.Nombre(elec.ProductionMax) + " d'électricité, de quoi servir " + Texte.Nombre(elec.ProductionMax / Equilibrage.EnergieParHabitant) + " habitants.\n" + Emplois(elec.NbrEmployeMaxAise, elec.NbrEmployeMaxMoyenne, elec.NbrEmployeMaxOuvriere) + ".";
+        Commercant com = a as Commercant;
+        if (com != null) return Emplois(com.NbrEmployeMaxAise, com.NbrEmployeMaxMoyenne, com.NbrEmployeMaxOuvriere) + ".\nVend aux habitants : la ville touche une part des ventes.";
+        Entreprise e = a as Entreprise;
+        if (e != null) return Emplois(e.NbrEmployeMaxAise, e.NbrEmployeMaxMoyenne, e.NbrEmployeMaxOuvriere) + ".\nPaie l'impôt sur les entreprises.";
+        Bureau b = a as Bureau;
+        if (b != null) return b.MaxPlacesDisponible + " places louées à des entreprises : jusqu'à " + (b.MaxPlacesDisponible * Equilibrage.EmploisAisesParPlace) + " emplois aisés et " + (b.MaxPlacesDisponible * Equilibrage.EmploisMoyensParPlace) + " de classe moyenne.\nSe remplit si la ville est heureuse et peu taxée.";
+        Culture c = a as Culture;
+        if (c != null) return "Culture +" + c.NiveauCulture + " (1 point couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants).";
+        Tourisme t = a as Tourisme;
+        if (t != null) return "Attractivité +" + t.ImpactTourisme + " (1 point couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants) et recettes touristiques.";
+        if (a is BatimentAdministratif) return "Sans mairie, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.";
+        if (a is CompagnieTransport) return "Transports en commun : jusqu'à +" + Equilibrage.BonheurTransportMax + " de bonheur, et des recettes de billets.";
+        if (a is Route) return "Relie les bâtiments à la sortie de la ville.";
+        return "";
+    }
+
+    /// <summary>Contreparties d'un bâtiment : ce qu'il consomme et ce qu'il pollue. Chaîne vide s'il n'en a pas.</summary>
+    public static string Contreparties(Amenagement a)
+    {
+        List<string> parts = new List<string>();
+        float eau = Ville.EauConsommeePar(a);
+        Primaire ferme = a as Primaire;
+        // Une ferme pas encore posée ne produit rien : on annonce sa consommation à pleine production.
+        if (ferme != null) eau = ferme.ProductionMax * Equilibrage.EauParNourriture;
+        CompagnieElectricite centrale = a as CompagnieElectricite;
+        if (centrale != null && centrale.Pollution > 0) eau = centrale.ProductionMax / 1000f * Equilibrage.EauParMillierEnergie;
+        if (eau > 0) parts.Add(Texte.Nombre(eau) + " d'eau");
+        float energie = Ville.EnergieConsommeePar(a);
+        if (energie > 0) parts.Add(Texte.Nombre(energie) + " d'électricité");
+        string texte = parts.Count > 0 ? "Consomme " + string.Join(" et ", parts.ToArray()) + " par mois." : "";
+        if (a.Pollution > 0) texte += (texte == "" ? "" : "\n") + "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Pollution +" + a.Pollution + "</color> : pèse sur le bonheur et l'attractivité de toute la ville, surtout si elle est petite.";
+        if (a.Pollution < 0) texte += (texte == "" ? "" : "\n") + "<color=" + UiRuntime.Hex(UiRuntime.Vert) + ">Absorbe " + (-a.Pollution) + " points de pollution.</color>";
+        return texte;
+    }
+
+    /// <summary>Texte de l'infobulle d'une carte du menu de construction.</summary>
+    public static string Achat(Amenagement a)
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<b><size=22>").Append(a.Nom.Trim()).Append("</size></b>\n");
+        sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Or)).Append(">").Append(Texte.Nombre(a.Prix)).Append("</color>");
+        sb.Append("   ·   emprise ").Append(a.Taille).Append(" × ").Append(a.Taille);
+        Batiment b = a as Batiment;
+        if (b != null) sb.Append("   ·   entretien ").Append(Texte.Nombre(b.CoutMensuel)).Append(" / mois");
+        sb.Append("\n").Append(Apport(a));
+        string contreparties = Contreparties(a);
+        if (contreparties != "") sb.Append("\n").Append(contreparties);
+        if (a is BatimentAdministratif) sb.Append("\nUne seule mairie par ville.");
+        return sb.ToString();
+    }
+
+    /// <summary>État d'un bâtiment posé : ce qu'il fait en ce moment.</summary>
+    public static string Etat(Amenagement a)
+    {
+        StringBuilder sb = new StringBuilder();
+        Batiment bat = a as Batiment;
+        if (!a.EstConnecte)
+            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>Non relié.</b> Il doit toucher une route qui mène à la sortie de la ville.</color>\n");
+
+        Logement l = a as Logement;
+        Primaire p = a as Primaire;
+        CompagnieEau eau = a as CompagnieEau;
+        CompagnieElectricite elec = a as CompagnieElectricite;
+        Commercant com = a as Commercant;
+        Entreprise e = a as Entreprise;
+        Bureau b = a as Bureau;
+        Culture c = a as Culture;
+        Tourisme t = a as Tourisme;
+        CompagnieTransport tr = a as CompagnieTransport;
+
+        if (l != null) sb.Append("Habitants : ").Append(l.OccupationActuelle).Append(" / ").Append(l.CapaciteMax).Append(" (classe ").Append(NomClasse(l.Classe)).Append(")\n");
+        if (p != null)
+        {
+            sb.Append("Nourriture produite : ").Append(Texte.Nombre(p.NourritureProduite)).Append(" / ").Append(Texte.Nombre(p.ProductionMax)).Append("\n");
+            sb.Append("Employés : ").Append(p.NbrEmployeActuelAise + p.NbrEmployeActuelMoyenne + p.NbrEmployeActuelOuvriere).Append(" / ").Append(p.NbrEmployeMaxAise + p.NbrEmployeMaxMoyenne + p.NbrEmployeMaxOuvriere).Append("\n");
+        }
+        if (eau != null) sb.Append("Eau produite : ").Append(Texte.Nombre(eau.EauProduite)).Append(" / ").Append(Texte.Nombre(eau.ProductionMax)).Append("\n");
+        if (elec != null) sb.Append("Électricité produite : ").Append(Texte.Nombre(elec.EnergieProduite)).Append(" / ").Append(Texte.Nombre(elec.ProductionMax)).Append("\n");
+        if (com != null)
+        {
+            sb.Append("Employés : ").Append(com.NbrEmployeActuelAise + com.NbrEmployeActuelMoyenne + com.NbrEmployeActuelOuvriere).Append(" / ").Append(com.NbrEmployeMaxAise + com.NbrEmployeMaxMoyenne + com.NbrEmployeMaxOuvriere).Append("\n");
+            sb.Append("Ventes du mois : ").Append(Texte.Nombre(com.ProduitVendu)).Append(" · prix conseillé ").Append(com.PrixOptimal).Append("\n");
+        }
+        if (e != null) sb.Append("Employés : ").Append(e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere).Append(" / ").Append(e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere).Append("\n");
+        if (b != null) sb.Append("Places louées : ").Append(b.PlacesOccupees).Append(" / ").Append(b.MaxPlacesDisponible).Append(" (").Append(b.EmploisAises + b.EmploisMoyens).Append(" emplois)\n");
+        if (c != null) sb.Append("Culture +").Append(c.NiveauCulture).Append("\n");
+        if (t != null) sb.Append("Attractivité +").Append(t.ImpactTourisme).Append("\n");
+        if (tr != null) sb.Append("Voyageurs du mois : ").Append(Texte.Nombre(tr.Frequentation)).Append("\n");
+        if (a is BatimentAdministratif) sb.Append("Lève le plafond de ").Append(Texte.Nombre(Equilibrage.PopulationMaxSansMairie)).Append(" habitants.\n");
+        string contreparties = Contreparties(a);
+        if (contreparties != "") sb.Append(contreparties).Append("\n");
+        if (bat != null) sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Entretien : ").Append(Texte.Nombre(bat.CoutMensuel)).Append(" / mois</color>");
+        return sb.ToString().TrimEnd('\n');
+    }
+
+    /// <summary>Un réglage du bâtiment que le joueur peut modifier avec un curseur.</summary>
+    public class Reglage
+    {
+        public string Libelle;
+        public float Min, Max;
+        public bool Entier = true;
+        public System.Func<float> Lire;
+        public System.Action<float> Ecrire;
+    }
+
+    public static List<Reglage> Reglages(Amenagement a)
+    {
+        List<Reglage> liste = new List<Reglage>();
+        Commercant com = a as Commercant;
+        if (com != null) liste.Add(new Reglage { Libelle = "Prix de vente", Min = 0, Max = 100, Entier = true, Lire = () => com.PrixVente, Ecrire = v => com.PrixVente = v });
+        CompagnieEau eau = a as CompagnieEau;
+        if (eau != null) liste.Add(new Reglage { Libelle = "Production d'eau", Min = eau.ProductionMin, Max = eau.ProductionMax, Lire = () => eau.EauProduite, Ecrire = v => eau.EauProduite = (int)v });
+        Primaire p = a as Primaire;
+        if (p != null) liste.Add(new Reglage { Libelle = "Production de nourriture", Min = p.ProductionMin, Max = p.ProductionMax, Lire = () => p.NourritureProduite, Ecrire = v => p.NourritureProduite = (int)v });
+        CompagnieTransport tr = a as CompagnieTransport;
+        if (tr != null)
+        {
+            liste.Add(new Reglage { Libelle = "Nombre de véhicules", Min = 0, Max = 100, Lire = () => tr.NombreTransport, Ecrire = v => tr.NombreTransport = (int)v });
+            liste.Add(new Reglage { Libelle = "Places par véhicule", Min = 0, Max = 40, Lire = () => tr.CapaciteTransport, Ecrire = v => tr.CapaciteTransport = (int)v });
+            liste.Add(new Reglage { Libelle = "Prix du billet", Min = 0, Max = Equilibrage.PrixTicketMax, Entier = false, Lire = () => tr.PrixTransport, Ecrire = v => tr.PrixTransport = v });
+        }
+        return liste;
+    }
+}

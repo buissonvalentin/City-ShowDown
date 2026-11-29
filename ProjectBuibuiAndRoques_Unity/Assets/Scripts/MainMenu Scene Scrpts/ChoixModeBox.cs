@@ -34,7 +34,7 @@ public class ChoixModeBox : MonoBehaviour
     void Construire()
     {
         RectTransform racine = GetComponent<RectTransform>();
-        UiRuntime.Placer(racine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -50), new Vector2(900, 560));
+        UiRuntime.Placer(racine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -50), new Vector2(900, 640));
 
         panneau = UiRuntime.CreerPanneau(racine, "Fond", UiRuntime.FondSombre);
         UiRuntime.Etirer(panneau, 0, 0);
@@ -74,6 +74,14 @@ public class ChoixModeBox : MonoBehaviour
             UiRuntime.Etirer(texte.rectTransform, 20, 6);
             y -= hauteur;
         }
+
+        // Le tutoriel se joue en bac à sable : pas de chrono, on apprend tranquillement.
+        Button tuto = UiRuntime.CreerBouton(panneau, "ModeTutoriel", "Tutoriel : apprendre à jouer, pas à pas (sans chrono)", 22, () =>
+        {
+            Tutoriel.Demande = true;
+            Lancer(ConfigPartie.Pour(ModeDeJeu.BacASable));
+        }, UiRuntime.FondSurvol);
+        UiRuntime.Placer(tuto.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(840, 60));
     }
 
     void Lancer(ConfigPartie config)

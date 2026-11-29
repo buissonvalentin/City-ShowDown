@@ -8,13 +8,15 @@ using UnityEngine;
 
 /// <summary>
 /// Outil de vérification, présent uniquement dans les builds de développement.
-/// Lancé avec l'argument « -captures dossier », le jeu se pilote tout seul : menu, choix du mode,
-/// partie, sauvegarde et rechargement, fin de partie, en prenant une capture d'écran à chaque étape.
-/// Sans cet argument, il ne fait rien.
+/// Lancé avec « -captures dossier », le jeu se pilote tout seul (menu, tutoriel, construction, panneaux,
+/// sauvegarde et rechargement, fin de partie) en prenant une capture d'écran à chaque étape.
+/// Avec « -catalogue » en plus, il pose un exemplaire de chaque bâtiment pour en vérifier l'allure.
+/// Sans ces arguments, il ne fait rien.
 /// </summary>
 public class CapturesAuto : MonoBehaviour
 {
     string dossier;
+    bool catalogue;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Demarrer()
@@ -24,7 +26,9 @@ public class CapturesAuto : MonoBehaviour
         if (i < 0 || i + 1 >= args.Length) return;
         GameObject go = new GameObject("CapturesAuto");
         DontDestroyOnLoad(go);
-        go.AddComponent<CapturesAuto>().dossier = args[i + 1];
+        CapturesAuto c = go.AddComponent<CapturesAuto>();
+        c.dossier = args[i + 1];
+        c.catalogue = Array.IndexOf(args, "-catalogue") >= 0;
     }
 
     IEnumerator Capturer(string nom)
@@ -35,6 +39,13 @@ public class CapturesAuto : MonoBehaviour
         yield return null;
     }
 
+    static void Viser(Vector3 position, Vector3 angles)
+    {
+        Transform cam = Camera.main.transform;
+        cam.position = position;
+        cam.rotation = Quaternion.Euler(angles);
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(dossier);
@@ -43,140 +54,205 @@ public class CapturesAuto : MonoBehaviour
             if (type == LogType.Exception || type == LogType.Error)
                 File.AppendAllText(Path.Combine(dossier, "erreurs.txt"), type + " : " + message + "\n" + pile + "\n");
         };
-
         yield return new WaitForSecondsRealtime(2f);
-        yield return Capturer("1-menu");
+        if (catalogue) yield return Catalogue3D();
+        else yield return Parcours();
+        File.WriteAllText(Path.Combine(dossier, "termine.txt"), "ok");
+        Application.Quit();
+    }
 
+    IEnumerator Parcours()
+    {
+        yield return Capturer("01-menu");
         MainMenu menu = FindObjectOfType<MainMenu>();
         menu.nouvellePartie.onClick.Invoke();
-        yield return new WaitForSecondsRealtime(0.5f);
-        yield return Capturer("2-solo-ou-multi");
-
+        yield return new WaitForSecondsRealtime(0.4f);
         menu.partieSolo.onClick.Invoke();
         yield return new WaitForSecondsRealtime(0.5f);
-        yield return Capturer("3-choix-du-mode");
+        yield return Capturer("02-choix-du-mode");
 
-        // Partie en sprint
+        // Partie en sprint, avec le tutoriel
+        Tutoriel.Demande = true;
         FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.Sprint));
         yield return new WaitForSecondsRealtime(2f);
-        yield return Capturer("4-debut-de-partie");
-        EcrireEtatDuRendu();
-
         GameManager gm = FindObjectOfType<GameManager>();
-        ConstruireVilleDeDemonstration(gm.ville);
+        InterfaceJeu ui = InterfaceJeu.Instance;
+        MouseRayCast souris = FindObjectOfType<MouseRayCast>();
+        Tutoriel tuto = FindObjectOfType<Tutoriel>();
+        yield return Capturer("03-debut-tutoriel");
+
+        // Étape « tracez une route » : on avance le tutoriel et on montre un tracé
+        tuto.Suivant();
         gm.Play();
-        Time.timeScale = 30f;
-        yield return new WaitForSecondsRealtime(6f);   // environ 12 tours
+        yield return new WaitForSecondsRealtime(0.3f);
+        ui.ChoisirFamille("Routes", true);
+        souris.MontrerTracePourCapture(new Vector2Int(1, Ville.SortieY), new Vector2Int(9, Ville.SortieY - 5));
+        yield return new WaitForSecondsRealtime(0.4f);
+        yield return Capturer("04-tutoriel-route");
+        souris.FinDuTracePourCapture();
+        souris.Annuler();
+        tuto.Terminer();
+
+        // Menu de construction et son infobulle
+        ui.ChoisirFamille("Logements", true);
+        Infobulle bulle = ui.Repere("Carte:Immeuble Moyenne") != null ? ui.Repere("Carte:Immeuble Moyenne").GetComponent<Infobulle>() : null;
+        if (bulle != null) ui.MontrerInfobulle(bulle);
+        yield return new WaitForSecondsRealtime(0.4f);
+        yield return Capturer("05-menu-construction");
+        if (bulle != null) ui.CacherInfobulle(bulle);
+        ui.ChoisirFamille("Tourisme", true);
+        yield return new WaitForSecondsRealtime(0.4f);
+        yield return Capturer("06-menu-tourisme");
+        ui.FermerPanneaux();
+
+        // Une petite ville, posée directement dans la simulation
+        ConstruireVilleDeDemonstration(gm.ville);
+        SavesManager.PopulateMap(gm.ville);
+        Time.timeScale = 20f;
+        yield return new WaitForSecondsRealtime(8f);
         Time.timeScale = 1f;
+        souris.enabled = false;
+        Viser(new Vector3(330f, 95f, 300f), new Vector3(40f, 300f, 0f));
+        yield return new WaitForSecondsRealtime(1.5f);
+        yield return Capturer("07-ville");
+        Viser(new Vector3(120f, 34f, 392f), new Vector3(24f, 250f, 0f));
+        yield return new WaitForSecondsRealtime(1.5f);
+        yield return Capturer("08-rue");
+        Viser(new Vector3(380f, 150f, 415f), new Vector3(48f, 270f, 0f));
+        souris.enabled = true;
         gm.Pause();
 
-        // Sauvegarde puis rechargement : les modèles 3D des bâtiments sont recréés à partir du fichier
+        // Sauvegarde puis rechargement : les modèles 3D sont recréés à partir du fichier
         SavesManager.SaveGame(gm.ville);
         var saves = SavesManager.FetchSaves();
         SavesManager.LoadGame(saves[saves.Count - 1].Key);
         yield return new WaitForSecondsRealtime(1.5f);
         gm = FindObjectOfType<GameManager>();
-        yield return Capturer("5-partie-rechargee");
+        yield return Capturer("09-partie-rechargee");
 
-        FindObjectOfType<HudPartie>().BasculerPanneau();
-        yield return new WaitForSecondsRealtime(0.5f);
-        yield return Capturer("6-defis");
-        FindObjectOfType<HudPartie>().BasculerPanneau();
+        foreach (string panneau in new[] { "Ville", "Lois", "Bonus", "Defis" })
+        {
+            ui.OuvrirPanneau(panneau);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capturer("10-panneau-" + panneau.ToLower());
+        }
+        ui.FermerPanneaux();
 
-        Transform canvasJeu = GameObject.Find("Canvas Menu").transform;
-        canvasJeu.Find("BoxLois").gameObject.SetActive(true);
-        yield return new WaitForSecondsRealtime(0.5f);
-        yield return Capturer("7-lois");
-        canvasJeu.Find("BoxLois").gameObject.SetActive(false);
+        // Fiche d'un bâtiment
+        foreach (Amenagement a in gm.ville.Amenagements)
+        {
+            if (!(a is Commercant)) continue;
+            ui.MontrerFiche(a);
+            break;
+        }
+        yield return new WaitForSecondsRealtime(0.4f);
+        yield return Capturer("11-fiche-batiment");
+        ui.CacherFiche();
 
+        // Crépuscule
         gm.Play();
         Time.timeScale = 30f;
-        yield return new WaitForSecondsRealtime(8f);
+        yield return new WaitForSecondsRealtime(5f);
         Time.timeScale = 1f;
-        yield return Capturer("8-en-jeu");
-
-        // Vue d'ensemble de la carte et de son décor
-        Transform cam = Camera.main.transform;
-        Vector3 position = cam.position;
-        Quaternion rotation = cam.rotation;
-        FindObjectOfType<MouseRayCast>().enabled = false;
-        cam.position = new Vector3(600f, 700f, -450f);
-        cam.rotation = Quaternion.Euler(42f, 0f, 0f);
-        yield return Capturer("8b-vue-d-ensemble");
-        cam.position = new Vector3(330f, 60f, 330f);
-        cam.rotation = Quaternion.Euler(30f, -70f, 0f);
-        yield return Capturer("8c-ville");
-        cam.position = position;
-        cam.rotation = rotation;
-        FindObjectOfType<MouseRayCast>().enabled = true;
+        souris.enabled = false;
+        Viser(new Vector3(330f, 95f, 300f), new Vector3(40f, 300f, 0f));
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("12-plus-tard");
+        souris.enabled = true;
 
         gm.FinDePartie();
         yield return new WaitForSecondsRealtime(1f);
-        yield return Capturer("9-fin-de-partie");
-
-        File.WriteAllText(Path.Combine(dossier, "termine.txt"), "ok");
-        Application.Quit();
-    }
-
-    /// <summary>Note ce qui éclaire et compose la scène, pour comprendre un rendu inattendu.</summary>
-    void EcrireEtatDuRendu()
-    {
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
-        sb.AppendLine("qualité " + QualitySettings.GetQualityLevel() + " (" + QualitySettings.names[QualitySettings.GetQualityLevel()] + ")  espace couleur " + QualitySettings.activeColorSpace);
-        sb.AppendLine("ambiance " + RenderSettings.ambientMode + " " + RenderSettings.ambientLight + " intensité " + RenderSettings.ambientIntensity + "  brouillard " + RenderSettings.fog + " " + RenderSettings.fogColor);
-        UnityEngine.Rendering.SphericalHarmonicsL2 sh = RenderSettings.ambientProbe;
-        sb.AppendLine("sonde d'ambiance (termes constants R, V, B) " + sh[0, 0] + " " + sh[1, 0] + " " + sh[2, 0] + "  réflexions " + RenderSettings.defaultReflectionMode + " x" + RenderSettings.reflectionIntensity);
-        sb.AppendLine("API graphique " + SystemInfo.graphicsDeviceType + "  " + SystemInfo.graphicsDeviceName);
-        foreach (Light l in FindObjectsOfType<Light>())
-            sb.AppendLine("lumière " + l.name + " " + l.type + " couleur " + l.color + " intensité " + l.intensity + " active " + l.isActiveAndEnabled);
-        foreach (Camera c in Camera.allCameras)
-            sb.AppendLine("caméra " + c.name + " pos " + c.transform.position + " hdr " + c.allowHDR + " fond " + c.clearFlags + " " + c.backgroundColor + " composants " + c.GetComponents<Component>().Length);
-        Camera cam = Camera.main;
-        if (cam != null)
-        {
-            foreach (Component comp in cam.GetComponents<Component>()) sb.AppendLine("  composant caméra : " + comp.GetType().Name);
-            RaycastHit hit;
-            if (Physics.Raycast(cam.transform.position, cam.transform.forward, out hit, 5000f))
-            {
-                Renderer r = hit.collider.GetComponent<Renderer>();
-                sb.AppendLine("au centre de l'écran : " + hit.collider.name + " (parent " + (hit.collider.transform.parent != null ? hit.collider.transform.parent.name : "-") + ") à " + hit.distance);
-                if (r != null && r.sharedMaterial != null)
-                    sb.AppendLine("  matériau " + r.sharedMaterial.name + " shader " + r.sharedMaterial.shader.name + " couleur " + (r.sharedMaterial.HasProperty("_Color") ? r.sharedMaterial.color.ToString() : "?") + " supporté " + r.sharedMaterial.shader.isSupported);
-            }
-            Plane[] plans = GeometryUtility.CalculateFrustumPlanes(cam);
-            int n = 0;
-            foreach (Renderer r in FindObjectsOfType<Renderer>())
-            {
-                if (!r.enabled || !GeometryUtility.TestPlanesAABB(plans, r.bounds)) continue;
-                if (n++ > 25) break;
-                Material m = r.sharedMaterial;
-                sb.AppendLine("  visible : " + r.name + " (" + r.GetType().Name + ") bounds " + r.bounds.size + " mat " + (m != null ? m.name + " / " + m.shader.name + (m.HasProperty("_Color") ? " " + m.color : "") : "null"));
-            }
-        }
-        File.WriteAllText(Path.Combine(dossier, "rendu.txt"), sb.ToString());
+        yield return Capturer("13-fin-de-partie");
+        File.WriteAllText(Path.Combine(dossier, "bilan.txt"),
+            "population " + gm.ville.Population + "\nvoitures " + FindObjectOfType<Circulation>().NombreDeVoitures + "\namenagements " + gm.ville.Amenagements.Count + "\n");
     }
 
     /// <summary>Petite ville posée directement dans la simulation, le long de la route de sortie.</summary>
     static void ConstruireVilleDeDemonstration(Ville v)
     {
         int y = Ville.SortieY;
-        for (int x = 1; x <= 60; x++) v.PlacerUnAmenagement(Catalogue.Creer("Route", x, y));
+        for (int x = 1; x <= 40; x++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y));
+        for (int dy = 1; dy <= 12; dy++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", 12, y + dy));
+        for (int x = 13; x <= 24; x++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y + 12));
+        for (int dy = 1; dy <= 11; dy++) v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", 24, y + dy));
+
         string[] auDessus = { "Tous Allo", "Parc Eolienne", "Ferme Bio", "Usine De recyclage", "Ecole", "Le Buisson", "Caffe", "Petit Bureau", "Cinéma", "Merry Chrismas" };
         int curseur = 1;
         foreach (string nom in auDessus)
         {
-            Amenagement a = Catalogue.Creer(nom);
+            Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
             a.PosX = curseur;
             a.PosY = y - a.Taille;
             if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
         }
-        string[] enDessous = { "Immeuble d'Ouvriers", "Immeuble d'Ouvriers", "Immeuble Moyenne", "Immeuble Moyenne", "Immeuble Moyenne", "Immeuble de Luxe", "Résidence Moyenne", "Maison Aisée" };
+        string[] enDessous = { "Immeuble d'Ouvriers", "Immeuble d'Ouvriers", "Immeuble Moyenne", "Immeuble Moyenne", "Résidence Moyenne", "Maison Aisée" };
         curseur = 1;
         foreach (string nom in enDessous)
         {
-            Amenagement a = Catalogue.Creer(nom, curseur, y + 1);
+            Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom, curseur, y + 1);
+            if (a.PosX <= 12 && a.PosX + a.Taille > 12) { curseur = 13; a.PosX = 13; }
             if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
         }
+        string[] pate = { "Immeuble de Luxe", "Draugueux", "Gym", "Petit parc", "maison d'ouvrier", "Résidence Ouvrière" };
+        curseur = 13;
+        foreach (string nom in pate)
+        {
+            Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
+            a.PosX = curseur;
+            a.PosY = y + 12 - a.Taille;
+            if (a.PosX + a.Taille > 24) break;
+            if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
+        }
+    }
+
+    /// <summary>Pose un exemplaire de chaque bâtiment du catalogue, par rangées, et photographie le résultat.</summary>
+    IEnumerator Catalogue3D()
+    {
+        FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.BacASable));
+        yield return new WaitForSecondsRealtime(2f);
+        GameManager gm = FindObjectOfType<GameManager>();
+        Ville v = gm.ville;
+        v.Argent = 1000000000f;
+        FindObjectOfType<MouseRayCast>().enabled = false;
+
+        int x = 2, y = 2, hauteurRangee = 0, vue = 1;
+        int debutRangee = y;
+        System.Text.StringBuilder plan = new System.Text.StringBuilder();
+        foreach (string nom in ProjectRoquesAndBuiBui.Catalogue.Noms)
+        {
+            if (nom == "Route") continue;
+            Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
+            if (a.Taille > 10) continue;   // le stade et le château ont leur propre vue plus bas
+            if (x + a.Taille > 44)
+            {
+                x = 2;
+                y += hauteurRangee + 2;
+                hauteurRangee = 0;
+            }
+            a.PosX = x;
+            a.PosY = y;
+            if (v.PlacerUnAmenagement(a))
+            {
+                plan.AppendLine(nom + " : case " + x + "," + y + " taille " + a.Taille);
+                x += a.Taille + 1;
+                hauteurRangee = Mathf.Max(hauteurRangee, a.Taille);
+            }
+        }
+        int finRangees = y + hauteurRangee;
+        SavesManager.PopulateMap(v);
+        File.WriteAllText(Path.Combine(dossier, "plan.txt"), plan.ToString());
+        yield return new WaitForSecondsRealtime(1f);
+
+        // Vues plongeantes par bandes, puis une vue d'ensemble
+        for (int bande = debutRangee; bande < finRangees; bande += 14)
+        {
+            Viser(new Vector3(230f, 190f, bande * 10f - 60f), new Vector3(52f, 0f, 0f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capturer("catalogue-" + vue++);
+        }
+        Viser(new Vector3(230f, 420f, -120f), new Vector3(50f, 0f, 0f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("catalogue-ensemble");
     }
 }
 #endif

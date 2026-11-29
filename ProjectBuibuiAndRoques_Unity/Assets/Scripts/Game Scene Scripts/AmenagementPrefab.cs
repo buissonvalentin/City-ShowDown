@@ -72,10 +72,8 @@ public class AmenagementPrefab : MonoBehaviour {
     Amenagement amenagement;
 
     void Start () {
-        if(amenagement == null)
-        {
-            amenagement = CreationAmenagement();
-        }
+        // Passe par la propriété : elle crée l'aménagement au besoin et l'inscrit au registre.
+        Amenagement a = Amenagement;
     }
 
     Amenagement CreationAmenagement()
@@ -144,20 +142,38 @@ public class AmenagementPrefab : MonoBehaviour {
         return temp;
     }
 
-    public virtual  Amenagement Amenagement
+    static readonly System.Collections.Generic.Dictionary<Amenagement, AmenagementPrefab> registre = new System.Collections.Generic.Dictionary<Amenagement, AmenagementPrefab>();
+
+    /// <summary>Modèle 3D d'un aménagement de la ville, ou null s'il n'en a pas (la route de sortie d'une partie chargée, par exemple).</summary>
+    public static AmenagementPrefab Trouver(Amenagement a)
+    {
+        AmenagementPrefab p;
+        if (a != null && registre.TryGetValue(a, out p) && p != null) return p;
+        return null;
+    }
+
+    public virtual Amenagement Amenagement
     {
         get
         {
             if(amenagement == null)
             {
                 amenagement = CreationAmenagement();
+                if (amenagement != null) registre[amenagement] = this;
             }
             return amenagement;
         }
         set
         {
+            if (amenagement != null && Trouver(amenagement) == this) registre.Remove(amenagement);
             amenagement = value;
+            if (amenagement != null) registre[amenagement] = this;
         }
+    }
+
+    void OnDestroy()
+    {
+        if (amenagement != null && Trouver(amenagement) == this) registre.Remove(amenagement);
     }
 
 }

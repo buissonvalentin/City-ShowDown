@@ -20,6 +20,18 @@ namespace ProjectRoquesAndBuiBui
             noms.Add(nom);
         }
 
+        /// <summary>Déclare la pollution émise (ou absorbée, si négative) par un aménagement déjà ajouté.</summary>
+        static void Pollution(string nom, int points)
+        {
+            Func<Amenagement> fabrique = fabriques[nom];
+            fabriques[nom] = () =>
+            {
+                Amenagement a = fabrique();
+                a.Pollution = points;
+                return a;
+            };
+        }
+
         static Catalogue()
         {
             // ----- Route -----
@@ -47,8 +59,8 @@ namespace ProjectRoquesAndBuiBui
 
             // ----- Électricité : mêmes paramètres que l'eau -----
             Ajouter("Parc Eolienne", () => new CompagnieElectricite(450000, 2, 14, 20, 3000, "Parc Eolienne", 750000, 2, 1));
-            Ajouter("Centrale à Charbon", () => new CompagnieElectricite(2000000, 20, 100, 120, 15000, "Centrale à Charbon", 3750000, 4, 2));
-            Ajouter("Centrale Nucléaire", () => new CompagnieElectricite(4000000, 50, 200, 250, 30000, "Centrale Nucléaire", 7500000, 8, 3));
+            Ajouter("Centrale à Charbon", () => new CompagnieElectricite(2000000, 20, 100, 120, 15000, "Centrale à Charbon", 2200000, 4, 2));
+            Ajouter("Centrale Nucléaire", () => new CompagnieElectricite(4000000, 50, 200, 250, 30000, "Centrale Nucléaire", 6500000, 8, 3));
 
             // ----- Transport : coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Parking", () => new CompagnieTransport(3000, "Parking", 650000, 4, 1));
@@ -89,6 +101,19 @@ namespace ProjectRoquesAndBuiBui
 
             // ----- Administration : habitants nécessaires, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Merry Chrismas", () => new BatimentAdministratif(1000, 5000, "Merry Chrismas", 1500000, 4, 0));
+
+            // ----- Pollution : ce qui produit beaucoup pour pas cher salit la ville ; parcs et forêts l'assainissent -----
+            Pollution("Centrale à Charbon", 30);
+            Pollution("Centrale Nucléaire", 5);
+            Pollution("Usine De recyclage", 5);
+            Pollution("Usine de Aime ST", 12);
+            Pollution("Usine A Monsieur Cocktail", 25);
+            Pollution("Ferme t'a Bouc Heu", 3);
+            Pollution("Ferme Eau Jé Aime", 6);
+            Pollution("Parking", 3);
+            Pollution("Station Essence", 4);
+            Pollution("Petit parc", -2);
+            Pollution("Foret", -6);
         }
 
         /// <summary>Noms de tous les aménagements du catalogue.</summary>

@@ -26,6 +26,7 @@ public class MainMenu : MonoBehaviour {
         boxMainMenu = transform.Find("BoxMainMenu");
         boxLoadSaves = transform.Find("BoxLoadSaves");
         boxSettings = transform.Find("BoxSettings");
+        UiRuntime.AppliquerPolice(transform);
 
         nouvellePartie.onClick.AddListener(() =>
         {

@@ -170,22 +170,17 @@ namespace CityShowdown.Tests
         {
             Ville v = Outils.VilleVide(500000000f);
             Outils.Rue(v, 119);
-            // Au-dessus de la rue : ressources, emplois, logements aisés (la colonne 100 reste libre pour la mairie)
-            Outils.AuDessus(v, "Tous Allo", 1);
-            Outils.AuDessus(v, "Tous Allo", 5);
-            Outils.AuDessus(v, "Tous Allo", 9);
-            Outils.AuDessus(v, "Centrale à Charbon", 13);
-            Outils.AuDessus(v, "Centrale à Charbon", 17);
-            Outils.AuDessus(v, "Ferme Eau Jé Aime", 21);
-            Outils.AuDessus(v, "Ferme Eau Jé Aime", 31);
-            Outils.AuDessus(v, "Usine A Monsieur Cocktail", 41);
-            Outils.AuDessus(v, "Usine A Monsieur Cocktail", 49);
-            Outils.AuDessus(v, "Usine A Monsieur Cocktail", 57);
-            for (int i = 0; i < 8; i++) Outils.AuDessus(v, "Immeuble de Luxe", 65 + 4 * i);       // 216 aisés
-            // De la culture pour que la ville soit assez heureuse pour se remplir vite
-            Outils.AuDessus(v, "Cinéma", 106);
-            Outils.AuDessus(v, "Cinéma", 109);
-            Outils.AuDessus(v, "Cinéma", 112);
+            // Au-dessus de la rue : ressources, emplois, logements aisés, culture (les colonnes 100 à 103 restent libres pour la mairie)
+            for (int i = 0; i < 4; i++) Outils.AuDessus(v, "Tous Allo", 1 + 4 * i);
+            Outils.AuDessus(v, "Centrale Nucléaire", 17);
+            Outils.AuDessus(v, "Ferme Eau Jé Aime", 25);
+            Outils.AuDessus(v, "Usine A Monsieur Cocktail", 35);
+            // Des forêts à côté de l'usine : sans elles la pollution ralentirait trop les arrivées
+            for (int i = 0; i < 4; i++) Outils.AuDessus(v, "Foret", 43 + 2 * i);
+            for (int i = 0; i < 8; i++) Outils.AuDessus(v, "Immeuble de Luxe", 51 + 4 * i);       // 216 aisés
+            // Assez de culture pour que la ville soit heureuse et se remplisse vite
+            for (int i = 0; i < 5; i++) Outils.AuDessus(v, "Cinéma", 83 + 3 * i);
+            for (int i = 0; i < 4; i++) Outils.AuDessus(v, "Cinéma", 106 + 3 * i);
             // En dessous : logements ouvriers et classe moyenne
             for (int i = 0; i < 12; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);       // 1 080 ouvriers
             for (int i = 0; i < 35; i++) Outils.EnDessous(v, "Immeuble Moyenne", 13 + 3 * i);     // 1 575 classe moyenne

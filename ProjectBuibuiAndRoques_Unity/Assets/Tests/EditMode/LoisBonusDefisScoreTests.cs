@@ -154,13 +154,18 @@ namespace CityShowdown.Tests
             Ville v = Outils.VilleVide(500000000f);
             Outils.Rue(v, 80);
             Outils.AuDessus(v, "Tous Allo", 1);
-            Outils.AuDessus(v, "Centrale à Charbon", 5);
+            // Des éoliennes plutôt qu'une centrale à charbon, dont la pollution freinerait les arrivées
+            Outils.AuDessus(v, "Parc Eolienne", 5);
+            Outils.AuDessus(v, "Parc Eolienne", 7);
             Outils.AuDessus(v, "Ferme Eau Jé Aime", 9);
             Outils.AuDessus(v, "Usine A Monsieur Cocktail", 19);
             Outils.AuDessus(v, "Gym", 27);
             Outils.AuDessus(v, "Petit parc", 28);
+            // L'eau de la ferme, de l'usine et de la centrale s'ajoute à celle des habitants.
+            Outils.AuDessus(v, "Tous Allo", 29);
+            Outils.AuDessus(v, "Tous Allo", 33);
             for (int i = 0; i < 12; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);
-            Outils.Tours(v, 120);
+            Outils.Tours(v, 500);   // peu de culture : la ville se remplit lentement
             Assert.AreEqual(1080, v.Population, "la ville de test doit être pleine");
             return v;
         }

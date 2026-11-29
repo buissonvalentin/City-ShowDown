@@ -17,6 +17,8 @@ namespace CityShowdown.Tests.Banc
         public bool ConstruitTourisme = true;
         public bool UtiliseLois = false;
         public bool UtiliseBonus = false;
+        /// <summary>Préfère les éoliennes au charbon et plante des forêts quand la pollution monte.</summary>
+        public bool GerePollution = false;
         /// <summary>Points d'impôt ajoutés aux taux de départ des trois classes.</summary>
         public float SupplementImpots = 0f;
         /// <summary>Ne construit rien du tout.</summary>
@@ -25,8 +27,8 @@ namespace CityShowdown.Tests.Banc
         public static ProfilBot Inactifs() { return new ProfilBot { Nom = "Ne fait rien", Inactif = true }; }
         public static ProfilBot Debutant() { return new ProfilBot { Nom = "Débutant", ClicsParTour = 2, RegleProduction = false, ConstruitCulture = false, ConstruitTourisme = false }; }
         public static ProfilBot Moyen() { return new ProfilBot { Nom = "Joueur moyen", ClicsParTour = 3, RegleProduction = false }; }
-        public static ProfilBot Bon() { return new ProfilBot { Nom = "Bon joueur", ClicsParTour = 5, UtiliseBonus = true }; }
-        public static ProfilBot Expert() { return new ProfilBot { Nom = "Expert", ClicsParTour = 8, UtiliseBonus = true, UtiliseLois = true, SupplementImpots = 2f }; }
+        public static ProfilBot Bon() { return new ProfilBot { Nom = "Bon joueur", ClicsParTour = 5, UtiliseBonus = true, GerePollution = true }; }
+        public static ProfilBot Expert() { return new ProfilBot { Nom = "Expert", ClicsParTour = 8, UtiliseBonus = true, UtiliseLois = true, GerePollution = true, SupplementImpots = 2f }; }
         public static ProfilBot ImpotsPlus5() { return new ProfilBot { Nom = "Impôts +5 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 5f }; }
         public static ProfilBot Fiscaliste() { return new ProfilBot { Nom = "Impôts +10 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 10f }; }
         public static ProfilBot SansServices() { return new ProfilBot { Nom = "Sans culture ni tourisme", ClicsParTour = 5, UtiliseBonus = true, ConstruitCulture = false, ConstruitTourisme = false }; }
@@ -175,13 +177,24 @@ namespace CityShowdown.Tests.Banc
                 if (a is Tourisme) niveauTourisme += (a as Tourisme).ImpactTourisme;
             }
 
-            float besoinEau = cible * Regles.EauParHabitant;
-            float besoinEnergie = cible * Regles.EnergieParHabitant;
+            // Les activités consomment aussi de l'eau et de l'électricité (fermes, usines, centrales, postes de travail).
+            float eauActivites = 0, energieActivites = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                eauActivites += Ville.EauConsommeePar(a);
+                energieActivites += Ville.EnergieConsommeePar(a);
+            }
+            float besoinEau = cible * Regles.EauParHabitant + eauActivites;
+            float besoinEnergie = cible * Regles.EnergieParHabitant + energieActivites;
             float besoinNourriture = cible * Regles.NourritureParHabitant;
 
             if (eauMax * partUtile < besoinEau) return Construire("Tous Allo");
             if (energieMax * partUtile < besoinEnergie)
-                return Construire(besoinEnergie > 1500000f && v.Argent > 5000000f ? "Centrale à Charbon" : "Parc Eolienne");
+            {
+                if (profil.GerePollution) return Construire(besoinEnergie > 3000000f && v.Argent > 8000000f ? "Centrale Nucléaire" : "Parc Eolienne");
+                return Construire(besoinEnergie > 1000000f && v.Argent > 3000000f ? "Centrale à Charbon" : "Parc Eolienne");
+            }
+            if (profil.GerePollution && v.Pollution >= 12f) return Construire("Foret");
             if (nourritureMax * partUtile < besoinNourriture)
                 return Construire(besoinNourriture > 2500 && v.Argent > 2000000f ? "Ferme t'a Bouc Heu" : "Ferme Bio");
 
@@ -242,30 +255,35 @@ namespace CityShowdown.Tests.Banc
         void ReglerProduction()
         {
             float populationPrevue = v.Population * 1.25f + 60f;
-            float eau = populationPrevue * Regles.EauParHabitant;
-            float energie = populationPrevue * Regles.EnergieParHabitant;
-            float nourriture = populationPrevue * Regles.NourritureParHabitant;
 
+            // La nourriture d'abord : l'irrigation des fermes pèse ensuite sur le besoin en eau.
+            float nourriture = populationPrevue * Regles.NourritureParHabitant;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                Primaire p = a as Primaire;
+                if (p == null) continue;
+                p.NourritureProduite = (int)Math.Min(p.ProductionMax, Math.Max(0f, nourriture));
+                nourriture -= p.NourritureProduite;
+            }
+
+            float energie = populationPrevue * Regles.EnergieParHabitant;
+            foreach (Amenagement a in v.Amenagements) energie += Ville.EnergieConsommeePar(a);
+            foreach (Amenagement a in v.Amenagements)
+            {
+                CompagnieElectricite cel = a as CompagnieElectricite;
+                if (cel == null) continue;
+                cel.EnergieProduite = (int)Math.Min(cel.ProductionMax, Math.Max(0f, energie));
+                energie -= cel.EnergieProduite;
+            }
+
+            float eau = populationPrevue * Regles.EauParHabitant;
+            foreach (Amenagement a in v.Amenagements) eau += Ville.EauConsommeePar(a);
             foreach (Amenagement a in v.Amenagements)
             {
                 CompagnieEau ce = a as CompagnieEau;
-                if (ce != null)
-                {
-                    ce.EauProduite = (int)Math.Min(ce.ProductionMax, Math.Max(0f, eau));
-                    eau -= ce.EauProduite;
-                }
-                CompagnieElectricite cel = a as CompagnieElectricite;
-                if (cel != null)
-                {
-                    cel.EnergieProduite = (int)Math.Min(cel.ProductionMax, Math.Max(0f, energie));
-                    energie -= cel.EnergieProduite;
-                }
-                Primaire p = a as Primaire;
-                if (p != null)
-                {
-                    p.NourritureProduite = (int)Math.Min(p.ProductionMax, Math.Max(0f, nourriture));
-                    nourriture -= p.NourritureProduite;
-                }
+                if (ce == null) continue;
+                ce.EauProduite = (int)Math.Min(ce.ProductionMax, Math.Max(0f, eau));
+                eau -= ce.EauProduite;
             }
         }
 

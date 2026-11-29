@@ -101,6 +101,131 @@ public static class OutilsProjet
         }
     }
 
+    /// <summary>Photo affichée dans le menu de construction pour chaque bâtiment (reprise de l'interface de 2019).</summary>
+    static readonly string[,] PhotosDesBatiments =
+    {
+        { "Assets/Prefabs/Routes/RouteOrigine.prefab", "" },
+        { "Assets/Prefabs/Logements/Ouvriere/Maison ouvrier niv 1.prefab", "Assets/Images/PhotoBatiment/Logements/Ouvrier/LogementOuvrier niv1.png" },
+        { "Assets/Prefabs/Logements/Ouvriere/Résidence ouvrier niv 2.prefab", "Assets/Images/PhotoBatiment/Logements/Ouvrier/LogementOuvrier niv2.png" },
+        { "Assets/Prefabs/Logements/Ouvriere/Immeuble ouvrier niv 3.prefab", "Assets/Images/PhotoBatiment/Logements/Ouvrier/LogementOuvrier niv3.png" },
+        { "Assets/Prefabs/Logements/Moyenne/maison moyenne 1 niv 1.prefab", "Assets/Images/PhotoBatiment/Logements/Moyen/LogementMoyen1 niv1.png" },
+        { "Assets/Prefabs/Logements/Moyenne/maison moyenne 2 niv 1.prefab", "Assets/Images/PhotoBatiment/Logements/Moyen/LogementMoyen2 niv1.png" },
+        { "Assets/Prefabs/Logements/Moyenne/Résidence moyenne niv 2.prefab", "Assets/Images/PhotoBatiment/Logements/Moyen/ResidenceMoyen niv2.png" },
+        { "Assets/Prefabs/Logements/Moyenne/Immeuble moyenne niv 3.prefab", "Assets/Images/PhotoBatiment/Logements/Moyen/ImmeubleMoyen niv3.png" },
+        { "Assets/Prefabs/Logements/Aisee/Maison riche niv 1.prefab", "Assets/Images/PhotoBatiment/Logements/Aise/LogementRiche niv1.png" },
+        { "Assets/Prefabs/Logements/Aisee/Immeuble riche niv 3.prefab", "Assets/Images/PhotoBatiment/Logements/Aise/ImmeubleRiche niv3.png" },
+        { "Assets/Prefabs/Primaire/Ferme niv 1.prefab", "Assets/Images/PhotoBatiment/Primaire/FermePetite.png" },
+        { "Assets/Prefabs/Primaire/Ferme niv 2.prefab", "Assets/Images/PhotoBatiment/Primaire/FermeMoyen.png" },
+        { "Assets/Prefabs/Primaire/Ferme niv 3.prefab", "Assets/Images/PhotoBatiment/Primaire/FermeGrande.png" },
+        { "Assets/Prefabs/Secondaire/CompagnieEau/CompagnieEau niv 1.prefab", "Assets/Images/PhotoBatiment/Secondaire/CompagnieEau/CompagnieEau.png" },
+        { "Assets/Prefabs/Secondaire/CompagnieEau/Chateau d'eau.prefab", "Assets/Images/PhotoBatiment/Secondaire/CompagnieEau/ChateauDeau.png" },
+        { "Assets/Prefabs/Secondaire/CompagnieElectricite/Parc Eolienne niv 1.prefab", "Assets/Images/PhotoBatiment/Secondaire/CompagnieElectricite/ParcEolienne.png" },
+        { "Assets/Prefabs/Secondaire/CompagnieElectricite/CentraleElectrique.prefab", "Assets/Images/PhotoBatiment/Secondaire/CompagnieElectricite/CentraleElectrique.png" },
+        { "Assets/Prefabs/Secondaire/CompagnieElectricite/Centrale Nucléaire niv 3.prefab", "Assets/Images/PhotoBatiment/Secondaire/CompagnieElectricite/CentraleNucleaire.png" },
+        { "Assets/Prefabs/Secondaire/CompagnieTransport/Compagnie de transport niv 1.prefab", "Assets/Images/PhotoBatiment/Secondaire/CompagnieTransport/CompagnieTransport.png" },
+        { "Assets/Prefabs/Secondaire/Usine/Usine niv 1.prefab", "Assets/Images/PhotoBatiment/Secondaire/Usine/UsineNiv1.png" },
+        { "Assets/Prefabs/Secondaire/Usine/Usine niv 2.prefab", "Assets/Images/PhotoBatiment/Secondaire/Usine/UsineNiv2.png" },
+        { "Assets/Prefabs/Secondaire/Usine/Usine niv 3.prefab", "Assets/Images/PhotoBatiment/Secondaire/Usine/UsineNiv3.png" },
+        { "Assets/Prefabs/Secondaire/Commerce/Building_CoffeeShop.prefab", "Assets/Images/PhotoBatiment/Secondaire/Commerce/Coffee_Shaupe.png" },
+        { "Assets/Prefabs/Secondaire/Commerce/Building_Store_Drug.prefab", "Assets/Images/PhotoBatiment/Secondaire/Commerce/Pharmacie.png" },
+        { "Assets/Prefabs/Secondaire/Commerce/Building_Mall.prefab", "Assets/Images/PhotoBatiment/Secondaire/Commerce/CommerceNiv2.png" },
+        { "Assets/Prefabs/Tertiaire/Culture/Building_StripClub.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Culture/Paur-neauX.png" },
+        { "Assets/Prefabs/Tertiaire/Culture/Building_Gym.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Culture/GymCultureNiv1.png" },
+        { "Assets/Prefabs/Tertiaire/Culture/Building_Cinema.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Culture/Cinema.png" },
+        { "Assets/Prefabs/Tertiaire/Culture/PompeAEssence.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Culture/StationService.png" },
+        { "Assets/Prefabs/Tertiaire/Culture/Ecole.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Culture/Ecole.png" },
+        { "Assets/Prefabs/Tertiaire/Culture/Eglise.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Culture/Eglise.png" },
+        { "Assets/Prefabs/Tertiaire/Bureau/Building_OfficeSmall_Blue.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Bureau/bureauPetit.png" },
+        { "Assets/Prefabs/Tertiaire/Bureau/Building_OfficeMedium_Blue.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Bureau/bureauMoyen.png" },
+        { "Assets/Prefabs/Tertiaire/Bureau/Building_OfficeLarge_Blue.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Bureau/bureauGrand.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/MaisonRomaine.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/MaisonRomaine.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/PetitParc.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/PetitParc.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/CentreSeminaire.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/CentreSeminaire.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/Foret.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/Foret.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/GratteCiel.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/GratteCiel.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/MausoleeRoques.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/MausoleeRoques.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/MausoleeBuisson.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/MausoleeBuisson.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/Stade.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/Stade.png" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/Chateau.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/Chateau.png" },
+        { "Assets/Prefabs/Tertiaire/Administratif/Mairie.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Administratif/Mairie.png" },
+    };
+
+    /// <summary>Éléments de l'interface de 2019, remplacés par celle construite par le code (InterfaceJeu).</summary>
+    static readonly string[] AncienneInterface =
+    {
+        "BarreNavigation", "InfoBoxVilleContainer", "Timer", "NewsBox", "BoxLois", "BoxBonus", "EndBox", "AmenagementSelectionMenu",
+        "MenuSelectionLogement", "MenuSelectionPrimaire", "MenuSelectionSecondaire", "MenuSelectionTertiaire",
+        "InfoBoxAmenagement", "InfoBoxAmenagement1Para", "InfoBoxAmenagementMultiPara",
+    };
+
+    static void AjouterIcones(BanqueInterface banque, string dossier, string prefixe)
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:Sprite", new[] { dossier }))
+        {
+            string chemin = AssetDatabase.GUIDToAssetPath(guid);
+            // Pas les sous-dossiers : seulement les images du dossier demandé.
+            if (Path.GetDirectoryName(chemin).Replace(Path.DirectorySeparatorChar, '/') != dossier) continue;
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(chemin);
+            if (sprite == null) continue;
+            string nom = Path.GetFileNameWithoutExtension(chemin);
+            if (prefixe != "" && nom.StartsWith(prefixe)) nom = nom.Substring(prefixe.Length);
+            if (banque.icones.Exists(i => i.nom == nom)) continue;
+            banque.icones.Add(new BanqueInterface.Icone { nom = nom, sprite = sprite });
+        }
+    }
+
+    /// <summary>Remplit la banque de ressources de l'interface : police, icônes, photos des bâtiments, voitures.</summary>
+    static void RemplirBanque(GameObject jeu)
+    {
+        GameManager gm = jeu.GetComponentInChildren<GameManager>(true);
+        if (gm == null) { Debug.LogError("GameManager introuvable dans « Game »."); return; }
+        BanqueInterface banque = gm.GetComponent<BanqueInterface>();
+        if (banque == null) banque = gm.gameObject.AddComponent<BanqueInterface>();
+
+        banque.police = AssetDatabase.LoadAssetAtPath<Font>("Assets/Simple UI/Fonts/FredokaOne-Regular.ttf");
+
+        banque.icones.Clear();
+        // Les pictogrammes blancs d'abord : à nom égal, ce sont eux que l'interface attend.
+        AjouterIcones(banque, "Assets/Simple UI/Simple Vector Icons/128px", "UI_Icon_");
+        AjouterIcones(banque, "Assets/Images/Logos", "");
+        AjouterIcones(banque, "Assets/Images/LogoTypeBatiment", "");
+        AjouterIcones(banque, "Assets/Images", "");
+
+        banque.batiments.Clear();
+        for (int i = 0; i < PhotosDesBatiments.GetLength(0); i++)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PhotosDesBatiments[i, 0]);
+            if (prefab == null) { Debug.LogWarning("Prefab introuvable : " + PhotosDesBatiments[i, 0]); continue; }
+            Sprite photo = PhotosDesBatiments[i, 1] != "" ? AssetDatabase.LoadAssetAtPath<Sprite>(PhotosDesBatiments[i, 1]) : null;
+            banque.batiments.Add(new BanqueInterface.Batiment { prefab = prefab, photo = photo });
+        }
+
+        banque.voitures.Clear();
+        CarGenerator ancien = gm.GetComponent<CarGenerator>();
+        if (ancien != null && ancien.cars != null)
+            foreach (GameObject voiture in ancien.cars)
+                if (voiture != null) banque.voitures.Add(voiture);
+
+        EditorUtility.SetDirty(banque);
+        Debug.Log("Banque : " + banque.icones.Count + " icônes, " + banque.batiments.Count + " bâtiments, " + banque.voitures.Count + " voitures, police " + (banque.police != null ? banque.police.name : "absente"));
+    }
+
+    /// <summary>Retire de la scène l'interface de jeu de 2019 ; le menu de pause et les réglages sont gardés.</summary>
+    static void RetirerAncienneInterface(GameObject jeu)
+    {
+        Menu menu = jeu.GetComponentInChildren<Menu>(true);
+        if (menu == null) return;
+        int retires = 0;
+        foreach (string nom in AncienneInterface)
+        {
+            Transform t = menu.transform.Find(nom);
+            if (t == null) continue;
+            Object.DestroyImmediate(t.gameObject);
+            retires++;
+        }
+        if (retires > 0) Debug.Log("Ancienne interface : " + retires + " éléments retirés de la scène.");
+    }
+
     /// <summary>
     /// Met la scène du jeu dans son état de départ : décor en place autour de la carte,
     /// menu principal affiché, partie masquée jusqu'au choix du mode.
@@ -147,6 +272,16 @@ public static class OutilsProjet
         RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = null;
         RenderSettings.reflectionIntensity = 0f;
+
+        // Brume légère au loin, pour donner de la profondeur aux montagnes.
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = new Color(0.74f, 0.84f, 0.94f);
+        RenderSettings.fogStartDistance = 700f;
+        RenderSettings.fogEndDistance = 4200f;
+
+        RemplirBanque(jeu);
+        RetirerAncienneInterface(jeu);
 
         // État de départ : le menu d'abord
         menu.SetActive(true);

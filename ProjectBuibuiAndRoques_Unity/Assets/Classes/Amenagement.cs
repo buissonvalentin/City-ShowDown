@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -37,6 +37,12 @@ namespace ProjectRoquesAndBuiBui
         public Amenagement()
         {
         }
+
+        /// <summary>
+        /// Pollution émise par l'aménagement (négative s'il en absorbe, comme un parc ou une forêt).
+        /// Fixée par le catalogue.
+        /// </summary>
+        public int Pollution { get; set; }
 
         public override string ToString()
         {

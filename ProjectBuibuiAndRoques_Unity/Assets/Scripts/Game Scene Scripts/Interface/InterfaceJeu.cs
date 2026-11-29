@@ -1,0 +1,749 @@
+using System.Collections.Generic;
+using ProjectRoquesAndBuiBui;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// Interface de la partie, construite entièrement par le code : bandeau du haut (argent, population,
+/// bonheur, chrono, score), alertes, menu de construction par familles, panneaux latéraux (ville et impôts,
+/// lois, bonus, défis, journal), fiche du bâtiment sélectionné, messages, infobulles et écran de fin.
+/// Ce fichier contient l'ossature ; les panneaux sont dans InterfaceJeu.Panneaux.cs.
+/// </summary>
+public partial class InterfaceJeu : MonoBehaviour
+{
+    public static InterfaceJeu Instance { get; private set; }
+
+    const float DureeMessage = 5f;
+    static readonly Color Violet = new Color(0.49f, 0.38f, 0.64f, 1f);
+
+    GameManager gameManager;
+    MouseRayCast souris;
+    Transform racine;
+    readonly Dictionary<string, RectTransform> reperes = new Dictionary<string, RectTransform>();
+    float prochainRafraichissement;
+
+    Ville V { get { return gameManager.ville; } }
+
+    // Bandeau du haut
+    Text texteArgent, texteRevenu, textePopulation, texteLogements, texteBonheur, texteCulture, texteAttractivite;
+    Image jaugeBonheur, jaugeCulture, jaugeAttractivite, jaugeMois;
+    Text texteChrono, texteMois, texteScore, texteRecord, texteDefis;
+    Image iconeLecture;
+    Image fondLecture;
+
+    // Alertes
+    RectTransform zoneAlertes;
+    readonly List<Button> pucesAlerte = new List<Button>();
+
+    // Menu de construction
+    readonly Dictionary<string, Button> boutonsFamille = new Dictionary<string, Button>();
+    readonly Dictionary<string, RectTransform> plateaux = new Dictionary<string, RectTransform>();
+    readonly List<Carte> cartes = new List<Carte>();
+    string familleOuverte;
+    GameObject modeleRoute;
+    Image fondDemolition;
+    RectTransform bandeauAide;
+    Text texteAide;
+    RectTransform bulleCurseur;
+    Text texteBulleCurseur;
+
+    // Messages et infobulles
+    RectTransform bandeauMessage;
+    Text texteMessage;
+    readonly Queue<string> messagesEnAttente = new Queue<string>();
+    float finMessage;
+    RectTransform infobulle;
+    Text texteInfobulle;
+    Infobulle infobulleActive;
+
+    class Carte
+    {
+        public Amenagement modele;
+        public GameObject prefab;
+        public Text prix;
+        public Image voile;
+    }
+
+    /// <summary>Élément de l'interface désigné par un nom, pour que le tutoriel puisse le montrer.</summary>
+    public RectTransform Repere(string nom)
+    {
+        RectTransform rt;
+        return reperes.TryGetValue(nom, out rt) ? rt : null;
+    }
+
+    public string FamilleOuverte { get { return familleOuverte; } }
+    public string PanneauOuvert { get { return panneauOuvert; } }
+    public Transform Racine { get { return racine; } }
+
+    void Awake()
+    {
+        Instance = this;
+        gameManager = GetComponent<GameManager>();
+        souris = FindObjectOfType<MouseRayCast>(true);
+        Canvas canvas = UiRuntime.CreerCanvas(transform, "Interface", 10);
+        racine = canvas.transform;
+
+        ConstruireBandeau();
+        ConstruireAlertes();
+        ConstruireMenuConstruction();
+        ConstruirePanneaux();
+        ConstruireFiche();
+        ConstruireMessages();
+        ConstruireFin();
+        ConstruireInfobulle();
+        AdapterMenuPause();
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    static Sprite Icone(string nom)
+    {
+        return BanqueInterface.Sprite(nom);
+    }
+
+    #region Bandeau du haut
+
+    /// <summary>Pastille du bandeau : une icône, une valeur, une ligne secondaire.</summary>
+    RectTransform CreerPastille(Transform parent, string nom, float x, float largeur, string icone, Color couleurIcone, out Text valeur, out Text detail)
+    {
+        RectTransform p = UiRuntime.CreerPanneau(parent, nom, UiRuntime.Fond, 16);
+        UiRuntime.Placer(p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -14), new Vector2(largeur, 68));
+        Image i = UiRuntime.CreerIcone(p, "Icone", Icone(icone), couleurIcone);
+        UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(36, 36));
+        valeur = UiRuntime.CreerTexte(p, "Valeur", "", 26, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        UiRuntime.Placer(valeur.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -6), new Vector2(largeur - 68, 34));
+        valeur.horizontalOverflow = HorizontalWrapMode.Overflow;
+        detail = UiRuntime.CreerTexte(p, "Detail", "", 16, TextAnchor.MiddleLeft, UiRuntime.Gris);
+        UiRuntime.Placer(detail.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(60, 7), new Vector2(largeur - 68, 22));
+        detail.horizontalOverflow = HorizontalWrapMode.Overflow;
+        p.GetComponent<Image>().raycastTarget = true;
+        reperes[nom] = p;
+        return p;
+    }
+
+    Image CreerJauge(RectTransform pastille, Color couleur)
+    {
+        RectTransform fond = UiRuntime.CreerPanneau(pastille, "Jauge", new Color(1, 1, 1, 0.12f), 3);
+        fond.anchorMin = new Vector2(0, 0);
+        fond.anchorMax = new Vector2(1, 0);
+        fond.pivot = new Vector2(0.5f, 0);
+        fond.offsetMin = new Vector2(60, 9);
+        fond.offsetMax = new Vector2(-14, 15);
+        fond.GetComponent<Image>().raycastTarget = false;
+        RectTransform plein = UiRuntime.CreerPanneau(fond, "Plein", couleur, 3);
+        plein.anchorMin = Vector2.zero;
+        plein.anchorMax = new Vector2(0.5f, 1);
+        plein.offsetMin = Vector2.zero;
+        plein.offsetMax = Vector2.zero;
+        Image image = plein.GetComponent<Image>();
+        image.raycastTarget = false;
+        return image;
+    }
+
+    static void Remplir(Image jauge, float part)
+    {
+        jauge.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(part), 1);
+    }
+
+    void ConstruireBandeau()
+    {
+        Text inutile;
+        RectTransform argent = CreerPastille(racine, "Argent", 14, 268, "Coin", UiRuntime.Or, out texteArgent, out texteRevenu);
+        Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nRevenu du mois : impôts, loyers et ventes, moins l'entretien des bâtiments et le coût des lois.\nLe score compte 1 point par " + Texte.Nombre(Equilibrage.EurosParPointArgent) + " en caisse et 1 point par " + Texte.Nombre(Equilibrage.EurosParPointRevenu) + " de revenu mensuel.");
+
+        RectTransform pop = CreerPastille(racine, "Population", 290, 236, "MultiPlayer", UiRuntime.Bleu, out textePopulation, out texteLogements);
+        Infobulle.Ajouter(pop, () => "<b>Population</b>\nDe nouveaux habitants arrivent chaque mois s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %.\nEn dessous de " + Equilibrage.BonheurDepart + " %, ils repartent.\nChômage : " + Texte.Nombre(V.PersonneChomage) + " personnes." + TexteFreins());
+
+        RectTransform bonheur = CreerPastille(racine, "Bonheur", 534, 190, "SmileyHappy", UiRuntime.Vert, out texteBonheur, out inutile);
+        jaugeBonheur = CreerJauge(bonheur, UiRuntime.Vert);
+        Infobulle.Ajouter(bonheur, DetailBonheur);
+
+        RectTransform culture = CreerPastille(racine, "Culture", 732, 170, "Book", UiRuntime.AccentClair, out texteCulture, out inutile);
+        jaugeCulture = CreerJauge(culture, UiRuntime.AccentClair);
+        Infobulle.Ajouter(culture, "<b>Culture</b>\nChaque point de culture couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants. Construisez écoles, cinémas et lieux de vie à mesure que la ville grandit.");
+
+        RectTransform attrait = CreerPastille(racine, "Attractivite", 910, 170, "Location", UiRuntime.Orange, out texteAttractivite, out inutile);
+        jaugeAttractivite = CreerJauge(attrait, UiRuntime.Orange);
+        Infobulle.Ajouter(attrait, "<b>Attractivité</b>\nChaque point de tourisme couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants et rapporte des recettes.");
+
+        // À droite : menu, défis, score, chrono
+        RectTransform droite = UiRuntime.CreerVide(racine, "Droite");
+        UiRuntime.Placer(droite, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -14), new Vector2(760, 68));
+
+        Button menu = UiRuntime.CreerBoutonIcone(droite, "Menu", Icone("Settings"), OuvrirMenuPause, UiRuntime.FondLeger, 16);
+        UiRuntime.Placer(menu.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(68, 68));
+        Infobulle.Ajouter(menu, "Menu : sauvegarder, réglages, quitter (Échap)");
+
+        Button defis = UiRuntime.CreerBouton(droite, "Defis", "", 20, () => BasculerPanneau("Defis"), UiRuntime.FondLeger);
+        UiRuntime.Placer(defis.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-76, 0), new Vector2(150, 68));
+        texteDefis = defis.GetComponentInChildren<Text>();
+        Infobulle.Ajouter(defis, "Défis : " + Texte.Nombre(Equilibrage.PointsParDefi) + " points chacun");
+        reperes["Defis"] = defis.GetComponent<RectTransform>();
+
+        RectTransform score = UiRuntime.CreerPanneau(droite, "Score", UiRuntime.Fond, 16);
+        UiRuntime.Placer(score, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-234, 0), new Vector2(210, 68));
+        Image trophee = UiRuntime.CreerIcone(score, "Icone", Icone("Trophy"), UiRuntime.Or);
+        UiRuntime.Placer(trophee.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(34, 34));
+        texteScore = UiRuntime.CreerTexte(score, "Valeur", "", 26, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        UiRuntime.Placer(texteScore.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(58, -6), new Vector2(150, 34));
+        texteRecord = UiRuntime.CreerTexte(score, "Detail", "", 16, TextAnchor.MiddleLeft, UiRuntime.Gris);
+        UiRuntime.Placer(texteRecord.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(58, 7), new Vector2(150, 22));
+        Infobulle.Ajouter(score, () => DetailScore(V.CalculerScore()));
+        reperes["Score"] = score;
+
+        RectTransform chrono = UiRuntime.CreerPanneau(droite, "Chrono", UiRuntime.Fond, 16);
+        UiRuntime.Placer(chrono, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-452, 0), new Vector2(300, 68));
+        Button lecture = UiRuntime.CreerBoutonIcone(chrono, "Lecture", Icone("Play"), BasculerPause, UiRuntime.Vert, 13);
+        UiRuntime.Placer(lecture.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 0), new Vector2(52, 52));
+        iconeLecture = lecture.transform.Find("Icone").GetComponent<Image>();
+        fondLecture = lecture.GetComponent<Image>();
+        Infobulle.Ajouter(lecture, "Lecture / pause (Espace)");
+        reperes["Lecture"] = lecture.GetComponent<RectTransform>();
+        texteChrono = UiRuntime.CreerTexte(chrono, "Temps", "", 32, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        UiRuntime.Placer(texteChrono.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(74, -4), new Vector2(130, 40));
+        texteMois = UiRuntime.CreerTexte(chrono, "Mois", "", 16, TextAnchor.MiddleRight, UiRuntime.Gris);
+        UiRuntime.Placer(texteMois.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -10), new Vector2(110, 28));
+        jaugeMois = CreerJauge(chrono, UiRuntime.AccentClair);
+        jaugeMois.rectTransform.parent.GetComponent<RectTransform>().offsetMin = new Vector2(74, 9);
+        Infobulle.Ajouter(chrono, "Un mois de simulation passe toutes les " + Equilibrage.DureeTourSecondes + " secondes : les habitants arrivent, les impôts tombent. La barre montre l'avancement du mois.");
+        reperes["Chrono"] = chrono;
+    }
+
+    /// <summary>Ce qui freine la croissance, en liste pour une infobulle (chaîne vide si rien ne freine).</summary>
+    string TexteFreins()
+    {
+        List<string> freins = V.FreinsCroissance();
+        if (freins.Count == 0) return V.Population > 0 ? "\n<color=" + UiRuntime.Hex(UiRuntime.Vert) + ">Rien ne freine la croissance.</color>" : "";
+        string texte = "\n<b>Ce qui freine la croissance :</b>";
+        foreach (string f in freins) texte += "\n<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">-</color> " + f;
+        return texte;
+    }
+
+    string DetailBonheur()
+    {
+        string texte = "<b>Bonheur : " + Texte.Pourcent(V.Bonheur) + "</b>";
+        foreach (Ville.FacteurBonheur f in V.DetailBonheur())
+        {
+            if (f.Max <= 0 && Mathf.Abs(f.Points) < 0.5f) continue;
+            Color c = f.Points < 0 ? UiRuntime.Rouge : f.Max > 0 && f.Points < f.Max * 0.75f ? UiRuntime.Orange : UiRuntime.Vert;
+            texte += "\n" + f.Nom + "  <color=" + UiRuntime.Hex(c) + ">" + (f.Points < 0 ? "" : "+") + f.Points.ToString("0") + "</color>" + (f.Max > 0 ? " / " + f.Max.ToString("0") : "");
+        }
+        texte += "\nAisés " + Texte.Pourcent(V.BonheurAisee) + " · moyens " + Texte.Pourcent(V.BonheurMoyenne) + " · ouvriers " + Texte.Pourcent(V.BonheurOuvriere);
+        return texte;
+    }
+
+    string DetailScore(Score s)
+    {
+        return "<b>Score : " + Texte.Nombre(s.Total) + "</b>\n"
+            + "Population  " + Texte.Nombre(s.PointsPopulation) + "\n"
+            + "Argent  " + Texte.Nombre(s.PointsArgent) + "\n"
+            + "Revenu  " + Texte.Nombre(s.PointsRevenu) + "\n"
+            + "Bonheur  " + Texte.Nombre(s.PointsBonheur) + "\n"
+            + "Défis  " + Texte.Nombre(s.PointsDefis) + "  (" + s.DefisRemportes + " / " + V.Defis.Count + ")";
+    }
+
+    void BasculerPause()
+    {
+        if (V.JeuEnPause) gameManager.Play(); else gameManager.Pause();
+    }
+
+    void OuvrirMenuPause()
+    {
+        if (souris != null && souris.boxPause != null) souris.boxPause.SetActive(true);
+    }
+
+    void RafraichirBandeau()
+    {
+        Ville v = V;
+        texteArgent.text = Texte.Nombre(v.Argent);
+        texteRevenu.text = Texte.NombreSigne(v.Revenu) + " / mois";
+        texteRevenu.color = v.Revenu >= 0 ? UiRuntime.Vert : UiRuntime.Rouge;
+        textePopulation.text = Texte.Nombre(v.Population);
+        string variation = v.NumeroTour > 0 && v.VariationPopulation != 0 ? "   " + Texte.NombreSigne(v.VariationPopulation) + " ce mois" : "";
+        texteLogements.text = "sur " + Texte.Nombre(v.CapaciteLogement) + " places" + variation;
+        texteLogements.color = v.VariationPopulation < 0 ? UiRuntime.Rouge : v.CapaciteLogement > 0 && v.Population >= v.CapaciteLogement ? UiRuntime.Orange : UiRuntime.Gris;
+        texteBonheur.text = Texte.Pourcent(v.Bonheur);
+        Color couleurBonheur = v.Bonheur >= Equilibrage.BonheurMinPourArriver ? UiRuntime.Vert : v.Bonheur >= Equilibrage.BonheurDepart ? UiRuntime.Orange : UiRuntime.Rouge;
+        jaugeBonheur.color = couleurBonheur;
+        Remplir(jaugeBonheur, v.Bonheur / 100f);
+        texteCulture.text = Texte.Pourcent(v.Culture);
+        Remplir(jaugeCulture, v.Culture / 100f);
+        texteAttractivite.text = Texte.Pourcent(v.Attractivite);
+        Remplir(jaugeAttractivite, v.Attractivite / 100f);
+
+        texteChrono.text = Texte.Duree(gameManager.SecondesAffichees);
+        texteChrono.color = gameManager.Config.AUneLimiteDeTemps && gameManager.SecondesAffichees <= 60 ? UiRuntime.Rouge : UiRuntime.Clair;
+        texteMois.text = v.JeuEnPause ? "en pause" : "mois " + (v.NumeroTour + 1);
+        texteMois.color = v.JeuEnPause ? UiRuntime.Orange : UiRuntime.Gris;
+        Remplir(jaugeMois, gameManager.AvancementDuMois);
+        iconeLecture.sprite = Icone(v.JeuEnPause ? "Play" : "Pause");
+        iconeLecture.enabled = iconeLecture.sprite != null;
+        UiRuntime.Teinter(fondLecture.GetComponent<Button>(), v.JeuEnPause ? UiRuntime.Vert : UiRuntime.FondLeger);
+
+        if (gameManager.Config.ScoreEnregistre)
+        {
+            texteScore.text = Texte.Nombre(v.CalculerScore().Total);
+            int record = gameManager.MeilleurScore;
+            texteRecord.text = record > 0 ? "record " + Texte.Nombre(record) : "pas de record";
+        }
+        else
+        {
+            texteScore.text = "libre";
+            texteRecord.text = "sans score";
+        }
+        texteDefis.text = "Défis  " + v.NombreDefisRemportes + " / " + v.Defis.Count;
+    }
+
+    #endregion
+
+    #region Alertes
+
+    void ConstruireAlertes()
+    {
+        zoneAlertes = UiRuntime.CreerVide(racine, "Alertes");
+        UiRuntime.Placer(zoneAlertes, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -92), new Vector2(520, 400));
+        VerticalLayoutGroup pile = zoneAlertes.gameObject.AddComponent<VerticalLayoutGroup>();
+        pile.spacing = 6;
+        pile.childControlHeight = true;
+        pile.childControlWidth = false;
+        pile.childForceExpandHeight = false;
+        pile.childForceExpandWidth = false;
+        pile.childAlignment = TextAnchor.UpperLeft;
+        reperes["Alertes"] = zoneAlertes;
+    }
+
+    struct Alerte
+    {
+        public string texte, aide, famille, panneau;
+        public Color couleur;
+    }
+
+    List<Alerte> CalculerAlertes()
+    {
+        List<Alerte> liste = new List<Alerte>();
+        Ville v = V;
+        int nonRelies = 0;
+        foreach (Amenagement a in v.Amenagements)
+            if (a is Batiment && !a.EstConnecte) nonRelies++;
+        if (nonRelies > 0)
+            liste.Add(new Alerte { texte = nonRelies + (nonRelies > 1 ? " bâtiments non reliés" : " bâtiment non relié"), aide = "Un bâtiment doit toucher une route qui rejoint la sortie de la ville, sinon il ne sert à rien. Cliquez pour prendre l'outil Route.", famille = "Routes", couleur = UiRuntime.Rouge });
+        if (v.Population > 0)
+        {
+            if (v.EauProduite < v.EauConsomme)
+                liste.Add(new Alerte { texte = "Pénurie d'eau", aide = "La ville consomme " + Texte.Nombre(v.EauConsomme) + " d'eau et n'en produit que " + Texte.Nombre(v.EauProduite) + ". Construisez une compagnie des eaux.", famille = "Ressources", couleur = UiRuntime.Rouge });
+            if (v.EnergieProduite < v.EnergieConsomme)
+                liste.Add(new Alerte { texte = "Pénurie d'électricité", aide = "La ville consomme " + Texte.Nombre(v.EnergieConsomme) + " d'électricité et n'en produit que " + Texte.Nombre(v.EnergieProduite) + ". Construisez des éoliennes ou une centrale.", famille = "Ressources", couleur = UiRuntime.Rouge });
+            if (v.NourritureProduite < v.NourritureConsomme)
+                liste.Add(new Alerte { texte = "Pénurie de nourriture", aide = "La ville consomme " + Texte.Nombre(v.NourritureConsomme) + " de nourriture et n'en produit que " + Texte.Nombre(v.NourritureProduite) + ". Construisez une ferme.", famille = "Ressources", couleur = UiRuntime.Rouge });
+            if (v.PersonneChomage > v.Population * 0.15f)
+                liste.Add(new Alerte { texte = "Chômage élevé : " + Texte.Nombre(v.PersonneChomage), aide = "Trop d'habitants sans emploi : le bonheur baisse. Construisez des usines, des commerces ou des bureaux.", famille = "Emplois", couleur = UiRuntime.Orange });
+            if (v.Bonheur < Equilibrage.BonheurMinPourArriver)
+                liste.Add(new Alerte { texte = "Habitants mécontents", aide = "Sous " + Equilibrage.BonheurMinPourArriver + " % de bonheur plus personne ne s'installe ; sous " + Equilibrage.BonheurDepart + " % les habitants partent. Cliquez pour voir le détail.", panneau = "Ville", couleur = UiRuntime.Orange });
+            if (v.Population >= v.CapaciteLogement)
+                liste.Add(new Alerte { texte = "Logements pleins", aide = "Tous les logements sont occupés : la population ne peut plus grandir.", famille = "Logements", couleur = UiRuntime.Orange });
+            if (!v.AUneMairie && v.Population >= Equilibrage.PopulationMaxSansMairie * 0.75f)
+                liste.Add(new Alerte { texte = "Il faut une mairie", aide = "Sans mairie, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.", famille = "Services", couleur = UiRuntime.Orange });
+        }
+        if (v.Pollution >= 15f)
+            liste.Add(new Alerte { texte = "Pollution : " + Texte.Nombre(v.Pollution), aide = "La pollution retire " + Texte.Nombre(v.Pollution * Equilibrage.BonheurPerduParPointDePollution) + " points de bonheur et " + Texte.Nombre(v.Pollution * Equilibrage.AttractivitePerdueParPointDePollution) + " points d'attractivité. Centrale à charbon et usines en sont la cause ; parcs et forêts l'absorbent, les éoliennes n'en émettent pas. Elle se dilue quand la ville grandit.", famille = "Tourisme", couleur = v.Pollution >= 40f ? UiRuntime.Rouge : UiRuntime.Orange });
+        if (v.Population > 0 && v.NumeroTour > 1 && v.VariationPopulation <= 0 && !v.JeuEnPause)
+        {
+            List<string> freins = v.FreinsCroissance();
+            if (freins.Count > 0)
+                liste.Add(new Alerte { texte = v.VariationPopulation < 0 ? "La ville se vide" : "La ville ne grandit plus", aide = "<b>Ce qui freine la croissance :</b>\n- " + string.Join("\n- ", freins.ToArray()), panneau = "Ville", couleur = v.VariationPopulation < 0 ? UiRuntime.Rouge : UiRuntime.Orange });
+        }
+        if (v.Revenu < 0 && v.NumeroTour > 0)
+            liste.Add(new Alerte { texte = "Budget en déficit", aide = "La ville perd " + Texte.Nombre(-v.Revenu) + " par mois. Attirez des habitants et des entreprises, ou revoyez les impôts.", panneau = "Ville", couleur = UiRuntime.Orange });
+        return liste;
+    }
+
+    void RafraichirAlertes()
+    {
+        List<Alerte> alertes = CalculerAlertes();
+        while (pucesAlerte.Count < alertes.Count)
+        {
+            Button puce = UiRuntime.CreerBouton(zoneAlertes, "Alerte", "", 18, null, UiRuntime.Fond);
+            UiRuntime.Hauteur(puce, 38);
+            Text t = puce.GetComponentInChildren<Text>();
+            t.alignment = TextAnchor.MiddleLeft;
+            UiRuntime.Etirer(t.rectTransform, 40, 2);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Image i = UiRuntime.CreerIcone(puce.transform, "Icone", Icone("Warning"), UiRuntime.Orange);
+            UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(22, 22));
+            Infobulle.Ajouter(puce, "");
+            pucesAlerte.Add(puce);
+        }
+        for (int i = 0; i < pucesAlerte.Count; i++)
+        {
+            Button puce = pucesAlerte[i];
+            bool visible = i < alertes.Count;
+            puce.gameObject.SetActive(visible);
+            if (!visible) continue;
+            Alerte a = alertes[i];
+            Text t = puce.GetComponentInChildren<Text>();
+            t.text = a.texte;
+            puce.transform.Find("Icone").GetComponent<Image>().color = a.couleur;
+            puce.GetComponent<Infobulle>().texte = a.aide;
+            RectTransform rt = puce.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(Mathf.Min(500f, 62f + t.preferredWidth), 38);
+            puce.onClick.RemoveAllListeners();
+            string famille = a.famille, panneau = a.panneau;
+            puce.onClick.AddListener(() =>
+            {
+                if (panneau != null) OuvrirPanneau(panneau);
+                else if (famille != null) ChoisirFamille(famille, true);
+            });
+        }
+    }
+
+    #endregion
+
+    #region Menu de construction
+
+    void ConstruireMenuConstruction()
+    {
+        RectTransform barre = UiRuntime.CreerPanneau(racine, "Construction", UiRuntime.Fond, 20);
+        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1010, 104));
+        reperes["Construction"] = barre;
+
+        BanqueInterface banque = BanqueInterface.Instance;
+        string[] icones = { "Route", "Logement", "Primaire", "Secondaire", "Film", "Location", "Tertiaire" };
+        float x = 18;
+        for (int i = 0; i < Fiche.Familles.Length; i++)
+        {
+            string famille = Fiche.Familles[i];
+            Sprite sprite = Icone(icones[i]);
+            // Les logos d'origine portent déjà leur pastille violette ; les autres sont des pictogrammes blancs.
+            bool pictogramme = icones[i] == "Film" || icones[i] == "Location";
+            RectTransform b = UiRuntime.CreerVide(barre, famille);
+            UiRuntime.Placer(b, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(112, 92));
+            Image fond = b.gameObject.AddComponent<Image>();
+            fond.sprite = UiRuntime.Arrondi(14);
+            fond.type = Image.Type.Sliced;
+            Button bouton = b.gameObject.AddComponent<Button>();
+            UiRuntime.Teinter(bouton, new Color(1, 1, 1, 0.001f));
+            Image rond = UiRuntime.CreerIcone(b, "Rond", pictogramme ? UiRuntime.Cercle : sprite, pictogramme ? Violet : Color.white);
+            UiRuntime.Placer(rond.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(54, 54));
+            if (pictogramme)
+            {
+                Image picto = UiRuntime.CreerIcone(rond.transform, "Picto", sprite, Color.white);
+                UiRuntime.Etirer(picto.rectTransform, 12, 12);
+            }
+            Text libelle = UiRuntime.CreerTexte(b, "Libelle", famille, 17, TextAnchor.MiddleCenter, UiRuntime.Clair);
+            UiRuntime.Placer(libelle.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(112, 24));
+            string choix = famille;
+            bouton.onClick.AddListener(() => ChoisirFamille(choix, false));
+            Infobulle.Ajouter(bouton, Fiche.DescriptionFamille(famille));
+            boutonsFamille[famille] = bouton;
+            reperes["Famille:" + famille] = b;
+            x += 118;
+        }
+
+        // Démolition
+        RectTransform separateur = UiRuntime.CreerPanneau(barre, "Separateur", new Color(1, 1, 1, 0.15f), 0);
+        UiRuntime.Placer(separateur, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 6, 0), new Vector2(2, 70));
+        Button demolir = UiRuntime.CreerBoutonIcone(barre, "Demolir", Icone("Bomb"), () => { FermerPlateau(); souris.ToggleDestroyMode(); }, UiRuntime.FondLeger, 16);
+        UiRuntime.Placer(demolir.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 22, 0), new Vector2(72, 72));
+        fondDemolition = demolir.GetComponent<Image>();
+        Infobulle.Ajouter(demolir, "<b>Démolir</b> (touche de démolition, X par défaut)\nCliquez sur un bâtiment ou une route pour le supprimer. Rien n'est remboursé.");
+        reperes["Demolir"] = demolir.GetComponent<RectTransform>();
+
+        // Plateaux de cartes, un par famille
+        if (banque != null)
+        {
+            foreach (BanqueInterface.Batiment entree in banque.batiments)
+            {
+                if (entree == null || entree.prefab == null) continue;
+                AmenagementPrefab lien = entree.prefab.GetComponent<AmenagementPrefab>();
+                if (lien == null || !Catalogue.Contient(lien.nom)) continue;
+                Amenagement modele = Catalogue.Creer(lien.nom);
+                if (modele is Route) { modeleRoute = entree.prefab; continue; }
+                CreerCarte(PlateauDe(Fiche.Famille(modele)), modele, entree);
+            }
+        }
+
+        // Bandeau d'aide de l'outil en main
+        bandeauAide = UiRuntime.CreerPanneau(racine, "AideOutil", UiRuntime.Fond, 14);
+        UiRuntime.Placer(bandeauAide, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(900, 40));
+        bandeauAide.GetComponent<Image>().raycastTarget = false;
+        texteAide = UiRuntime.CreerTexte(bandeauAide, "Text", "", 18, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        UiRuntime.Etirer(texteAide.rectTransform, 12, 2);
+        bandeauAide.gameObject.SetActive(false);
+
+        // Étiquette qui suit la souris pendant un tracé de route
+        bulleCurseur = UiRuntime.CreerPanneau(racine, "BulleCurseur", UiRuntime.Fond, 10);
+        bulleCurseur.GetComponent<Image>().raycastTarget = false;
+        bulleCurseur.pivot = new Vector2(0, 0);
+        bulleCurseur.anchorMin = bulleCurseur.anchorMax = Vector2.zero;
+        bulleCurseur.sizeDelta = new Vector2(250, 36);
+        texteBulleCurseur = UiRuntime.CreerTexte(bulleCurseur, "Text", "", 18, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        UiRuntime.Etirer(texteBulleCurseur.rectTransform, 8, 2);
+        bulleCurseur.gameObject.SetActive(false);
+    }
+
+    RectTransform PlateauDe(string famille)
+    {
+        RectTransform plateau;
+        if (plateaux.TryGetValue(famille, out plateau)) return plateau;
+
+        RectTransform fond = UiRuntime.CreerPanneau(racine, "Plateau " + famille, UiRuntime.Fond, 18);
+        UiRuntime.Placer(fond, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 126), new Vector2(200, 196));
+        RectTransform zone = UiRuntime.CreerVide(fond, "Zone");
+        UiRuntime.Etirer(zone, 12, 12);
+        zone.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0);
+        zone.gameObject.AddComponent<RectMask2D>();
+        RectTransform contenu = UiRuntime.CreerVide(zone, "Contenu");
+        contenu.anchorMin = new Vector2(0, 0);
+        contenu.anchorMax = new Vector2(0, 1);
+        contenu.pivot = new Vector2(0, 0.5f);
+        contenu.offsetMin = Vector2.zero;
+        contenu.offsetMax = Vector2.zero;
+        HorizontalLayoutGroup rangee = contenu.gameObject.AddComponent<HorizontalLayoutGroup>();
+        rangee.spacing = 10;
+        rangee.childControlWidth = false;
+        rangee.childControlHeight = false;
+        rangee.childForceExpandWidth = false;
+        rangee.childForceExpandHeight = false;
+        rangee.childAlignment = TextAnchor.MiddleLeft;
+        ContentSizeFitter ajusteur = contenu.gameObject.AddComponent<ContentSizeFitter>();
+        ajusteur.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        ScrollRect defilement = zone.gameObject.AddComponent<ScrollRect>();
+        defilement.viewport = zone;
+        defilement.content = contenu;
+        defilement.vertical = false;
+        defilement.horizontal = true;
+        defilement.movementType = ScrollRect.MovementType.Clamped;
+        defilement.scrollSensitivity = 60f;
+        fond.gameObject.SetActive(false);
+        plateaux[famille] = contenu;
+        reperes["Plateau:" + famille] = fond;
+        return contenu;
+    }
+
+    void CreerCarte(RectTransform plateau, Amenagement modele, BanqueInterface.Batiment entree)
+    {
+        RectTransform c = UiRuntime.CreerPanneau(plateau, modele.Nom, Color.white, 12);
+        c.sizeDelta = new Vector2(168, 172);
+        Button bouton = c.gameObject.AddComponent<Button>();
+        UiRuntime.Teinter(bouton, UiRuntime.FondLeger);
+
+        RectTransform cadre = UiRuntime.CreerPanneau(c, "Cadre", Color.white, 10);
+        UiRuntime.Placer(cadre, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(156, 100));
+        cadre.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+        cadre.GetComponent<Image>().raycastTarget = false;
+        Image photo = UiRuntime.CreerIcone(cadre, "Photo", entree.photo, Color.white);
+        photo.preserveAspect = false;
+        UiRuntime.Etirer(photo.rectTransform, 0, 0);
+
+        Image logo = UiRuntime.CreerIcone(c, "Logo", Icone(Fiche.Logo(modele)), Color.white);
+        UiRuntime.Placer(logo.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-2, -2), new Vector2(40, 40));
+
+        Text nom = UiRuntime.CreerTexte(c, "Nom", modele.Nom.Trim(), 15, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        UiRuntime.Placer(nom.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(160, 30));
+        nom.resizeTextForBestFit = true;
+        nom.resizeTextMinSize = 10;
+        nom.resizeTextMaxSize = 15;
+        nom.horizontalOverflow = HorizontalWrapMode.Wrap;
+        nom.verticalOverflow = VerticalWrapMode.Truncate;
+        Text prix = UiRuntime.CreerTexte(c, "Prix", Texte.Nombre(modele.Prix), 18, TextAnchor.MiddleCenter, UiRuntime.Or);
+        UiRuntime.Placer(prix.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(160, 26));
+
+        // Voile sombre quand la caisse ne suffit pas
+        RectTransform voile = UiRuntime.CreerPanneau(c, "Voile", new Color(0.05f, 0.05f, 0.08f, 0.55f), 12);
+        UiRuntime.Etirer(voile, 0, 0);
+        voile.GetComponent<Image>().raycastTarget = false;
+
+        GameObject prefab = entree.prefab;
+        bouton.onClick.AddListener(() => { souris.SetAmenagement(prefab); });
+        Infobulle.Ajouter(bouton, () => Fiche.Achat(modele));
+        cartes.Add(new Carte { modele = modele, prefab = prefab, prix = prix, voile = voile.GetComponent<Image>() });
+        reperes["Carte:" + modele.Nom] = c;
+    }
+
+    /// <summary>Ouvre le plateau d'une famille (ou le referme s'il est déjà ouvert), ou prend l'outil route.</summary>
+    public void ChoisirFamille(string famille, bool forcerOuverture)
+    {
+        if (famille == "Routes")
+        {
+            FermerPlateau();
+            if (modeleRoute != null && (forcerOuverture || souris.OutilActif != MouseRayCast.Outil.Route)) souris.SetAmenagement(modeleRoute);
+            else souris.Annuler();
+            return;
+        }
+        bool dejaOuvert = familleOuverte == famille;
+        FermerPlateau();
+        if (dejaOuvert && !forcerOuverture) return;
+        RectTransform contenu;
+        if (!plateaux.TryGetValue(famille, out contenu)) return;
+        familleOuverte = famille;
+        RectTransform fond = reperes["Plateau:" + famille];
+        fond.gameObject.SetActive(true);
+        float largeur = Mathf.Min(1700f, contenu.childCount * 178f + 14f);
+        fond.sizeDelta = new Vector2(largeur, 196);
+    }
+
+    public void FermerPlateau()
+    {
+        if (familleOuverte != null) reperes["Plateau:" + familleOuverte].gameObject.SetActive(false);
+        familleOuverte = null;
+    }
+
+    void RafraichirConstruction()
+    {
+        Ville v = V;
+        foreach (Carte c in cartes)
+        {
+            bool payable = v.Argent >= c.modele.Prix;
+            // La mairie est unique : sa carte se grise une fois posée.
+            bool disponible = !(c.modele is BatimentAdministratif) || v.NombreDeMairies == 0;
+            c.voile.enabled = !payable || !disponible;
+            c.prix.color = payable ? UiRuntime.Or : UiRuntime.Rouge;
+        }
+        foreach (KeyValuePair<string, Button> paire in boutonsFamille)
+        {
+            bool actif = paire.Key == familleOuverte || (paire.Key == "Routes" && souris.OutilActif == MouseRayCast.Outil.Route);
+            UiRuntime.Teinter(paire.Value, actif ? new Color(1, 1, 1, 0.18f) : new Color(1, 1, 1, 0.001f));
+        }
+        UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
+    }
+
+    void RafraichirAideOutil()
+    {
+        string aide = null;
+        string touche = FindObjectOfType<Manager>().Settings.shortcutKeyRotate.ToString();
+        switch (souris.OutilActif)
+        {
+            case MouseRayCast.Outil.Batiment:
+                Amenagement a = souris.AmenagementEnMain;
+                if (a != null) aide = "<b>" + a.Nom.Trim() + "</b>  ·  " + Texte.Nombre(a.Prix) + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler";
+                break;
+            case MouseRayCast.Outil.Route:
+                aide = "<b>Route</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
+                break;
+            case MouseRayCast.Outil.Demolition:
+                aide = "<b>Démolition</b>  ·  cliquez sur un bâtiment ou une route   ·   clic droit : quitter";
+                break;
+        }
+        bandeauAide.gameObject.SetActive(aide != null);
+        if (aide != null)
+        {
+            texteAide.text = aide;
+            bandeauAide.anchoredPosition = new Vector2(0, familleOuverte != null ? 330 : 128);
+        }
+
+        // Coût du tracé de route, à côté de la souris
+        DevisRoute devis = souris.Devis;
+        bulleCurseur.gameObject.SetActive(devis != null);
+        if (devis != null)
+        {
+            if (devis.Bloquees.Count > 0) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">Bâtiment sur le tracé</color>";
+            else if (!devis.Finance) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">" + Texte.Nombre(devis.Cout) + " : trop cher</color>";
+            else texteBulleCurseur.text = devis.Nouvelles.Count + " case" + (devis.Nouvelles.Count > 1 ? "s" : "") + "  ·  <color=" + UiRuntime.Hex(UiRuntime.Or) + ">" + Texte.Nombre(devis.Cout) + "</color>";
+            bulleCurseur.position = Input.mousePosition + new Vector3(22, 18, 0);
+        }
+    }
+
+    #endregion
+
+    #region Messages et infobulles
+
+    void ConstruireMessages()
+    {
+        bandeauMessage = UiRuntime.CreerPanneau(racine, "Message", UiRuntime.Fond, 16);
+        UiRuntime.Placer(bandeauMessage, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(900, 48));
+        bandeauMessage.GetComponent<Image>().raycastTarget = false;
+        texteMessage = UiRuntime.CreerTexte(bandeauMessage, "Text", "", 20, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        UiRuntime.Etirer(texteMessage.rectTransform, 16, 4);
+        bandeauMessage.gameObject.SetActive(false);
+    }
+
+    /// <summary>Affiche un message au joueur pendant quelques secondes et le note dans le journal.</summary>
+    public void Annoncer(string message)
+    {
+        if (string.IsNullOrEmpty(message)) return;
+        // Le même message répété (un clic maintenu, par exemple) n'est affiché qu'une fois.
+        if (messagesEnAttente.Contains(message) || (bandeauMessage.gameObject.activeSelf && texteMessage.text == message)) return;
+        messagesEnAttente.Enqueue(message);
+        AjouterAuJournal(message);
+    }
+
+    void RafraichirMessages()
+    {
+        if (bandeauMessage.gameObject.activeSelf && Time.unscaledTime >= finMessage)
+            bandeauMessage.gameObject.SetActive(false);
+        if (!bandeauMessage.gameObject.activeSelf && messagesEnAttente.Count > 0)
+        {
+            texteMessage.text = messagesEnAttente.Dequeue();
+            bandeauMessage.sizeDelta = new Vector2(Mathf.Clamp(texteMessage.preferredWidth + 60f, 300f, 1400f), 48);
+            // S'il reste des messages, celui-ci passe plus vite.
+            finMessage = Time.unscaledTime + (messagesEnAttente.Count > 0 ? 2.5f : DureeMessage);
+            bandeauMessage.gameObject.SetActive(true);
+        }
+    }
+
+    void ConstruireInfobulle()
+    {
+        infobulle = UiRuntime.CreerPanneau(racine, "Infobulle", new Color(0.05f, 0.06f, 0.10f, 0.97f), 12);
+        infobulle.GetComponent<Image>().raycastTarget = false;
+        infobulle.anchorMin = infobulle.anchorMax = Vector2.zero;
+        texteInfobulle = UiRuntime.CreerTexte(infobulle, "Text", "", 18, TextAnchor.UpperLeft, UiRuntime.Clair);
+        UiRuntime.Etirer(texteInfobulle.rectTransform, 14, 10);
+        texteInfobulle.lineSpacing = 1.1f;
+        infobulle.gameObject.SetActive(false);
+    }
+
+    public void MontrerInfobulle(Infobulle source)
+    {
+        infobulleActive = source;
+    }
+
+    public void CacherInfobulle(Infobulle source)
+    {
+        if (infobulleActive == source) infobulleActive = null;
+    }
+
+    void RafraichirInfobulle()
+    {
+        string contenu = infobulleActive != null && infobulleActive.isActiveAndEnabled ? infobulleActive.Contenu : null;
+        if (string.IsNullOrEmpty(contenu))
+        {
+            infobulle.gameObject.SetActive(false);
+            return;
+        }
+        infobulle.gameObject.SetActive(true);
+        infobulle.SetAsLastSibling();
+        texteInfobulle.text = contenu;
+        const float largeur = 460f;
+        TextGenerationSettings reglages = texteInfobulle.GetGenerationSettings(new Vector2(largeur - 28f, 0f));
+        float hauteur = texteInfobulle.cachedTextGeneratorForLayout.GetPreferredHeight(contenu, reglages) / texteInfobulle.pixelsPerUnit + 22f;
+        infobulle.sizeDelta = new Vector2(largeur, hauteur);
+
+        // À côté de la souris, sans sortir de l'écran.
+        float echelle = racine.GetComponent<Canvas>().scaleFactor;
+        Vector2 souris = Input.mousePosition;
+        bool aGauche = souris.x + (largeur + 30f) * echelle > Screen.width;
+        bool enBas = souris.y - (hauteur + 20f) * echelle < 0f;
+        infobulle.pivot = new Vector2(aGauche ? 1 : 0, enBas ? 0 : 1);
+        infobulle.position = souris + new Vector2(aGauche ? -18 : 22, enBas ? 18 : -18);
+    }
+
+    #endregion
+
+    void Update()
+    {
+        if (gameManager == null || gameManager.ville == null) return;
+        RafraichirAideOutil();
+        RafraichirMessages();
+        RafraichirInfobulle();
+        if (Time.unscaledTime < prochainRafraichissement) return;
+        prochainRafraichissement = Time.unscaledTime + 0.2f;
+        RafraichirBandeau();
+        RafraichirAlertes();
+        RafraichirConstruction();
+        RafraichirPanneau();
+        RafraichirFiche();
+    }
+}

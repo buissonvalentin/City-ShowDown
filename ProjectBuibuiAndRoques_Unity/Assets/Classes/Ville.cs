@@ -52,6 +52,10 @@ namespace ProjectRoquesAndBuiBui
         float eauProduite;
         float nourritureProduite;
         float bonheurTransports;
+        float pollution;
+        float emissions;
+        float couvNourriture = 1f, couvEau = 1f, couvEnergie = 1f;
+        int variationPopulation;
         int quotaPointBonus;
         int numeroTour;
         int tempsRestant;
@@ -157,12 +161,35 @@ namespace ProjectRoquesAndBuiBui
         /// <returns>Faux si la ville n'a pas assez d'argent ou si la place est prise ; rien n'est alors modifié.</returns>
         public bool PlacerUnAmenagement(Amenagement a)
         {
-            if (a.Prix > argent) return false;
-            if (!map.VerifierPlace(a)) return false;
+            if (RaisonDuRefus(a) != null) return false;
             argent -= a.Prix;
             amenagements.Add(a);
             map.PlacerUnBatiment(a, this);
             return true;
+        }
+
+        /// <summary>
+        /// Pourquoi l'aménagement ne peut pas être posé à sa position, en une phrase pour le joueur ;
+        /// null s'il peut l'être.
+        /// </summary>
+        public string RaisonDuRefus(Amenagement a)
+        {
+            if (a.Prix > argent) return "Pas assez d'argent : « " + a.Nom.Trim() + " » coûte " + Texte.Nombre(a.Prix) + ".";
+            if (!map.VerifierPlace(a)) return "Emplacement occupé ou hors de la carte.";
+            if (a is BatimentAdministratif && NombreDeMairies > 0) return "La ville a déjà sa mairie : une seule suffit.";
+            return null;
+        }
+
+        /// <summary>Mairies posées sur la carte, reliées ou non.</summary>
+        public int NombreDeMairies
+        {
+            get
+            {
+                int n = 0;
+                foreach (Amenagement a in amenagements)
+                    if (a is BatimentAdministratif) n++;
+                return n;
+            }
         }
 
         public void SupprimerAmenagement(Amenagement a)
@@ -276,6 +303,7 @@ namespace ProjectRoquesAndBuiBui
             CalculChomage();
             CalculRessourcesConsomme();
             CalculRessourcesProduite();
+            CalculPollution();
             CalculCulture();
             CalculAttractivite();
             CalculBonheur();
@@ -338,6 +366,7 @@ namespace ProjectRoquesAndBuiBui
             populationMoyenne = EvolutionClasse(populationMoyenne, capaciteLogementMoyenne, bonheurMoyenne, Equilibrage.PartMoyenne, avant, ref plafond);
             populationOuvriere = EvolutionClasse(populationOuvriere, capaciteLogementOuvriere, bonheurOuvriere, Equilibrage.PartOuvriere, avant, ref plafond);
             population = populationAisee + populationMoyenne + populationOuvriere;
+            variationPopulation = population - avant;
 
             if (!AUneMairie && population >= Equilibrage.PopulationMaxSansMairie && !plafondMairieAnnonce)
             {
@@ -464,6 +493,50 @@ namespace ProjectRoquesAndBuiBui
             nourritureConsomme = (int)(population * Equilibrage.NourritureParHabitant);
             energieConsomme = population * Equilibrage.EnergieParHabitant;
             eauConsomme = population * Equilibrage.EauParHabitant;
+            // Les activités consomment aussi : irrigation des fermes, eau des usines et des centrales, électricité des postes de travail.
+            foreach (Amenagement a in amenagements)
+            {
+                if (!a.EstConnecte) continue;
+                eauConsomme += EauConsommeePar(a);
+                energieConsomme += EnergieConsommeePar(a);
+            }
+        }
+
+        /// <summary>Eau consommée chaque mois par l'activité d'un aménagement (hors habitants).</summary>
+        public static float EauConsommeePar(Amenagement a)
+        {
+            Primaire ferme = a as Primaire;
+            if (ferme != null) return ferme.NourritureProduite * Equilibrage.EauParNourriture;
+            Usine usine = a as Usine;
+            if (usine != null) return (usine.NbrEmployeMaxAise + usine.NbrEmployeMaxMoyenne + usine.NbrEmployeMaxOuvriere) * Equilibrage.EauParPosteUsine;
+            CompagnieElectricite centrale = a as CompagnieElectricite;
+            // Les éoliennes n'ont rien à refroidir.
+            if (centrale != null && centrale.Pollution > 0) return centrale.EnergieProduite / 1000f * Equilibrage.EauParMillierEnergie;
+            return 0f;
+        }
+
+        /// <summary>Électricité consommée chaque mois par l'activité d'un aménagement (hors habitants).</summary>
+        public static float EnergieConsommeePar(Amenagement a)
+        {
+            if (a is CompagnieElectricite) return 0f;
+            IEmployable e = a as IEmployable;
+            if (e != null) return (e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere) * Equilibrage.EnergieParPoste;
+            Bureau b = a as Bureau;
+            if (b != null) return b.MaxPlacesDisponible * (Equilibrage.EmploisAisesParPlace + Equilibrage.EmploisMoyensParPlace) * Equilibrage.EnergieParPoste;
+            return 0f;
+        }
+
+        /// <summary>
+        /// Pollution de la ville, de 0 à 100 : ce qu'émettent les bâtiments reliés, moins ce qu'absorbent parcs et forêts,
+        /// le tout dilué par la taille de la ville (une usine pèse plus sur un village que sur une métropole).
+        /// </summary>
+        void CalculPollution()
+        {
+            emissions = 0;
+            foreach (Amenagement a in amenagements)
+                if (a.EstConnecte) emissions += a.Pollution;
+            float ressentie = emissions / (1f + population / Equilibrage.PopulationDeDilution);
+            pollution = Math.Max(0f, Math.Min(100f, ressentie));
         }
 
         public void CalculRessourcesProduite()
@@ -553,6 +626,7 @@ namespace ProjectRoquesAndBuiBui
             float tourisme = Math.Min(1f, niveauTourisme / besoin);
 
             attractivite = 50f * allure + 50f * tourisme;
+            attractivite -= pollution * Equilibrage.AttractivitePerdueParPointDePollution;
             attractivite *= CoefficientLois<LoiTourisme>();
             if (BonusActif(BonusTheShow)) attractivite *= 1.2f;
             attractivite = Math.Max(0f, Math.Min(100f, attractivite));
@@ -595,16 +669,17 @@ namespace ProjectRoquesAndBuiBui
             }
 
             bool ressourcesOffertes = BonusActif(BonusRessources);
-            float couvNourriture = ressourcesOffertes ? 1f : Couverture(nourritureProduite, nourritureConsomme);
-            float couvEau = ressourcesOffertes ? 1f : Couverture(eauProduite, eauConsomme);
-            float couvEnergie = ressourcesOffertes ? 1f : Couverture(energieProduite, energieConsomme);
+            couvNourriture = ressourcesOffertes ? 1f : Couverture(nourritureProduite, nourritureConsomme);
+            couvEau = ressourcesOffertes ? 1f : Couverture(eauProduite, eauConsomme);
+            couvEnergie = ressourcesOffertes ? 1f : Couverture(energieProduite, energieConsomme);
 
             float services = Equilibrage.PoidsNourriture * couvNourriture
                 + Equilibrage.PoidsEau * couvEau
                 + Equilibrage.PoidsEnergie * couvEnergie
                 + Equilibrage.PoidsCulture * culture / 100f
                 + Equilibrage.PoidsAttractivite * attractivite / 100f
-                + bonheurTransports;
+                + bonheurTransports
+                - pollution * Equilibrage.BonheurPerduParPointDePollution;
             bool penurieGrave = couvNourriture < Equilibrage.SeuilPenurieGrave || couvEau < Equilibrage.SeuilPenurieGrave;
             float coefLois = CoefficientLois<LoiSociale>();
 
@@ -628,6 +703,89 @@ namespace ProjectRoquesAndBuiBui
             b *= coefLois;
             if (penurieGrave) b *= 0.5f;
             return Math.Max(0f, Math.Min(100f, b));
+        }
+
+        /// <summary>Une ligne du détail du bonheur : ce qu'un facteur apporte, sur combien de points possibles.</summary>
+        public class FacteurBonheur
+        {
+            public string Nom;
+            public float Points;
+            /// <summary>Maximum possible, ou 0 pour un facteur qui ne fait que retirer des points.</summary>
+            public float Max;
+        }
+
+        /// <summary>Détail du bonheur moyen de la ville, facteur par facteur (valeurs du dernier mois).</summary>
+        public List<FacteurBonheur> DetailBonheur()
+        {
+            List<FacteurBonheur> d = new List<FacteurBonheur>();
+            float emploi = population > 0 ? 1f - (float)personneChomage / population : 1f;
+            d.Add(new FacteurBonheur { Nom = "Nourriture", Points = Equilibrage.PoidsNourriture * couvNourriture, Max = Equilibrage.PoidsNourriture });
+            d.Add(new FacteurBonheur { Nom = "Emploi", Points = Equilibrage.PoidsEmploi * emploi, Max = Equilibrage.PoidsEmploi });
+            d.Add(new FacteurBonheur { Nom = "Culture", Points = Equilibrage.PoidsCulture * culture / 100f, Max = Equilibrage.PoidsCulture });
+            d.Add(new FacteurBonheur { Nom = "Eau", Points = Equilibrage.PoidsEau * couvEau, Max = Equilibrage.PoidsEau });
+            d.Add(new FacteurBonheur { Nom = "Électricité", Points = Equilibrage.PoidsEnergie * couvEnergie, Max = Equilibrage.PoidsEnergie });
+            d.Add(new FacteurBonheur { Nom = "Attractivité", Points = Equilibrage.PoidsAttractivite * attractivite / 100f, Max = Equilibrage.PoidsAttractivite });
+            d.Add(new FacteurBonheur { Nom = "Transports", Points = bonheurTransports, Max = Equilibrage.BonheurTransportMax });
+            d.Add(new FacteurBonheur { Nom = "Pollution", Points = -pollution * Equilibrage.BonheurPerduParPointDePollution, Max = 0 });
+            float impots = 0;
+            if (population > 0)
+                impots = (populationAisee * EffetImpot(coefImpotAisee, Equilibrage.SeuilImpotAisee)
+                    + populationMoyenne * EffetImpot(coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne)
+                    + populationOuvriere * EffetImpot(coefImpotOuvriere, Equilibrage.SeuilImpotOuvriere)) / population;
+            d.Add(new FacteurBonheur { Nom = "Impôts", Points = impots, Max = impots > 0 ? Equilibrage.BonheurGagneImpotMax : 0 });
+            return d;
+        }
+
+        static float EffetImpot(float taux, float seuil)
+        {
+            if (taux > seuil) return -(taux - seuil) * Equilibrage.BonheurPerduParPointImpot;
+            return Math.Min(Equilibrage.BonheurGagneImpotMax, (seuil - taux) * Equilibrage.BonheurGagneParPointImpot);
+        }
+
+        /// <summary>
+        /// Ce qui empêche la ville de grandir en ce moment, en phrases pour le joueur.
+        /// Liste vide si rien ne freine.
+        /// </summary>
+        public List<string> FreinsCroissance()
+        {
+            List<string> freins = new List<string>();
+            if (capaciteLogement == 0)
+            {
+                freins.Add("Aucun logement relié à la route : personne ne peut s'installer.");
+                return freins;
+            }
+            if (!AUneMairie && population >= Equilibrage.PopulationMaxSansMairie)
+                freins.Add("Pas de mairie : la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.");
+
+            FreinDeClasse(freins, "aisée", populationAisee, capaciteLogementAisee, bonheurAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, personneChomageAisee);
+            FreinDeClasse(freins, "moyenne", populationMoyenne, capaciteLogementMoyenne, bonheurMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, personneChomageMoyenne);
+            FreinDeClasse(freins, "ouvrière", populationOuvriere, capaciteLogementOuvriere, bonheurOuvriere, coefImpotOuvriere, Equilibrage.SeuilImpotOuvriere, personneChomageOuvriere);
+
+            if (population > 0 && bonheur < Equilibrage.BonheurArriveeMax)
+            {
+                // Tant que le bonheur n'est pas au plus haut, les arrivées sont ralenties : voici ce qui lui coûte des points.
+                if (couvNourriture < 1f) freins.Add("Pénurie de nourriture : " + Texte.Pourcent(100f * couvNourriture) + " des besoins couverts.");
+                if (couvEau < 1f) freins.Add("Pénurie d'eau : " + Texte.Pourcent(100f * couvEau) + " des besoins couverts.");
+                if (couvEnergie < 1f) freins.Add("Pénurie d'électricité : " + Texte.Pourcent(100f * couvEnergie) + " des besoins couverts.");
+                if (culture < 60f) freins.Add("Culture insuffisante (" + Texte.Pourcent(culture) + ") : il manque des lieux de culture pour cette population.");
+                if (pollution >= 15f) freins.Add("Pollution (" + Texte.Nombre(pollution) + ") : elle retire " + Texte.Nombre(pollution * Equilibrage.BonheurPerduParPointDePollution) + " points de bonheur.");
+                if (attractivite < 40f) freins.Add("Ville peu attractive (" + Texte.Pourcent(attractivite) + ") : moins de candidats à l'installation.");
+            }
+            return freins;
+        }
+
+        void FreinDeClasse(List<string> freins, string nom, int pop, int capacite, float bonheurClasse, float impot, float seuil, int chomeurs)
+        {
+            if (capacite == 0) return;
+            if (bonheurClasse < Equilibrage.BonheurMinPourArriver && population > 0)
+            {
+                string cause = "";
+                if (impot > seuil) cause = " Ses impôts dépassent le seuil de " + seuil + " %.";
+                else if (pop > 0 && chomeurs > pop * 0.15f) cause = " " + Texte.Nombre(chomeurs) + " de ses membres sont au chômage.";
+                freins.Add("Classe " + nom + " mécontente (" + Texte.Pourcent(bonheurClasse) + ") : " + (bonheurClasse < Equilibrage.BonheurDepart ? "ses habitants partent." : "plus personne n'arrive.") + cause);
+            }
+            else if (pop >= capacite)
+                freins.Add("Logements de la classe " + nom + " pleins (" + Texte.Nombre(capacite) + ").");
         }
 
         #endregion
@@ -786,6 +944,14 @@ namespace ProjectRoquesAndBuiBui
         public float Attractivite { get { return attractivite; } set { attractivite = value; } }
         public float Culture { get { return culture; } set { culture = value; } }
         public float Bonheur { get { return bonheur; } set { bonheur = value; } }
+        /// <summary>Pollution de la ville, de 0 à 100.</summary>
+        public float Pollution { get { return pollution; } }
+        /// <summary>Somme des émissions des bâtiments reliés, avant dilution par la taille de la ville.</summary>
+        public float Emissions { get { return emissions; } }
+        /// <summary>Habitants gagnés (ou perdus) au dernier mois.</summary>
+        public int VariationPopulation { get { return variationPopulation; } }
+        /// <summary>Bonheur apporté par les transports en commun au dernier mois.</summary>
+        public float BonheurTransports { get { return bonheurTransports; } }
         public float BonheurAisee { get { return bonheurAisee; } set { bonheurAisee = value; } }
         public float BonheurMoyenne { get { return bonheurMoyenne; } set { bonheurMoyenne = value; } }
         public float BonheurOuvriere { get { return bonheurOuvriere; } set { bonheurOuvriere = value; } }

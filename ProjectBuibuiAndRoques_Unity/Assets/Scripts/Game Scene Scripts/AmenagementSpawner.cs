@@ -1,141 +1,112 @@
-﻿using ProjectRoquesAndBuiBui;
-using System.Collections;
 using System.Collections.Generic;
+using ProjectRoquesAndBuiBui;
 using UnityEngine;
 
+/// <summary>
+/// Anime la construction : le bâtiment sort de terre en tremblant, dans un nuage de poussière
+/// et un grondement. Plusieurs chantiers peuvent se dérouler en même temps.
+/// </summary>
 public class AmenagementSpawner : MonoBehaviour
 {
-    bool isSpawning = false;
-    bool trumble = false;
     public float RumbleIntensity = 1;
-    public float growingSpeed = 1;
-
-    Vector3 origin;
-
-    Transform amenagement;
-
+    public float growingSpeed = 1;   // conservé pour la scène ; la durée du chantier est fixée ci-dessous
     public GameObject particleSystemUnit;
-    List<GameObject> listParticleSystem;
 
+    const float DureeChantier = 1.3f;
+    const float ProfondeurMax = 20f;
+    const int NuagesMaxParCote = 4;
+
+    class Chantier
+    {
+        public Transform batiment;
+        public Vector3 arrivee;
+        public float profondeur;
+        public float temps;
+        public List<GameObject> nuages = new List<GameObject>();
+    }
+
+    readonly List<Chantier> chantiers = new List<Chantier>();
     AudioSource audioSource;
 
-    // Start is called before the first frame update
     void Start()
     {
         audioSource = GetComponent<AudioSource>();
     }
 
-    // Update is called once per frame
-    void FixedUpdate()
+    public void Spawn(Transform batiment)
     {
-        if (isSpawning)
+        Chantier c = new Chantier();
+        c.batiment = batiment;
+        c.arrivee = batiment.position;
+        Bounds volume;
+        c.profondeur = Placement.Volume(batiment.gameObject, out volume) ? Mathf.Min(ProfondeurMax, volume.size.y + 1f) : ProfondeurMax;
+        batiment.position = c.arrivee + Vector3.down * c.profondeur;
+
+        AmenagementPrefab lien = batiment.GetComponent<AmenagementPrefab>();
+        if (lien != null && particleSystemUnit != null)
         {
-            Trumble();
-            Grow();
-        }  
-    }
+            // Quelques nuages de poussière répartis sur l'emprise, sans en créer des centaines pour un stade.
+            Amenagement a = lien.Amenagement;
+            int pas = Mathf.Max(1, Mathf.CeilToInt(a.Taille / (float)NuagesMaxParCote));
+            for (int i = 0; i < a.Taille; i += pas)
+                for (int j = 0; j < a.Taille; j += pas)
+                {
+                    GameObject nuage = Instantiate(particleSystemUnit);
+                    nuage.SetActive(true);
+                    nuage.transform.position = Placement.CentreCase(a.PosX + i, a.PosY + j, 0.1f);
+                    c.nuages.Add(nuage);
+                }
+        }
 
-    public void Spawn(Transform prefab)
-    {
-        //placer la source audio au bon endroit
-        
-        isSpawning = true;
-        amenagement = prefab;
-        origin = new Vector3(amenagement.position.x, amenagement.position.y, amenagement.position.z);
-        transform.position = origin;
-
-        // On place le batiment sous le terrain
-        amenagement.position = new Vector3(amenagement.position.x, -20, amenagement.position.z);
-
-        StartAudio();
-        StartParticleEmition();
-        
-    }
-
-    void EndSpawn()
-    {
-        StopAudio();
-        RemoveParticle();
-    }
-
-    #region Prefab Position
-    // Fait vibrer lateralemebt le batiment
-    void Trumble()
-    {
-        trumble = !trumble;
-        float moveX = Random.Range(-RumbleIntensity, RumbleIntensity);
-        float moveZ = Random.Range(-RumbleIntensity, RumbleIntensity);
-
-        if (trumble)
-            amenagement.position += new Vector3(moveX, 0, moveZ);
-        else
-            amenagement.position = new Vector3(origin.x, amenagement.position.y, origin.z);
-    }
-
-    // Fait Monter le batiment
-    void Grow()
-    {
-        amenagement.position += new Vector3(0, growingSpeed * Time.deltaTime, 0);
-        if(amenagement.position.y >= 0)
+        chantiers.Add(c);
+        transform.position = c.arrivee;
+        if (audioSource != null && !audioSource.isPlaying)
         {
-            amenagement.position = new Vector3(origin.x, 0, origin.z);
-            EndSpawn();
-            isSpawning = false;
+            Manager manager = FindObjectOfType<Manager>();
+            audioSource.volume = manager != null ? manager.Settings.noiseVolume / 100f : 0.5f;
+            audioSource.time = 0f;
+            audioSource.Play();
         }
     }
-    #endregion
 
-    #region Particle System
-    void StartParticleEmition()
+    void Update()
     {
-        listParticleSystem = new List<GameObject>();
-        Amenagement amenTemp = amenagement.gameObject.GetComponent<AmenagementPrefab>().Amenagement;
-        for (int i = amenTemp.PosX; i < amenTemp.PosX + amenTemp.Taille; i++)
+        for (int i = chantiers.Count - 1; i >= 0; i--)
         {
-            for (int j = amenTemp.PosY; j < amenTemp.PosY + amenTemp.Taille; j++)
+            Chantier c = chantiers[i];
+            if (c.batiment == null)
             {
-                GameObject temp = Instantiate(particleSystemUnit);
-                temp.SetActive(true);
-                temp.transform.position = new Vector3(ConvertToMapScale(i), 0.1f, ConvertToMapScale(j));
-                listParticleSystem.Add(temp);
+                Terminer(c);
+                chantiers.RemoveAt(i);
+                continue;
+            }
+            c.temps += Time.deltaTime;
+            float avancement = Mathf.Clamp01(c.temps / DureeChantier);
+            // Montée rapide au début, ralentie à l'arrivée.
+            float monte = 1f - (1f - avancement) * (1f - avancement);
+            Vector3 tremblement = avancement < 1f
+                ? new Vector3(Random.Range(-RumbleIntensity, RumbleIntensity), 0f, Random.Range(-RumbleIntensity, RumbleIntensity)) * 0.3f
+                : Vector3.zero;
+            c.batiment.position = c.arrivee + Vector3.down * (c.profondeur * (1f - monte)) + tremblement;
+            if (avancement >= 1f)
+            {
+                c.batiment.position = c.arrivee;
+                Terminer(c);
+                chantiers.RemoveAt(i);
             }
         }
+        if (chantiers.Count == 0 && audioSource != null && audioSource.isPlaying) audioSource.Pause();
     }
 
-    void RemoveParticle()
+    void Terminer(Chantier c)
     {
-        foreach (GameObject go in listParticleSystem)
+        foreach (GameObject nuage in c.nuages)
         {
-            Destroy(go);
+            if (nuage == null) continue;
+            // On coupe l'émission et on laisse la poussière retomber avant de supprimer l'objet.
+            foreach (ParticleSystem ps in nuage.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(nuage, 2.5f);
         }
-
+        c.nuages.Clear();
     }
-    #endregion
-
-    #region Audio
-    void StartAudio()
-    {
-        float volume = FindObjectOfType<Manager>().Settings.noiseVolume;
-        audioSource.time = 0f;
-        audioSource.volume = volume/100;
-        audioSource.Play();
-    }
-
-    void StopAudio()
-    {
-        audioSource.Pause();
-    }
-    #endregion
-
-    /// <summary>
-    /// Renvoie la position sur le terrain en fonction de l'index dans le tableau
-    /// </summary>
-    /// <param name="pos"></param>
-    /// <returns></returns>
-    float ConvertToMapScale(int pos)
-    {
-        return pos * 10 + 5f;
-    }
-
-
 }

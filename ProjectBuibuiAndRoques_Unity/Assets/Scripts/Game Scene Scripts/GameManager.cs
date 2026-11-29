@@ -28,7 +28,8 @@ public class GameManager : MonoBehaviour {
     float tempsRestant;
     float tempsEcoule;
     MeilleursScores records;
-    HudPartie hud;
+    InterfaceJeu hud;
+    int dernierNombreAmenagements = -1;
 
     public static string CheminRecords
     {
@@ -39,7 +40,10 @@ public class GameManager : MonoBehaviour {
         records = new MeilleursScores(CheminRecords);
         Config = Manager.ConfigChoisie ?? ConfigPartie.Pour(ModeDeJeu.ContreLaMontre);
         Installer(Ville.NouvellePartie(Config));
-        hud = gameObject.AddComponent<HudPartie>();
+        hud = gameObject.AddComponent<InterfaceJeu>();
+        gameObject.AddComponent<Circulation>();
+        gameObject.AddComponent<Ambiance>();
+        gameObject.AddComponent<Tutoriel>();
     }
 
     void Start()
@@ -56,6 +60,7 @@ public class GameManager : MonoBehaviour {
         ville = v;
         VilleActive = v;
         ville.Actualite += Notifier;
+        RelierLaRouteDeSortie();
         tempsRestant = ville.TempsRestant;
         tempsEcoule = 0;
         tempsDepuisDernierTour = 0;
@@ -64,14 +69,28 @@ public class GameManager : MonoBehaviour {
         NouveauRecord = false;
     }
 
+    /// <summary>
+    /// La première case de route est posée dans la scène : on lui donne l'aménagement « sortie » de la ville,
+    /// pour qu'elle se raccorde aux routes voisines comme les autres.
+    /// </summary>
+    void RelierLaRouteDeSortie()
+    {
+        Amenagement sortie = ville.Map.Carte[Ville.SortieY, Ville.SortieX];
+        if (sortie == null) return;
+        foreach (RouteOrientationManager route in transform.parent.GetComponentsInChildren<RouteOrientationManager>(true))
+        {
+            if (route.name != "RouteOrigine") continue;
+            route.GetComponent<AmenagementPrefab>().Amenagement = sortie;
+            route.transform.position = Placement.CentreCase(Ville.SortieX, Ville.SortieY, route.transform.position.y);
+        }
+    }
+
     void Update()
     {
         // Ces trois calculs ne coûtent rien et tiennent l'affichage à jour dès qu'on pose un bâtiment.
         ville.CalculRessourcesConsomme();
         ville.CalculRessourcesProduite();
         ville.CalculLogements();
-        menu.AfficheInfoVille(ville);
-        menu.AfficheInfoPrincipales(ville);
 
         if (PartieTerminee || ville.JeuEnPause) return;
 
@@ -112,10 +131,15 @@ public class GameManager : MonoBehaviour {
         get { return records.Meilleur(Config.Mode); }
     }
 
+    /// <summary>Part du mois en cours déjà écoulée, entre 0 et 1.</summary>
+    public float AvancementDuMois
+    {
+        get { return Mathf.Clamp01(tempsDepuisDernierTour / Equilibrage.DureeTourSecondes); }
+    }
+
     public void Notifier(string message)
     {
         if (hud != null) hud.Annoncer(message);
-        if (menu != null) menu.AjouterNews(message);
     }
 
     public void Pause()
@@ -136,7 +160,6 @@ public class GameManager : MonoBehaviour {
         ScoreFinal = ville.CalculerScore();
         int ancienRecord = records.Meilleur(Config.Mode);
         NouveauRecord = Config.ScoreEnregistre && records.Proposer(Config.Mode, ScoreFinal.Total);
-        menu.AfficheBoxFinPartie(ville, ScoreFinal);
         if (hud != null) hud.AfficherFinDePartie(Config, ScoreFinal, ancienRecord, NouveauRecord);
     }
 
