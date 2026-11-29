@@ -24,12 +24,12 @@ public class Ambiance : MonoBehaviour
     int frequence = 44100;
 
     static readonly Gradient CouleurSoleil = Degrade(
-        new Color(1f, 0.86f, 0.70f), 0f,
-        new Color(1f, 0.97f, 0.90f), 0.15f,
-        new Color(1f, 0.97f, 0.90f), 0.55f,
+        new Color(1f, 0.84f, 0.66f), 0f,
+        new Color(1f, 0.96f, 0.87f), 0.15f,
+        new Color(1f, 0.96f, 0.87f), 0.55f,
         new Color(1f, 0.74f, 0.50f), 0.72f,
-        new Color(0.62f, 0.68f, 0.95f), 0.86f,
-        new Color(1f, 0.86f, 0.70f), 1f);
+        new Color(0.70f, 0.68f, 0.86f), 0.86f,
+        new Color(1f, 0.84f, 0.66f), 1f);
 
     static Gradient Degrade(params object[] etapes)
     {
@@ -55,6 +55,7 @@ public class Ambiance : MonoBehaviour
         // La caméra ne descend jamais sous une dizaine de mètres : reculer son plan proche améliore nettement
         // la précision de profondeur au loin, et donc le scintillement des surfaces proches du sol.
         if (Camera.main != null && Camera.main.nearClipPlane < 2f) Camera.main.nearClipPlane = 2f;
+        if (Camera.main != null && Camera.main.GetComponent<Etalonnage>() == null) Camera.main.gameObject.AddComponent<Etalonnage>();
 
         frequence = AudioSettings.outputSampleRate;
         source = gameObject.AddComponent<AudioSource>();
@@ -113,11 +114,20 @@ public class Ambiance : MonoBehaviour
         tex.Apply(true);
 
         Material sol = rendu.material;   // copie propre à cette partie : le matériau du projet n'est pas modifié
+        sol.color = CouleurDuSol;
+        // Le grand sol du décor, autour de la carte, prend la même teinte (sans le quadrillage).
+        Transform decor = transform.parent.Find("Alentour");
+        Transform solDecor = decor != null ? decor.Find("Terrain (1)") : null;
+        if (solDecor != null && solDecor.GetComponent<MeshRenderer>() != null) solDecor.GetComponent<MeshRenderer>().material.color = CouleurDuSol;
+        RenderSettings.fogColor = new Color(0.80f, 0.80f, 0.72f);
         sol.mainTexture = tex;
         float tuiles = Equilibrage.TailleCarte / (float)casesParTuile;
         sol.mainTextureScale = new Vector2(tuiles, tuiles);
         if (sol.HasProperty("_Glossiness")) sol.SetFloat("_Glossiness", 0f);
     }
+
+    /// <summary>Herbe olive, plus proche d'un terrain dessiné que le vert vif d'origine.</summary>
+    static readonly Color CouleurDuSol = new Color(0.30f, 0.47f, 0.22f);
 
     void AppliquerLumiere()
     {
@@ -130,9 +140,9 @@ public class Ambiance : MonoBehaviour
         float crepuscule = Mathf.Clamp01(1f - Mathf.Abs(heure - 0.86f) / 0.12f);
         soleil.intensity = Mathf.Lerp(1.05f, 0.62f, crepuscule);
 
-        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.62f, 0.68f, 0.78f), new Color(0.36f, 0.40f, 0.62f), crepuscule);
-        RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.50f, 0.52f, 0.55f), new Color(0.34f, 0.34f, 0.46f), crepuscule);
-        RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.30f, 0.32f, 0.28f), new Color(0.20f, 0.20f, 0.26f), crepuscule);
+        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.66f, 0.69f, 0.72f), new Color(0.36f, 0.40f, 0.62f), crepuscule);
+        RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.52f, 0.52f, 0.50f), new Color(0.34f, 0.34f, 0.46f), crepuscule);
+        RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.32f, 0.31f, 0.27f), new Color(0.20f, 0.20f, 0.26f), crepuscule);
     }
 
     float Bruit()

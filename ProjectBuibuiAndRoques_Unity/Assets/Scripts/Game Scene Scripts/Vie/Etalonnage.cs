@@ -1,0 +1,61 @@
+using UnityEngine;
+
+/// <summary>
+/// Étalonnage des couleurs de la vue de jeu, posé sur la caméra : il donne au décor 3D les tons éteints
+/// et chauds d'un carnet de croquis (verts olive, ombres brunes, bords assombris), sans toucher aux
+/// matériaux des modèles ni à l'interface. Les réglages sont ci-dessous ; mettre <see cref="Actif"/> à faux
+/// rend les couleurs d'origine.
+/// </summary>
+[RequireComponent(typeof(Camera))]
+public class Etalonnage : MonoBehaviour
+{
+    public static bool Actif = true;
+
+    /// <summary>1 = couleurs d'origine, 0 = noir et blanc.</summary>
+    public float saturation = 0.80f;
+    public float contraste = 1.06f;
+    /// <summary>Force du glissement des verts vifs vers l'olive.</summary>
+    public float vertVersOlive = 0.20f;
+    /// <summary>Assombrissement des bords de l'écran.</summary>
+    public float vignette = 0.36f;
+    /// <summary>Teinte générale, celle d'un papier jauni.</summary>
+    public Color teinte = new Color(1.03f, 1.00f, 0.93f, 1f);
+    /// <summary>Couleur des ombres ; l'alpha règle leur force.</summary>
+    public Color ombres = new Color(0.20f, 0.16f, 0.12f, 0.22f);
+
+    Material materiau;
+
+    void Awake()
+    {
+        Shader shader = Resources.Load<Shader>("Etalonnage");
+        if (shader == null || !shader.isSupported)
+        {
+            // Sans le shader, le jeu garde simplement ses couleurs d'origine.
+            enabled = false;
+            return;
+        }
+        materiau = new Material(shader);
+        materiau.hideFlags = HideFlags.HideAndDontSave;
+    }
+
+    void OnRenderImage(RenderTexture source, RenderTexture destination)
+    {
+        if (!Actif || materiau == null)
+        {
+            Graphics.Blit(source, destination);
+            return;
+        }
+        materiau.SetFloat("_Saturation", saturation);
+        materiau.SetFloat("_Contraste", contraste);
+        materiau.SetFloat("_VertVersOlive", vertVersOlive);
+        materiau.SetFloat("_Vignette", vignette);
+        materiau.SetColor("_Teinte", teinte);
+        materiau.SetColor("_Ombres", ombres);
+        Graphics.Blit(source, destination, materiau);
+    }
+
+    void OnDestroy()
+    {
+        if (materiau != null) Destroy(materiau);
+    }
+}
