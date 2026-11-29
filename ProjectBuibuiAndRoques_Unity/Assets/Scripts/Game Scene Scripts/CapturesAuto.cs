@@ -162,6 +162,36 @@ public class CapturesAuto : MonoBehaviour
         }
         yield return new WaitForSecondsRealtime(0.4f);
         yield return Capturer("11-fiche-batiment");
+
+        // Fiche d'un logement améliorable, puis une avenue tracée sur la rue et la rivière vue de près
+        foreach (Amenagement a in gm.ville.Amenagements)
+        {
+            if (gm.ville.AmeliorationPossible(a) == null) continue;
+            ui.MontrerFiche(a);
+            break;
+        }
+        yield return new WaitForSecondsRealtime(0.4f);
+        yield return Capturer("11b-fiche-amelioration");
+        ui.CacherFiche();
+
+        gm.ville.PopulationMax = 100000;
+        gm.ville.Argent += 5000000f;
+        DevisRoute devis = Reseau.Evaluer(gm.ville, Reseau.TraceEnEquerre(new Vector2Int(1, Ville.SortieY), new Vector2Int(14, Ville.SortieY)), "Avenue");
+        Reseau.Construire(gm.ville, devis);
+        SavesManager.PopulateMap(gm.ville);
+        souris.enabled = false;
+        Viser(new Vector3(150f, 60f, 415f), new Vector3(48f, 270f, 0f));
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("11c-avenue");
+        for (int x = 0; x < gm.ville.Map.Taille; x++)
+        {
+            if (gm.ville.Map.NatureEn(x, Ville.SortieY) != Nature.Eau) continue;
+            Viser(new Vector3(x * 10f + 110f, 90f, Ville.SortieY * 10f), new Vector3(42f, 270f, 0f));
+            break;
+        }
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("11d-riviere");
+        souris.enabled = true;
         ui.CacherFiche();
 
         // Crépuscule

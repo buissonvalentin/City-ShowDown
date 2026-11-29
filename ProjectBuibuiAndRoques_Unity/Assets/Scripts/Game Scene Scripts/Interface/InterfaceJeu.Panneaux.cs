@@ -415,7 +415,7 @@ public partial class InterfaceJeu
         reglages.childControlWidth = true;
         reglages.childForceExpandHeight = false;
 
-        boutonAmeliorer = UiRuntime.CreerBouton(fiche, "Ameliorer", "", 17, () => souris.AmeliorerSelection());
+        boutonAmeliorer = UiRuntime.CreerBouton(fiche, "Ameliorer", "", 15, () => souris.AmeliorerSelection());
         UiRuntime.Hauteur(boutonAmeliorer, 36);
         Infobulle.Ajouter(boutonAmeliorer, () => amenagementFiche != null ? (V.RaisonDuRefusDAmelioration(amenagementFiche) ?? "Remplace le bâtiment par sa version supérieure, au même endroit. Les habitants restent.") : "");
 
@@ -525,7 +525,7 @@ public partial class InterfaceJeu
         boutonAmeliorer.gameObject.SetActive(suivant != null);
         if (suivant != null)
         {
-            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer en " + suivant.Nom.Trim() + "  ·  " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
+            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer : " + suivant.Nom.Trim() + " · " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
             boutonAmeliorer.interactable = V.RaisonDuRefusDAmelioration(amenagementFiche) == null;
         }
         foreach (Action a in miseAJourFiche) a();
