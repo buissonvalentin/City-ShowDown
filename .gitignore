@@ -30,3 +30,7 @@ ProjectBuibuiAndRoques_Unity/HighScores.json
 # Système
 .DS_Store
 Thumbs.db
+
+# Jeu compilé et captures de vérification
+/Build/
+/Captures/

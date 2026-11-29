@@ -78,7 +78,7 @@ public class HudPartie : MonoBehaviour
         }
     }
 
-    void BasculerPanneau()
+    public void BasculerPanneau()
     {
         panneauDefis.gameObject.SetActive(!panneauDefis.gameObject.activeSelf);
     }

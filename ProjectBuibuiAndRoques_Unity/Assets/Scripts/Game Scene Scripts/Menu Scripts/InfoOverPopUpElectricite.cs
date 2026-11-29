@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -8,10 +8,10 @@ using ProjectRoquesAndBuiBui;
 public class InfoOverPopUpElectricite : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     public Transform popUp;
-    Ville ville;
+    Ville ville { get { return GameManager.VilleActive; } }
     // Use this for initialization
     void Start () {
-        ville = FindObjectOfType<GameManager>().ville;
+        { }
 	}
 	
 	// Update is called once per frame

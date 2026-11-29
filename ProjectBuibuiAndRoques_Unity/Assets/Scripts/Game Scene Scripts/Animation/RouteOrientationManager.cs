@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using ProjectRoquesAndBuiBui;
@@ -25,13 +25,13 @@ public class RouteOrientationManager : MonoBehaviour {
     int x = -1;
     int y = -1;
 
-    Ville ville;
+    Ville ville { get { return GameManager.VilleActive; } }
     Amenagement a;
 
 
     // Use this for initialization
     void Start () {
-        ville = FindObjectOfType<GameManager>().ville;
+        { }
         a = GetComponent<AmenagementPrefab>().Amenagement;
     }
 

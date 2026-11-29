@@ -8,8 +8,9 @@ using UnityEngine.UI;
 /// </summary>
 public static class UiRuntime
 {
-    public static readonly Color FondSombre = new Color(0.08f, 0.10f, 0.14f, 0.88f);
-    public static readonly Color FondBouton = new Color(0.16f, 0.45f, 0.72f, 1f);
+    // Mêmes teintes que l'interface d'origine : panneaux gris sombre, boutons violets.
+    public static readonly Color FondSombre = new Color(0.20f, 0.20f, 0.20f, 0.93f);
+    public static readonly Color FondBouton = new Color(0.49f, 0.38f, 0.64f, 1f);
     public static readonly Color Clair = new Color(0.96f, 0.96f, 0.96f, 1f);
     public static readonly Color Vert = new Color(0.45f, 0.86f, 0.45f, 1f);
     public static readonly Color Gris = new Color(0.72f, 0.74f, 0.78f, 1f);

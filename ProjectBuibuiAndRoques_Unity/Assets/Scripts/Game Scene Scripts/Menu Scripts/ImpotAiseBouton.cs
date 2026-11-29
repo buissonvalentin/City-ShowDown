@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,7 +7,7 @@ using ProjectRoquesAndBuiBui;
 public class ImpotAiseBouton : MonoBehaviour {
 
     public float value;
-    Ville v;
+    Ville v { get { return GameManager.VilleActive; } }
 
 	// Use this for initialization
 	void Start () {
@@ -23,7 +23,7 @@ public class ImpotAiseBouton : MonoBehaviour {
 	void Update () {
 		if(v == null)
         {
-            v = FindObjectOfType<GameManager>().ville;
+            { }
         }
 	}
 }

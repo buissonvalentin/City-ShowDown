@@ -1,4 +1,4 @@
-﻿using ProjectRoquesAndBuiBui;
+using ProjectRoquesAndBuiBui;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,14 +13,12 @@ public class BonusActivationButton : MonoBehaviour, IPointerEnterHandler, IPoint
 	// Use this for initialization
 	void Start () {
         activated = false;
-        Ville v = FindObjectOfType<GameManager>().ville;
 
         transform.Find("ActivateImage").GetComponent<Button>().onClick.AddListener(() =>
         {
             if (!activated)
             {
-                Debug.Log("click");
-                if (v.ActiverBonus(transform.Find("Title").GetComponent<Text>().text))
+                if (GameManager.VilleActive.ActiverBonus(transform.Find("Title").GetComponent<Text>().text))
                 {
                     activated = true;
                     transform.Find("ActivateImage").GetComponent<Image>().sprite = activatedSprite;

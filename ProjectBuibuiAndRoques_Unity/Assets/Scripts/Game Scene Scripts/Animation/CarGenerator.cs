@@ -1,4 +1,4 @@
-﻿using ProjectRoquesAndBuiBui;
+using ProjectRoquesAndBuiBui;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -12,13 +12,13 @@ public class CarGenerator : MonoBehaviour {
 
     int countExit;
     int countRoad;
-    Ville v;
+    Ville v { get { return GameManager.VilleActive; } }
 
 	// Use this for initialization
 	void Start () {
         countExit = 0;
         countRoad = 0;
-        v = FindObjectOfType<GameManager>().ville;
+        { }
 	}
 	
 	// Update is called once per frame

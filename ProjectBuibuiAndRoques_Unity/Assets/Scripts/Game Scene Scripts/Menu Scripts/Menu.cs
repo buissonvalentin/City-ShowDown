@@ -404,6 +404,24 @@ public class Menu : MonoBehaviour {
         lignes.Find("Def").Find("Valeur").GetComponent<Text>().text = score.DefisRemportes + " / " + v.Defis.Count;
         lignes.Find("Bon").Find("Valeur").GetComponent<Text>().text = Texte.Pourcent(v.Bonheur);
         endBox.Find("Container2").Find("Score").GetComponent<Text>().text = Texte.Nombre(score.Total);
+
+        // Le bouton de l'écran de fin ramène au menu principal en rechargeant la scène.
+        Transform bouton = endBox.Find("Button");
+        if (bouton != null)
+        {
+            Text libelle = bouton.GetComponentInChildren<Text>();
+            if (libelle != null) libelle.text = "Retour au menu";
+            Button b = bouton.GetComponent<Button>();
+            if (b != null)
+            {
+                b.onClick.RemoveAllListeners();
+                b.onClick.AddListener(() =>
+                {
+                    Time.timeScale = 1f;
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+                });
+            }
+        }
     }
 
     public RectTransform BoiteFinDePartie

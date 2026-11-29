@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,7 +6,7 @@ using ProjectRoquesAndBuiBui;
 
 public class ProgressBarBonheur : MonoBehaviour {
 
-    Ville v;
+    Ville v { get { return GameManager.VilleActive; } }
 
 	// Use this for initialization
 	void Start () {
@@ -18,11 +18,11 @@ public class ProgressBarBonheur : MonoBehaviour {
         if (v != null)
         {
             transform.Find("ProgressBar").GetComponent<Image>().fillAmount = (float)(v.Bonheur / 100);
-            transform.Find("Text").GetComponent<Text>().text = (float)v.Bonheur + " %";
+            transform.Find("Text").GetComponent<Text>().text = ProjectRoquesAndBuiBui.Texte.Pourcent(v.Bonheur);
         }
         else
         {
-            v = FindObjectOfType<GameManager>().ville;
+            { }
         }
     }
 }

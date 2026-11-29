@@ -205,7 +205,8 @@ public class MouseRayCast : MonoBehaviour {
 
     void ZoomCamera()
     {
-        if(!boxPause.activeInHierarchy)
+        // Pas de zoom quand la souris survole l'interface (la molette y fait défiler les listes).
+        if(!boxPause.activeInHierarchy && !EventSystem.current.IsPointerOverGameObject())
             transform.position +=  transform.forward * (Input.GetAxis("Mouse ScrollWheel") * (transform.position.y/5) * Zoomsensitivity);
 
     }

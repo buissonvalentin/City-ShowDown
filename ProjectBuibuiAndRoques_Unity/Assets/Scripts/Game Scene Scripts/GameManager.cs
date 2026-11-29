@@ -12,6 +12,12 @@ public class GameManager : MonoBehaviour {
     public Menu menu;
     public Ville ville;
 
+    /// <summary>
+    /// Ville de la partie en cours. Les scripts d'interface passent par ici plutôt que de garder
+    /// leur propre référence : charger une sauvegarde remplace la ville.
+    /// </summary>
+    public static Ville VilleActive { get; private set; }
+
     public ConfigPartie Config { get; private set; }
     public bool PartieTerminee { get; private set; }
     /// <summary>Score calculé à la fin de la partie (nul avant).</summary>
@@ -48,6 +54,7 @@ public class GameManager : MonoBehaviour {
     {
         if (ville != null) ville.Actualite -= Notifier;
         ville = v;
+        VilleActive = v;
         ville.Actualite += Notifier;
         tempsRestant = ville.TempsRestant;
         tempsEcoule = 0;

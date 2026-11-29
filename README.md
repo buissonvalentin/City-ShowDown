@@ -1,2 +1,59 @@
-# ProjectBuibuiAndRoques
-8064A2
+# City'ShowDown
+
+Jeu de gestion de ville compétitif : chaque partie dure 30 minutes, on part de zéro et on fait
+prospérer sa ville. Le score final mêle population, argent, revenu, bonheur et défis remportés.
+
+Projet de Sébastien Roques et Valentin Buisson (2018-2019), repris en 2026.
+
+## Ouvrir le projet
+
+- Unity **6000.6** (Unity 6), projet dans `ProjectBuibuiAndRoques_Unity/`.
+- Tout le jeu tient dans la scène `Assets/Scenes/MainScene.unity` (menu principal puis partie).
+- Garder le projet hors d'un dossier synchronisé (OneDrive, Dropbox) : le dossier `Library` de Unity s'y prête mal.
+
+## Organisation du code
+
+| Dossier | Contenu |
+| --- | --- |
+| `Assets/Classes` | La simulation, sans dépendance à la scène : `Ville` (un tour = un mois = 15 s de jeu), `Catalogue` (caractéristiques de tous les bâtiments), `Equilibrage` (tous les réglages chiffrés), lois, bonus, défis, score, modes de jeu, état de sauvegarde. |
+| `Assets/Scripts` | Les scripts Unity : `GameManager` (cadence des tours, chrono, fin de partie), interface, caméra, placement des bâtiments, sauvegardes. |
+| `Assets/Tests/EditMode` | Tests unitaires de la simulation et banc d'équilibrage (`Banc/`). |
+| `Assets/Editor` | Outils du menu « City ShowDown » de l'éditeur. |
+
+Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer une règle chiffrée
+(impôts, bonheur, score...) : `Equilibrage.cs`. Les prefabs ne portent plus que l'apparence.
+
+## Règles en bref
+
+- **Modes solo** : contre-la-montre (30 min, 15 M), sprint (10 min), austérité (30 min, 6 M), bac à sable (sans chrono ni score). Un record est gardé par mode.
+- **Score** : 1 point par habitant, 1 point par 20 000 en caisse, 1 point par 2 000 de revenu mensuel, 40 points par point de bonheur (à plein à partir de 2 000 habitants), 600 points par défi.
+- **Défis** : 1 000, 4 000 et 8 000 habitants, plein emploi, ville heureuse, trésor public, capitale culturelle, destination touristique, autosuffisance.
+- **Lois** : onze lois, chacune avec un effet et une contrepartie.
+- Un bâtiment ne fonctionne que s'il est relié par la route à la sortie de la ville. Au-delà de 2 000 habitants il faut une mairie.
+
+## Tests et équilibrage
+
+Éditeur fermé, depuis la racine du dépôt :
+
+```
+"C:\Program Files\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe" -batchmode -nographics ^
+  -projectPath ProjectBuibuiAndRoques_Unity -runTests -testPlatform EditMode -testResults TestResults.xml
+```
+
+Ou dans l'éditeur : Window > General > Test Runner > EditMode.
+
+Le banc d'équilibrage fait jouer des joueurs simulés (débutant, moyen, bon, expert, fiscaliste...)
+sur des parties complètes dans chaque mode. Son rapport chiffré est écrit dans
+`ProjectBuibuiAndRoques_Unity/Logs/equilibrage-rapport.txt` à chaque passage des tests, ou par le menu
+City ShowDown > Banc d'équilibrage.
+
+## Outils de l'éditeur (menu City ShowDown)
+
+- **Éclaircir les arbres du décor** : ramène les forêts du prefab `Alentour` à une densité raisonnable.
+- **Préparer la scène de jeu** : décor en place, éclairage d'ambiance, menu principal au démarrage.
+- **Compiler le jeu (Windows)** : build de développement dans `Build/`. Lancé avec `-captures <dossier>`, il se pilote seul et prend une capture d'écran de chaque étape (menu, partie, lois, fin).
+
+## État
+
+Le solo est jouable de bout en bout. Le multijoueur est à réécrire : l'ancien matchmaking,
+qui parlait directement à une base SQL, a été neutralisé.
