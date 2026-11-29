@@ -306,6 +306,59 @@ public static class OutilsProjet
         Debug.Log("Scène préparée : décor « " + decor.name + " » (" + decor.childCount + " objets), menu principal au démarrage.");
     }
 
+    /// <summary>
+    /// Unifie les matériaux des bâtiments et des voitures, qui viennent de plusieurs packs : tous mats
+    /// (plus de reflets plastiques) et couleurs unies trop vives ramenées à une saturation raisonnable.
+    /// L'opération peut être relancée sans effet supplémentaire.
+    /// </summary>
+    [MenuItem("City ShowDown/Harmoniser les matériaux des bâtiments")]
+    public static void HarmoniserMateriaux()
+    {
+        const float SaturationMax = 0.62f;
+        HashSet<Material> materiaux = new HashSet<Material>();
+        foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs" }))
+        {
+            string chemin = AssetDatabase.GUIDToAssetPath(guid);
+            if (chemin.Contains("/Alentour/")) continue;
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(chemin);
+            if (prefab == null) continue;
+            foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+                foreach (Material m in r.sharedMaterials)
+                    if (m != null && !AssetDatabase.GetAssetPath(m).StartsWith("Resources/")) materiaux.Add(m);
+        }
+
+        int mats = 0, adoucis = 0;
+        System.Text.StringBuilder journal = new System.Text.StringBuilder();
+        foreach (Material m in materiaux)
+        {
+            bool change = false;
+            if (m.HasProperty("_Glossiness") && m.GetFloat("_Glossiness") > 0.05f) { m.SetFloat("_Glossiness", 0.05f); change = true; }
+            if (m.HasProperty("_Metallic") && m.GetFloat("_Metallic") > 0f) { m.SetFloat("_Metallic", 0f); change = true; }
+            if (change) mats++;
+
+            // Seules les couleurs unies sont retouchées : un matériau texturé garde sa teinte blanche.
+            if (m.HasProperty("_Color") && (!m.HasProperty("_MainTex") || m.mainTexture == null))
+            {
+                Color c = m.color;
+                float h, sat, val;
+                Color.RGBToHSV(c, out h, out sat, out val);
+                // Les matériaux translucides sont des aides visuelles (aperçu, contour) : leur couleur vive est voulue.
+                if (c.a >= 1f && sat > SaturationMax && val > 0.5f)
+                {
+                    Color adouci = Color.HSVToRGB(h, SaturationMax, Mathf.Min(val, 0.85f));
+                    adouci.a = c.a;
+                    journal.AppendLine("  " + m.name + " : " + c + " -> " + adouci);
+                    m.color = adouci;
+                    adoucis++;
+                    change = true;
+                }
+            }
+            if (change) EditorUtility.SetDirty(m);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("Matériaux : " + materiaux.Count + " examinés, " + mats + " rendus mats, " + adoucis + " couleurs adoucies.\n" + journal);
+    }
+
     /// <summary>Enchaîne l'éclaircissage du décor et la préparation de la scène (pour la ligne de commande).</summary>
     public static void ToutPreparer()
     {

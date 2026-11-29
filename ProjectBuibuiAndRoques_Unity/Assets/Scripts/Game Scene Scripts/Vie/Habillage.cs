@@ -16,14 +16,14 @@ public static class Habillage
     /// <summary>Couleur de la parcelle selon la famille du bâtiment.</summary>
     public static Color CouleurParcelle(Amenagement a)
     {
-        if (a is Logement) return new Color(0.78f, 0.76f, 0.70f);                                   // trottoir clair
+        if (a is Logement) return new Color(0.66f, 0.65f, 0.61f);                                   // trottoir
         if (a is Primaire) return new Color(0.55f, 0.66f, 0.36f);                                   // herbe de prairie
         if (a is Usine || a is CompagnieElectricite || a is CompagnieEau) return new Color(0.50f, 0.52f, 0.56f);  // bitume
         if (a is CompagnieTransport) return new Color(0.44f, 0.46f, 0.50f);
-        if (a is Commercant || a is Bureau) return new Color(0.70f, 0.72f, 0.76f);                  // dalle grise
-        if (a is Culture) return new Color(0.82f, 0.74f, 0.62f);                                    // pierre chaude
-        if (a is Tourisme) return new Color(0.62f, 0.76f, 0.50f);                                   // pelouse
-        if (a is BatimentAdministratif) return new Color(0.88f, 0.86f, 0.82f);                      // pierre blanche
+        if (a is Commercant || a is Bureau) return new Color(0.60f, 0.62f, 0.67f);                  // dalle grise
+        if (a is Culture) return new Color(0.74f, 0.66f, 0.54f);                                    // pierre chaude
+        if (a is Tourisme) return new Color(0.50f, 0.68f, 0.40f);                                   // pelouse
+        if (a is BatimentAdministratif) return new Color(0.76f, 0.74f, 0.70f);                      // pierre blanche
         return new Color(0.7f, 0.7f, 0.7f);
     }
 

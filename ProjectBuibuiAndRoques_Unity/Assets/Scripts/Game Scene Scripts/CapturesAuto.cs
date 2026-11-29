@@ -220,14 +220,13 @@ public class CapturesAuto : MonoBehaviour
         v.Argent = 1000000000f;
         FindObjectOfType<MouseRayCast>().enabled = false;
 
-        int x = 2, y = 2, hauteurRangee = 0, vue = 1;
-        int debutRangee = y;
+        int x = 2, y = 2, hauteurRangee = 0;
         System.Text.StringBuilder plan = new System.Text.StringBuilder();
+        System.Collections.Generic.List<Amenagement> poses = new System.Collections.Generic.List<Amenagement>();
         foreach (string nom in ProjectRoquesAndBuiBui.Catalogue.Noms)
         {
             if (nom == "Route") continue;
             Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
-            if (a.Taille > 10) continue;   // le stade et le château ont leur propre vue plus bas
             if (x + a.Taille > 44)
             {
                 x = 2;
@@ -238,26 +237,49 @@ public class CapturesAuto : MonoBehaviour
             a.PosY = y;
             if (v.PlacerUnAmenagement(a))
             {
-                plan.AppendLine(nom + " : case " + x + "," + y + " taille " + a.Taille);
+                poses.Add(a);
                 x += a.Taille + 1;
                 hauteurRangee = Mathf.Max(hauteurRangee, a.Taille);
             }
         }
-        int finRangees = y + hauteurRangee;
         SavesManager.PopulateMap(v);
-        File.WriteAllText(Path.Combine(dossier, "plan.txt"), plan.ToString());
         yield return new WaitForSecondsRealtime(1f);
 
-        // Vues plongeantes par bandes, puis une vue d'ensemble
-        for (int bande = debutRangee; bande < finRangees; bande += 14)
-        {
-            Viser(new Vector3(230f, 190f, bande * 10f - 60f), new Vector3(52f, 0f, 0f));
-            yield return new WaitForSecondsRealtime(0.5f);
-            yield return Capturer("catalogue-" + vue++);
-        }
+        // Vue d'ensemble avec l'interface, puis vues rapprochées sans elle : quelques bâtiments voisins par image.
         Viser(new Vector3(230f, 420f, -120f), new Vector3(50f, 0f, 0f));
         yield return new WaitForSecondsRealtime(0.5f);
         yield return Capturer("catalogue-ensemble");
+        InterfaceJeu.Instance.Racine.gameObject.SetActive(false);
+
+        int vue = 1;
+        int debut = 0;
+        while (debut < poses.Count)
+        {
+            // On regroupe les bâtiments d'une même rangée tant que le groupe reste assez étroit pour être vu de près.
+            int fin = debut;
+            while (fin + 1 < poses.Count && poses[fin + 1].PosY == poses[debut].PosY
+                && (poses[fin + 1].PosX + poses[fin + 1].Taille - poses[debut].PosX) * 10f <= 150f) fin++;
+            float gauche = poses[debut].PosX * 10f;
+            float droite = (poses[fin].PosX + poses[fin].Taille) * 10f;
+            int profondeur = 0;
+            string noms = "";
+            for (int i = debut; i <= fin; i++)
+            {
+                profondeur = Mathf.Max(profondeur, poses[i].Taille);
+                noms += (noms == "" ? "" : " | ") + poses[i].Nom.Trim() + " (" + poses[i].Taille + ")";
+            }
+            float largeur = Mathf.Max(droite - gauche, profondeur * 10f);
+            float hauteur = Mathf.Max(55f, largeur * 0.62f);
+            float centreZ = poses[debut].PosY * 10f + profondeur * 5f;
+            Viser(new Vector3((gauche + droite) / 2f, hauteur, centreZ - hauteur * 0.84f), new Vector3(50f, 0f, 0f));
+            yield return new WaitForSecondsRealtime(0.3f);
+            string nomVue = "pres-" + vue.ToString("00");
+            yield return Capturer(nomVue);
+            plan.AppendLine(nomVue + " : " + noms);
+            vue++;
+            debut = fin + 1;
+        }
+        File.WriteAllText(Path.Combine(dossier, "plan.txt"), plan.ToString());
     }
 }
 #endif

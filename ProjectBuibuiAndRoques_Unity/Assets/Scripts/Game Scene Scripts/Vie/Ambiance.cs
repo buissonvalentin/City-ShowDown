@@ -47,9 +47,11 @@ public class Ambiance : MonoBehaviour
             if (l.type == LightType.Directional) soleil = l;
         if (soleil != null) RenderSettings.sun = soleil;
 
-        // Les ombres s'arrêtaient à quelques dizaines de mètres de la caméra : la ville paraissait plate.
-        QualitySettings.shadowDistance = Mathf.Max(QualitySettings.shadowDistance, 500f);
+        // Ombres : la meilleure définition disponible ; leur portée suit ensuite l'altitude de la caméra (voir Update).
+        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+        QualitySettings.shadowProjection = ShadowProjection.StableFit;
         if (QualitySettings.shadowCascades < 4) QualitySettings.shadowCascades = 4;
+        HabillerLeSol();
 
         frequence = AudioSettings.outputSampleRate;
         source = gameObject.AddComponent<AudioSource>();
@@ -66,8 +68,52 @@ public class Ambiance : MonoBehaviour
         if (ville != null && !ville.JeuEnPause) heure = Mathf.Repeat(heure + Time.deltaTime / DureeJournee, 1f);
         AppliquerLumiere();
 
+        // Vue rapprochée : ombres courtes et nettes. Vue d'ensemble : ombres lointaines, plus floues.
+        if (Camera.main != null)
+            QualitySettings.shadowDistance = Mathf.Clamp(Camera.main.transform.position.y * 3.2f, 140f, 700f);
+
         niveauVille = ville != null ? Mathf.Clamp01(ville.Population / 4000f) : 0f;
         volume = manager != null ? manager.Settings.noiseVolume / 100f : 0.5f;
+    }
+
+    /// <summary>
+    /// Donne au terrain, vert uni à l'origine, de légères nuances et un quadrillage discret aux dimensions
+    /// des cases : la carte paraît moins plate et les emplacements se lisent mieux.
+    /// </summary>
+    void HabillerLeSol()
+    {
+        Transform terrain = transform.parent.Find("Terrain");
+        MeshRenderer rendu = terrain != null ? terrain.GetComponent<MeshRenderer>() : null;
+        if (rendu == null) return;
+
+        const int taille = 256;        // une tuile couvre 4 cases de côté
+        const int casesParTuile = 4;
+        Texture2D tex = new Texture2D(taille, taille, TextureFormat.RGB24, true);
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.filterMode = FilterMode.Trilinear;
+        tex.anisoLevel = 8;
+        Color32[] pixels = new Color32[taille * taille];
+        int pas = taille / casesParTuile;
+        for (int y = 0; y < taille; y++)
+            for (int x = 0; x < taille; x++)
+            {
+                // Nuances douces qui se raccordent d'une tuile à l'autre (sinus de périodes entières).
+                float u = x / (float)taille * 6.2832f, w = y / (float)taille * 6.2832f;
+                float nuance = 0.5f + 0.25f * Mathf.Sin(u + 1.3f * Mathf.Sin(w)) + 0.25f * Mathf.Sin(2f * w + Mathf.Cos(u * 2f));
+                float clarte = 0.90f + 0.08f * nuance;
+                // Trait d'un pixel au bord de chaque case.
+                if (x % pas == 0 || y % pas == 0) clarte -= 0.06f;
+                byte c = (byte)(Mathf.Clamp01(clarte) * 255f);
+                pixels[y * taille + x] = new Color32(c, c, c, 255);
+            }
+        tex.SetPixels32(pixels);
+        tex.Apply(true);
+
+        Material sol = rendu.material;   // copie propre à cette partie : le matériau du projet n'est pas modifié
+        sol.mainTexture = tex;
+        float tuiles = Equilibrage.TailleCarte / (float)casesParTuile;
+        sol.mainTextureScale = new Vector2(tuiles, tuiles);
+        if (sol.HasProperty("_Glossiness")) sol.SetFloat("_Glossiness", 0f);
     }
 
     void AppliquerLumiere()

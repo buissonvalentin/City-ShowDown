@@ -39,17 +39,48 @@ public static class Placement
     public static void Poser(GameObject modele, Amenagement a)
     {
         Transform t = modele.transform;
-        t.rotation = Quaternion.Euler(a.Rotation);
         Vector3 cible = CentreEmprise(a, HauteurModeles);
         if (a is Route)
         {
+            t.rotation = Quaternion.Euler(a.Rotation);
             t.position = cible;
             return;
         }
+        AjusterEchelle(modele, a);
+        t.rotation = Quaternion.Euler(a.Rotation);
         t.position = cible;
         Bounds volume;
         if (!Volume(modele, out volume)) return;
         t.position += new Vector3(cible.x - volume.center.x, 0f, cible.z - volume.center.z);
+    }
+
+    /// <summary>Part de l'emprise qu'un modèle doit occuper au plus, et en dessous de laquelle il est agrandi.</summary>
+    public const float OccupationMax = 0.98f;
+    public const float OccupationMin = 0.70f;
+    public const float OccupationVisee = 0.86f;
+    /// <summary>Un modèle très petit n'est pas agrandi au-delà de ce facteur : il deviendrait disproportionné en hauteur.</summary>
+    public const float AgrandissementMax = 1.4f;
+
+    /// <summary>
+    /// Les modèles viennent de plusieurs packs et n'ont pas tous été dessinés à la taille de leur emprise :
+    /// celui qui déborde est réduit pour tenir dedans, celui qui flotte au milieu est agrandi. Fait une seule fois par modèle.
+    /// </summary>
+    public static void AjusterEchelle(GameObject modele, Amenagement a)
+    {
+        if (modele.GetComponent<EchelleAjustee>() != null) return;
+        EchelleAjustee marque = modele.AddComponent<EchelleAjustee>();
+        Transform t = modele.transform;
+        t.rotation = Quaternion.identity;
+        Bounds volume;
+        if (!Volume(modele, out volume)) return;
+        float cote = a.Taille * TailleCase;
+        float occupation = Mathf.Max(volume.size.x, volume.size.z) / cote;
+        if (occupation <= 0f) return;
+        float facteur = 1f;
+        if (occupation > OccupationMax) facteur = OccupationMax / occupation;
+        else if (occupation < OccupationMin) facteur = Mathf.Min(AgrandissementMax, OccupationVisee / occupation);
+        marque.facteur = facteur;
+        if (facteur != 1f) t.localScale *= facteur;
     }
 
     /// <summary>Volume englobant les maillages d'un modèle (les particules et les dalles d'aide sont ignorées).</summary>
@@ -112,6 +143,12 @@ public static class Placement
         go.AddComponent<HorsVolume>();
         return go.AddComponent<DalleAuSol>();
     }
+}
+
+/// <summary>Marque un modèle dont l'échelle a déjà été ajustée à son emprise, et garde le facteur appliqué.</summary>
+public class EchelleAjustee : MonoBehaviour
+{
+    public float facteur = 1f;
 }
 
 /// <summary>Marque les objets d'habillage (dalles, parcelles) qui ne comptent pas dans le volume d'un modèle.</summary>
