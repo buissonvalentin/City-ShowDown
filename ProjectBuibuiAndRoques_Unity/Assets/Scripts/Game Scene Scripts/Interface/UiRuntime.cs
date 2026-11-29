@@ -35,9 +35,8 @@ public static class UiRuntime
     static Sprite cercle, papier, hachures;
 
     /// <summary>
-    /// Police du jeu : une machine à écrire. Elle vient des polices du système (Courier New sous Windows) ;
-    /// à défaut, on retombe sur la police fournie avec le projet. À remplacer par une police embarquée
-    /// avant une sortie, pour un rendu identique partout.
+    /// Police du jeu : une machine à écrire, Special Elite (licence Apache 2.0), embarquée dans
+    /// Assets/Resources/Polices. À défaut, une police à chasse fixe du système.
     /// </summary>
     public static Font Police
     {
@@ -45,25 +44,26 @@ public static class UiRuntime
         {
             if (police == null)
             {
-                police = Font.CreateDynamicFontFromOSFont(new[] { "Courier New", "Consolas", "Lucida Console", "Courier" }, 18);
-                if (police == null)
-                {
-                    BanqueInterface banque = BanqueInterface.Instance;
-                    police = banque != null && banque.police != null ? banque.police : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                }
+                police = Resources.Load<Font>("Polices/SpecialElite-Regular");
+                if (police == null) police = Font.CreateDynamicFontFromOSFont(new[] { "Courier New", "Consolas", "Lucida Console", "Courier" }, 18);
+                if (police == null) police = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             }
             return police;
         }
     }
 
-    /// <summary>Écriture manuscrite pour les annotations (alertes, messages, titres du tutoriel).</summary>
+    /// <summary>
+    /// Écriture manuscrite pour les annotations (alertes, messages, titres du tutoriel) : Kalam
+    /// (licence OFL), embarquée elle aussi. À défaut, une police manuscrite du système.
+    /// </summary>
     public static Font PoliceManuscrite
     {
         get
         {
             if (policeManuscrite == null)
             {
-                policeManuscrite = Font.CreateDynamicFontFromOSFont(new[] { "Segoe Print", "Ink Free", "Bradley Hand ITC", "Comic Sans MS" }, 18);
+                policeManuscrite = Resources.Load<Font>("Polices/Kalam-Regular");
+                if (policeManuscrite == null) policeManuscrite = Font.CreateDynamicFontFromOSFont(new[] { "Segoe Print", "Ink Free", "Bradley Hand ITC", "Comic Sans MS" }, 18);
                 if (policeManuscrite == null) policeManuscrite = Police;
             }
             return policeManuscrite;
@@ -242,8 +242,8 @@ public static class UiRuntime
         RectTransform rt = CreerVide(parent, nom);
         Text texte = rt.gameObject.AddComponent<Text>();
         texte.font = Police;
-        // En gras : le trait fin de la machine à écrire se lit mal sur le décor.
-        texte.fontStyle = FontStyle.Bold;
+        // Pas de gras : Special Elite a déjà un trait appuyé, le gras simulé l'empâte en petit corps.
+        texte.fontStyle = FontStyle.Normal;
         texte.fontSize = taille;
         texte.alignment = alignement;
         texte.color = couleur;
@@ -389,7 +389,7 @@ public static class UiRuntime
         foreach (Text t in racine.GetComponentsInChildren<Text>(true))
         {
             t.font = Police;
-            t.fontStyle = FontStyle.Bold;
+            t.fontStyle = FontStyle.Normal;
             t.color = Clair;
             // Le titre du jeu, posé sur le dessin de fond : à la main.
             if (t.name == "Title" && t.transform.parent == racine) t.font = PoliceManuscrite;

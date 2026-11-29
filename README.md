@@ -43,7 +43,7 @@ Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer u
 
 ## Style
 
-L'interface est un carnet de croquis : pages de papier, traits de crayon, machine à écrire, annotations manuscrites au crayon rouge (thème dans `UiRuntime.cs`). Le décor 3D est étalonné dans les mêmes tons par un filtre sur la caméra (`Etalonnage.cs`). Les polices viennent pour l'instant du système (Courier New, Segoe Print) : à remplacer par des polices embarquées avant une sortie.
+L'interface est un carnet de croquis : pages de papier, traits de crayon, machine à écrire, annotations manuscrites au crayon rouge (thème dans `UiRuntime.cs`). Le décor 3D est étalonné dans les mêmes tons par un filtre sur la caméra (`Etalonnage.cs`). Les polices sont embarquées dans `Assets/Resources/Polices`, avec leur licence à côté : Special Elite (machine à écrire, Apache 2.0) et Kalam (manuscrite, OFL). Les polices du système (Courier New, Segoe Print) ne servent plus que de secours.
 
 ## Tests et équilibrage
 
