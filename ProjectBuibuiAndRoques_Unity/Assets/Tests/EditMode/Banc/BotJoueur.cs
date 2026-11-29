@@ -21,6 +21,8 @@ namespace CityShowdown.Tests.Banc
         public bool GerePollution = false;
         /// <summary>Points d'impôt ajoutés aux taux de départ des trois classes.</summary>
         public float SupplementImpots = 0f;
+        /// <summary>Construit aussi les services : marché couvert, médiathèque, station d'épuration, hôtel, hôpital, gare routière, banque.</summary>
+        public bool ConstruitServices = false;
         /// <summary>Ne construit rien du tout.</summary>
         public bool Inactif = false;
 
@@ -29,6 +31,8 @@ namespace CityShowdown.Tests.Banc
         public static ProfilBot Moyen() { return new ProfilBot { Nom = "Joueur moyen", ClicsParTour = 3, RegleProduction = false }; }
         public static ProfilBot Bon() { return new ProfilBot { Nom = "Bon joueur", ClicsParTour = 5, UtiliseBonus = true, GerePollution = true }; }
         public static ProfilBot Expert() { return new ProfilBot { Nom = "Expert", ClicsParTour = 8, UtiliseBonus = true, UtiliseLois = true, GerePollution = true, SupplementImpots = 2f }; }
+        public static ProfilBot ExpertServices() { ProfilBot p = Expert(); p.Nom = "Expert avec services"; p.ConstruitServices = true; return p; }
+        public static ProfilBot BonServices() { ProfilBot p = Bon(); p.Nom = "Bon joueur avec services"; p.ConstruitServices = true; return p; }
         public static ProfilBot ImpotsPlus5() { return new ProfilBot { Nom = "Impôts +5 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 5f }; }
         public static ProfilBot Fiscaliste() { return new ProfilBot { Nom = "Impôts +10 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 10f }; }
         public static ProfilBot SansServices() { return new ProfilBot { Nom = "Sans culture ni tourisme", ClicsParTour = 5, UtiliseBonus = true, ConstruitCulture = false, ConstruitTourisme = false }; }
@@ -215,6 +219,13 @@ namespace CityShowdown.Tests.Banc
             if (postesAises < v.CapaciteLogementAisee)
                 return Construire(v.Argent > 5000000f ? "Moyen Bureau" : "Petit Bureau");
 
+            // 3 bis. Les services, un par un, quand la ville a la taille et la caisse pour eux
+            if (profil.ConstruitServices)
+            {
+                string service = ServiceAConstruire();
+                if (service != null) return Construire(service);
+            }
+
             // 4. Culture et tourisme proportionnés à la ville
             if (profil.ConstruitCulture)
             {
@@ -235,6 +246,25 @@ namespace CityShowdown.Tests.Banc
                 return ConstruireLogement();
 
             return false;
+        }
+
+        static readonly string[] services = { "Marché couvert", "Médiathèque", "Station d'épuration", "Hôtel", "Hôpital", "Gare routière", "Banque" };
+        static readonly int[] populationPourService = { 300, 500, 600, 800, 1000, 1200, 1000 };
+
+        /// <summary>Premier service que la ville n'a pas encore, si elle est assez grande et garde un million de côté après l'achat.</summary>
+        string ServiceAConstruire()
+        {
+            for (int i = 0; i < services.Length; i++)
+            {
+                if (v.Population < populationPourService[i]) continue;
+                bool present = false;
+                foreach (Amenagement a in v.Amenagements)
+                    if (a.Nom == services[i]) { present = true; break; }
+                if (present) continue;
+                if (v.Argent < Catalogue.Creer(services[i]).Prix + 1000000f) continue;
+                return services[i];
+            }
+            return null;
         }
 
         bool ConstruireLogement()

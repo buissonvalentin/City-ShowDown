@@ -138,7 +138,8 @@ namespace ProjectRoquesAndBuiBui
             {
                 case TypeEvenement.Canicule:
                     evenement.Nom = "Canicule";
-                    evenement.Description = "La demande en eau augmente de " + Math.Round((Equilibrage.EauPendantCanicule - 1f) * 100f) + " %.";
+                    evenement.Description = "La demande en eau augmente de " + Math.Round((Equilibrage.EauPendantCanicule - 1f) * 100f) + " %. "
+                        + (AUnHopital ? "L'hôpital prend en charge les plus fragiles : le moral tient." : "Sans hôpital, le moral baisse tant qu'elle dure.");
                     evenement.ToursRestants = 4;
                     break;
                 case TypeEvenement.Greve:
@@ -173,7 +174,8 @@ namespace ProjectRoquesAndBuiBui
                 default:
                     evenement.Type = TypeEvenement.Festival;
                     evenement.Nom = "Festival";
-                    evenement.Description = "La ville fait parler d'elle : attractivité +" + Equilibrage.AttractiviteFestival + " pendant 4 mois.";
+                    evenement.Description = "La ville fait parler d'elle : attractivité +" + AttractiviteDuFestival + " pendant 4 mois."
+                        + (AUnHotel ? "" : " Avec un hôtel, les visiteurs resteraient plus longtemps.");
                     evenement.ToursRestants = 4;
                     break;
             }
@@ -186,8 +188,10 @@ namespace ProjectRoquesAndBuiBui
             if (bonheur >= Equilibrage.BonheurPourVisite && pollution < Equilibrage.PollutionMaxPourVisite)
             {
                 float prime = Equilibrage.PrimeVisiteFixe + population * Equilibrage.PrimeVisiteParHabitant;
+                bool logee = AUnHotel;
+                if (logee) prime *= Equilibrage.PrimeVisiteAvecHotel;
                 argent += prime;
-                Annoncer("La délégation repart conquise : prime de " + Texte.Nombre(prime) + ".");
+                Annoncer("La délégation repart conquise" + (logee ? ", et bien logée à l'hôtel" : "") + " : prime de " + Texte.Nombre(prime) + ".");
             }
             else Annoncer("La délégation repart déçue : pas de prime cette fois.");
         }

@@ -17,6 +17,12 @@ public static class Habillage
     public static Color CouleurParcelle(Amenagement a)
     {
         if (a is Logement) return new Color(0.66f, 0.65f, 0.61f);                                   // trottoir
+        if (a is FermeSolaire) return new Color(0.50f, 0.64f, 0.38f);                               // prairie fauchée
+        if (a is Hotel) return new Color(0.72f, 0.68f, 0.60f);                                      // terrasse
+        if (a is MarcheCouvert || a is Mediatheque) return new Color(0.70f, 0.66f, 0.60f);          // place pavée
+        if (a is Hopital || a is Banque) return new Color(0.74f, 0.73f, 0.70f);                     // parvis clair
+        if (a is GareRoutiere) return new Color(0.42f, 0.43f, 0.47f);                               // gare : bitume
+        if (a is StationEpuration) return new Color(0.56f, 0.57f, 0.58f);
         if (a is Primaire) return new Color(0.55f, 0.66f, 0.36f);                                   // herbe de prairie
         if (a is Usine || a is CompagnieElectricite || a is CompagnieEau) return new Color(0.50f, 0.52f, 0.56f);  // bitume
         if (a is CompagnieTransport) return new Color(0.44f, 0.46f, 0.50f);

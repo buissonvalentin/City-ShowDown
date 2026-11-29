@@ -100,6 +100,19 @@ namespace CityShowdown.Tests.Banc
         }
 
         [Test]
+        public void LesServicesAidentSansDevenirIncontournables()
+        {
+            // Hôpital, hôtel, gare, banque... : un plus pour qui les construit, pas une recette qui écrase le reste.
+            foreach (bool expert in new[] { false, true })
+            {
+                int sans = Classique(expert ? ProfilBot.Expert() : ProfilBot.Bon()).Score.Total;
+                int avec = Classique(expert ? ProfilBot.ExpertServices() : ProfilBot.BonServices()).Score.Total;
+                Assert.Greater(avec, sans * 0.97f, "les services ne doivent pas coûter plus qu'ils n'apportent");
+                Assert.Less(avec, sans * 1.20f, "les services ne doivent pas valoir plus d'un cinquième du score");
+            }
+        }
+
+        [Test]
         public void LAusteriteEstPlusDureQueLaPartieClassique()
         {
             ProfilBot profil = ProfilBot.Bon();

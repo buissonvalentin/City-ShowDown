@@ -735,7 +735,8 @@ public partial class InterfaceJeu : MonoBehaviour
         familleOuverte = famille;
         RectTransform fond = reperes["Plateau:" + famille];
         fond.gameObject.SetActive(true);
-        float largeur = Mathf.Min(1700f, contenu.childCount * 178f + 14f);
+        // Dix cartes tiennent sur la largeur de référence (1920) ; au-delà, le plateau défile à la molette.
+        float largeur = Mathf.Min(1880f, contenu.childCount * 178f + 14f);
         fond.sizeDelta = new Vector2(largeur, 196);
     }
 

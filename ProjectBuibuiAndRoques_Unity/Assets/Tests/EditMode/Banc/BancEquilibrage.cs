@@ -26,6 +26,8 @@ namespace CityShowdown.Tests.Banc
                 ProfilBot.Moyen(),
                 ProfilBot.Bon(),
                 ProfilBot.Expert(),
+                ProfilBot.BonServices(),
+                ProfilBot.ExpertServices(),
                 ProfilBot.ImpotsPlus5(),
                 ProfilBot.Fiscaliste(),
                 ProfilBot.SansServices(),

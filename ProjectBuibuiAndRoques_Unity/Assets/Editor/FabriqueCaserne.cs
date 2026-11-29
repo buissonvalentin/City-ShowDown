@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using System.IO;
 using UnityEditor;
 using UnityEngine;
+using static Atelier;
 
 /// <summary>
-/// Construit le modèle 3D de la caserne de pompiers, entièrement par le code : des boîtes, un toit en
-/// pyramide et quelques cylindres, rangés dans un maillage par matériau. Le résultat est un prefab
+/// Construit le modèle 3D de la caserne de pompiers, entièrement par le code, avec les formes de
+/// l'<see cref="Atelier"/> : des boîtes, un toit en pyramide et quelques cylindres. Le résultat est un prefab
 /// ordinaire (Assets/Prefabs/Tertiaire/Administratif/Caserne.prefab), utilisé comme les autres.
 /// Relancer l'outil réécrit maillages, matériaux et prefab sans changer leurs identifiants.
 /// Le camion garé dans la cour est celui du pack de véhicules.
@@ -16,14 +16,6 @@ public static class FabriqueCaserne
     const string CheminPrefab = "Assets/Prefabs/Tertiaire/Administratif/Caserne.prefab";
     const string CheminCamion = "Assets/Prefabs/Vehicules/Voitures/SPW_Vehicle_Land_Fire Truck.prefab";
     public const string Nom = "Caserne de pompiers";
-
-    class Piece
-    {
-        public readonly List<Vector3> sommets = new List<Vector3>();
-        public readonly List<int> triangles = new List<int>();
-    }
-
-    static readonly Dictionary<string, Piece> pieces = new Dictionary<string, Piece>();
 
     static readonly Dictionary<string, Color> couleurs = new Dictionary<string, Color>
     {
@@ -38,82 +30,6 @@ public static class FabriqueCaserne
         { "Rouge", new Color(0.80f, 0.16f, 0.13f) },
         { "Jaune", new Color(0.88f, 0.74f, 0.26f) },
     };
-
-    #region Formes
-
-    static Piece Dans(string materiau)
-    {
-        Piece p;
-        if (!pieces.TryGetValue(materiau, out p)) pieces[materiau] = p = new Piece();
-        return p;
-    }
-
-    /// <summary>Face à quatre coins, visible du côté indiqué ; les sommets ne sont pas partagés, pour des arêtes franches.</summary>
-    static void Face(string materiau, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 dehors)
-    {
-        Piece p = Dans(materiau);
-        if (Vector3.Dot(Vector3.Cross(b - a, c - a), dehors) < 0f) { Vector3 t = b; b = d; d = t; }
-        int i = p.sommets.Count;
-        p.sommets.AddRange(new[] { a, b, c, d });
-        p.triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
-    }
-
-    static void Triangle(string materiau, Vector3 a, Vector3 b, Vector3 c, Vector3 dehors)
-    {
-        Piece p = Dans(materiau);
-        if (Vector3.Dot(Vector3.Cross(b - a, c - a), dehors) < 0f) { Vector3 t = b; b = c; c = t; }
-        int i = p.sommets.Count;
-        p.sommets.AddRange(new[] { a, b, c });
-        p.triangles.AddRange(new[] { i, i + 1, i + 2 });
-    }
-
-    /// <summary>Boîte donnée par son centre et ses dimensions.</summary>
-    static void Boite(string materiau, Vector3 centre, Vector3 taille)
-    {
-        Vector3 m = centre - taille / 2f, M = centre + taille / 2f;
-        Vector3 a = new Vector3(m.x, m.y, m.z), b = new Vector3(M.x, m.y, m.z), c = new Vector3(M.x, m.y, M.z), d = new Vector3(m.x, m.y, M.z);
-        Vector3 e = new Vector3(m.x, M.y, m.z), f = new Vector3(M.x, M.y, m.z), g = new Vector3(M.x, M.y, M.z), h = new Vector3(m.x, M.y, M.z);
-        Face(materiau, e, f, g, h, Vector3.up);
-        Face(materiau, a, b, c, d, Vector3.down);
-        Face(materiau, a, b, f, e, Vector3.back);
-        Face(materiau, d, c, g, h, Vector3.forward);
-        Face(materiau, a, d, h, e, Vector3.left);
-        Face(materiau, b, c, g, f, Vector3.right);
-    }
-
-    /// <summary>Boîte posée : x et z du centre, y du dessous.</summary>
-    static void Pose(string materiau, float x, float bas, float z, float largeur, float hauteur, float profondeur)
-    {
-        Boite(materiau, new Vector3(x, bas + hauteur / 2f, z), new Vector3(largeur, hauteur, profondeur));
-    }
-
-    /// <summary>Toit à quatre pans sur une base carrée.</summary>
-    static void Pyramide(string materiau, float x, float bas, float z, float cote, float hauteur)
-    {
-        float r = cote / 2f;
-        Vector3 s = new Vector3(x, bas + hauteur, z);
-        Vector3 a = new Vector3(x - r, bas, z - r), b = new Vector3(x + r, bas, z - r), c = new Vector3(x + r, bas, z + r), d = new Vector3(x - r, bas, z + r);
-        Triangle(materiau, a, b, s, new Vector3(0, 1, -1));
-        Triangle(materiau, b, c, s, new Vector3(1, 1, 0));
-        Triangle(materiau, c, d, s, new Vector3(0, 1, 1));
-        Triangle(materiau, d, a, s, new Vector3(-1, 1, 0));
-    }
-
-    /// <summary>Cylindre vertical à pans.</summary>
-    static void Cylindre(string materiau, float x, float bas, float z, float rayon, float hauteur, int pans)
-    {
-        Vector3 centreHaut = new Vector3(x, bas + hauteur, z);
-        for (int i = 0; i < pans; i++)
-        {
-            float a0 = i * Mathf.PI * 2f / pans, a1 = (i + 1) * Mathf.PI * 2f / pans;
-            Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
-            Vector3 p0 = new Vector3(x, bas, z) + d0 * rayon, p1 = new Vector3(x, bas, z) + d1 * rayon;
-            Face(materiau, p0, p1, p1 + Vector3.up * hauteur, p0 + Vector3.up * hauteur, d0 + d1);
-            Triangle(materiau, p0 + Vector3.up * hauteur, p1 + Vector3.up * hauteur, centreHaut, Vector3.up);
-        }
-    }
-
-    #endregion
 
     /// <summary>
     /// Le dessin de la caserne. L'emprise fait 20 × 20 (deux cases de côté), centrée sur l'origine ;
@@ -191,39 +107,6 @@ public static class FabriqueCaserne
         Pose("Pierre", -8.3f, sol, -4.7f, 0.3f, 0.9f, 7f);
     }
 
-    static Material Materiau(string nom, Color couleur)
-    {
-        string chemin = Dossier + "/" + nom + ".mat";
-        Material m = AssetDatabase.LoadAssetAtPath<Material>(chemin);
-        if (m == null)
-        {
-            m = new Material(Shader.Find("Standard"));
-            AssetDatabase.CreateAsset(m, chemin);
-        }
-        m.color = couleur;
-        m.SetFloat("_Glossiness", nom == "Vitre" ? 0.45f : 0.05f);
-        m.SetFloat("_Metallic", 0f);
-        EditorUtility.SetDirty(m);
-        return m;
-    }
-
-    static Mesh Maillage(string nom, Piece piece)
-    {
-        string chemin = Dossier + "/" + nom + ".asset";
-        Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(chemin);
-        bool nouveau = mesh == null;
-        if (nouveau) mesh = new Mesh();
-        mesh.Clear();
-        mesh.name = nom;
-        mesh.SetVertices(piece.sommets);
-        mesh.SetTriangles(piece.triangles, 0);
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        if (nouveau) AssetDatabase.CreateAsset(mesh, chemin);
-        else EditorUtility.SetDirty(mesh);
-        return mesh;
-    }
-
     /// <summary>Gare le camion du pack dans la travée du milieu, le nez vers la rue, ramené à une longueur donnée.</summary>
     static void GarerLeCamion(Transform racine)
     {
@@ -253,37 +136,11 @@ public static class FabriqueCaserne
     [MenuItem("City ShowDown/Construire le modèle de la caserne")]
     public static void Construire()
     {
-        Directory.CreateDirectory(Dossier);
-        Directory.CreateDirectory(Path.GetDirectoryName(CheminPrefab));
-        AssetDatabase.Refresh();
-
-        pieces.Clear();
+        Commencer();
         Dessiner();
-
-        GameObject racine = new GameObject("Caserne");
-        int sommets = 0;
-        foreach (KeyValuePair<string, Piece> paire in pieces)
-        {
-            GameObject go = new GameObject(paire.Key);
-            go.transform.SetParent(racine.transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = Maillage(paire.Key, paire.Value);
-            go.AddComponent<MeshRenderer>().sharedMaterial = Materiau(paire.Key, couleurs[paire.Key]);
-            sommets += paire.Value.sommets.Count;
-        }
+        int sommets;
+        GameObject racine = Assembler("Caserne", Dossier, Dossier, couleurs, out sommets);
         GarerLeCamion(racine.transform);
-
-        // Les chiffres viennent du catalogue, retrouvé par le nom ; la taille doit seulement concorder.
-        AmenagementPrefab lien = racine.AddComponent<AmenagementPrefab>();
-        lien.nom = Nom;
-        lien.taille = 2;
-        lien.niveau = 1;
-        lien.type = Type.BatimentAdministartif;
-
-        Bounds volume;
-        Placement.Volume(racine, out volume);
-        PrefabUtility.SaveAsPrefabAsset(racine, CheminPrefab);
-        Object.DestroyImmediate(racine);
-        AssetDatabase.SaveAssets();
-        Debug.Log("Caserne construite : " + pieces.Count + " maillages, " + sommets + " sommets, volume " + volume.size + " centre " + volume.center);
+        Enregistrer(racine, CheminPrefab, Nom, 2, 1, Type.BatimentAdministartif, sommets);
     }
 }

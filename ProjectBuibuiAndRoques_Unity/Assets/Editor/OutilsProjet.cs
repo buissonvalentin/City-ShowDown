@@ -149,6 +149,14 @@ public static class OutilsProjet
         { "Assets/Prefabs/Tertiaire/Tourisme/Chateau.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Tourisme/Chateau.png" },
         { "Assets/Prefabs/Tertiaire/Administratif/Mairie.prefab", "Assets/Images/PhotoBatiment/Tertiaire/Administratif/Mairie.png" },
         { "Assets/Prefabs/Tertiaire/Administratif/Caserne.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Administratif/Hopital.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Administratif/GareRoutiere.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Administratif/Banque.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Administratif/StationEpuration.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/Hotel.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Culture/Mediatheque.prefab", "" },
+        { "Assets/Prefabs/Secondaire/Commerce/MarcheCouvert.prefab", "" },
+        { "Assets/Prefabs/Secondaire/CompagnieElectricite/FermeSolaire.prefab", "" },
     };
 
     /// <summary>Éléments de l'interface de 2019, remplacés par celle construite par le code (InterfaceJeu).</summary>

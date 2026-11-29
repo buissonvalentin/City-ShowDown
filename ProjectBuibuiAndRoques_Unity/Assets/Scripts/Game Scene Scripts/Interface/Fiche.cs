@@ -16,7 +16,7 @@ public static class Fiche
     {
         if (a is Route) return "Routes";
         if (a is Logement) return "Logements";
-        if (a is Primaire || a is CompagnieEau || a is CompagnieElectricite) return "Ressources";
+        if (a is Primaire || a is CompagnieEau || a is CompagnieElectricite || a is StationEpuration) return "Ressources";
         if (a is Usine || a is Commercant || a is Bureau) return "Emplois";
         if (a is Culture) return "Culture";
         if (a is Tourisme) return "Tourisme";
@@ -33,7 +33,7 @@ public static class Fiche
             case "Emplois": return "<b>Emplois</b>\nUsines, commerces et bureaux donnent du travail et rapportent des impôts. Ils consomment de l'électricité ; les usines consomment aussi de l'eau et polluent.";
             case "Culture": return "<b>Culture</b>\nÉcoles, cinémas, lieux de vie : la culture pèse autant que la nourriture dans le bonheur.";
             case "Tourisme": return "<b>Tourisme</b>\nParcs et monuments rendent la ville attractive et rapportent des recettes. Parcs et forêts absorbent la pollution.";
-            default: return "<b>Services</b>\nLa mairie lève le plafond de " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Les transports ajoutent un peu de bonheur. La caserne de pompiers contient les incendies.";
+            default: return "<b>Services</b>\nLa mairie lève le plafond de " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Les transports ajoutent un peu de bonheur. La caserne contient les incendies, l'hôpital tient les canicules, la gare routière allège les routes, la banque fait travailler la caisse.";
         }
     }
 
@@ -51,7 +51,9 @@ public static class Fiche
         if (a is Bureau) return "Bureau";
         if (a is Culture) return "Culture";
         if (a is Tourisme) return "Tourisme";
-        if (a is BatimentAdministratif || a is Caserne) return "Administration";
+        if (a is StationEpuration) return "Eau";
+        if (a is GareRoutiere) return "Transport";
+        if (a is BatimentAdministratif || a is Caserne || a is Hopital || a is Banque) return "Administration";
         return "";
     }
 
@@ -79,19 +81,27 @@ public static class Fiche
         CompagnieEau eau = a as CompagnieEau;
         if (eau != null) return "Produit jusqu'à " + Texte.Nombre(eau.ProductionMax) + " d'eau, de quoi servir " + Texte.Nombre(eau.ProductionMax / Equilibrage.EauParHabitant) + " habitants.\n" + Emplois(eau.NbrEmployeMaxAise, eau.NbrEmployeMaxMoyenne, eau.NbrEmployeMaxOuvriere) + ".";
         CompagnieElectricite elec = a as CompagnieElectricite;
+        if (elec is FermeSolaire) return "Produit " + Texte.Nombre(elec.ProductionMax) + " d'électricité par tous les temps, sans vent ni équipe à attendre, de quoi servir " + Texte.Nombre(elec.ProductionMax / Equilibrage.EnergieParHabitant) + " habitants. Ne pollue pas.\n" + Emplois(elec.NbrEmployeMaxAise, elec.NbrEmployeMaxMoyenne, elec.NbrEmployeMaxOuvriere) + ".";
         if (elec != null) return (elec.Pollution > 0 ? "Produit " + Texte.Nombre(elec.ProductionMax) + " d'électricité à plein effectif (moitié moins sans personnel)" : "Produit de " + Texte.Nombre(elec.ProductionMax * Equilibrage.ProductionEolienneMin) + " à " + Texte.Nombre(elec.ProductionMax) + " d'électricité selon le vent") + ", de quoi servir " + Texte.Nombre(elec.ProductionMax / Equilibrage.EnergieParHabitant) + " habitants.\n" + Emplois(elec.NbrEmployeMaxAise, elec.NbrEmployeMaxMoyenne, elec.NbrEmployeMaxOuvriere) + ".";
         Commercant com = a as Commercant;
+        if (com is MarcheCouvert) return "Débouché des fermes : la nourriture produite en ville se vend " + System.Math.Round(Equilibrage.PrimeDuMarcheSurLaNourriture * 100f) + " % plus cher aux habitants (un seul marché suffit pour cela).\n" + Emplois(com.NbrEmployeMaxAise, com.NbrEmployeMaxMoyenne, com.NbrEmployeMaxOuvriere) + ". C'est aussi un commerce.";
         if (com != null) return Emplois(com.NbrEmployeMaxAise, com.NbrEmployeMaxMoyenne, com.NbrEmployeMaxOuvriere) + ".\nVend aux habitants : la ville touche une part des ventes.";
         Entreprise e = a as Entreprise;
         if (e != null) return Emplois(e.NbrEmployeMaxAise, e.NbrEmployeMaxMoyenne, e.NbrEmployeMaxOuvriere) + ".\nPaie l'impôt sur les entreprises.";
         Bureau b = a as Bureau;
         if (b != null) return b.MaxPlacesDisponible + " places louées à des entreprises : jusqu'à " + (b.MaxPlacesDisponible * Equilibrage.EmploisAisesParPlace) + " emplois aisés et " + (b.MaxPlacesDisponible * Equilibrage.EmploisMoyensParPlace) + " de classe moyenne.\nSe remplit si la ville est heureuse et peu taxée.";
         Culture c = a as Culture;
+        if (c is Mediatheque) return "Culture +" + c.NiveauCulture + " (1 point couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants).\nLa classe moyenne y gagne " + Equilibrage.BonheurMediatheque + " points de bonheur (une seule médiathèque suffit pour cela).";
         if (c != null) return "Culture +" + c.NiveauCulture + " (1 point couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants).";
         Tourisme t = a as Tourisme;
+        if (t is Hotel) return "Attractivité +" + t.ImpactTourisme + " et recettes touristiques.\nFait profiter des événements : un festival donne +" + Equilibrage.AttractiviteFestivalAvecHotel + " d'attractivité au lieu de +" + Equilibrage.AttractiviteFestival + ", une visite officielle réussie rapporte " + System.Math.Round((Equilibrage.PrimeVisiteAvecHotel - 1f) * 100f) + " % de plus.";
         if (t != null) return "Attractivité +" + t.ImpactTourisme + " (1 point couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants) et recettes touristiques.";
         if (a is BatimentAdministratif) return "Sans mairie, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.";
         if (a is Caserne) return "Contient les incendies : " + System.Math.Round((1f - Equilibrage.DegatsIncendieAvecCaserne) * 100f) + " % de dégâts en moins, et le moral ne baisse pas.";
+        if (a is Hopital) return "Santé : +" + Equilibrage.BonheurHopital + " de bonheur pour tous. Pendant une canicule, le moral ne baisse pas (sans hôpital : -" + Equilibrage.MoralPerduCanicule + ").";
+        if (a is GareRoutiere) return "Les cars retirent " + System.Math.Round(Equilibrage.TraficRetireParLaGare * 100f) + " % des véhicules de toutes les routes : moins d'embouteillages.";
+        if (a is Banque) return "Verse chaque mois " + (Equilibrage.TauxInteretBancaire * 100f).ToString("0.##") + " % de la caisse de la ville, dans la limite de " + Texte.Nombre(Equilibrage.InteretsBancairesMax) + ".";
+        if (a is StationEpuration) return "Rend à la ville " + System.Math.Round(Equilibrage.PartDEauRecyclee * 100f) + " % de l'eau consommée, jusqu'à " + Texte.Nombre(Equilibrage.EauRecycleeMaxParStation) + " par station.";
         if (a is CompagnieTransport) return "Transports en commun : jusqu'à +" + Equilibrage.BonheurTransportMax + " de bonheur, et des recettes de billets.";
         if (a is Route) return "Relie les bâtiments à la sortie de la ville.";
         return "";
@@ -148,7 +158,8 @@ public static class Fiche
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append("\n").Append(contreparties);
         if (a is BatimentAdministratif) sb.Append("\nUne seule mairie par ville.");
-        if (a is Caserne) sb.Append("\nUne seule caserne par ville. Elle doit toucher une route.");
+        else if (a is Caserne) sb.Append("\nUne seule caserne par ville. Elle doit toucher une route.");
+        else if (Ville.EstUnique(a)) sb.Append("\nUn seul par ville. Sans route, il ne sert à rien.");
         string zone = Zone(a);
         if (zone != "") sb.Append("\n").Append(zone);
         return sb.ToString();
@@ -191,7 +202,7 @@ public static class Fiche
         {
             Ville ville = GameManager.VilleActive;
             sb.Append("Électricité : ").Append(Texte.Nombre(ville.ProductionReelle(elec))).Append(" sur ").Append(Texte.Nombre(elec.ProductionMax)).Append(" (rendement ").Append(Texte.Pourcent(100f * ville.Rendement(elec))).Append(")\n");
-            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">").Append(elec.Pollution > 0 ? "Le rendement suit le personnel présent." : "Le rendement suit le vent, qui change chaque mois.").Append("</color>\n");
+            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">").Append(elec is FermeSolaire ? "Le soleil ne fait pas défaut : rendement constant." : elec.Pollution > 0 ? "Le rendement suit le personnel présent." : "Le rendement suit le vent, qui change chaque mois.").Append("</color>\n");
         }
         if (com != null)
         {
@@ -205,6 +216,17 @@ public static class Fiche
         if (tr != null) sb.Append("Voyageurs du mois : ").Append(Texte.Nombre(tr.Frequentation)).Append("\n");
         if (a is BatimentAdministratif) sb.Append("Lève le plafond de ").Append(Texte.Nombre(Equilibrage.PopulationMaxSansMairie)).Append(" habitants.\n");
         if (a is Caserne) sb.Append(a.EstConnecte ? "Les pompiers veillent : un incendie sera contenu.\n" : "Sans route, les pompiers ne peuvent pas sortir.\n");
+        if (GameManager.VilleActive != null && a.EstConnecte)
+        {
+            Ville v = GameManager.VilleActive;
+            if (a is Hopital) sb.Append("Santé : +").Append(Equilibrage.BonheurHopital).Append(" de bonheur pour tous. Une canicule ne touchera pas au moral.\n");
+            if (a is Hotel) sb.Append("Les visiteurs ont où dormir : festivals et visites officielles rapportent davantage.\n");
+            if (a is StationEpuration) sb.Append("Eau rendue à la ville ce mois-ci : ").Append(Texte.Nombre(v.EauRecyclee)).Append(" (toutes stations confondues).\n");
+            if (a is MarcheCouvert) sb.Append("La nourriture de la ville se vend ").Append(Texte.Nombre(v.PrixDeLaNourriture)).Append(" au lieu de ").Append(Texte.Nombre(Equilibrage.PrixNourriture)).Append(".\n");
+            if (a is GareRoutiere) sb.Append("Les cars retirent ").Append(System.Math.Round(Equilibrage.TraficRetireParLaGare * 100f)).Append(" % des véhicules des routes.\n");
+            if (a is Mediatheque) sb.Append("La classe moyenne y gagne ").Append(Equilibrage.BonheurMediatheque).Append(" points de bonheur.\n");
+            if (a is Banque) sb.Append("Intérêts du mois : ").Append(Texte.Nombre(v.InteretsBancaires)).Append(" (plafond ").Append(Texte.Nombre(Equilibrage.InteretsBancairesMax)).Append(").\n");
+        }
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append(contreparties).Append("\n");
         if (bat != null) sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Entretien : ").Append(Texte.Nombre(bat.CoutMensuel)).Append(" / mois</color>");

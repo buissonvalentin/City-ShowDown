@@ -177,6 +177,28 @@ namespace ProjectRoquesAndBuiBui
         public const float AttractiviteFestival = 15f;
         public const float PollutionMaxObjectif = 15f;
 
+        // ----- Services -----
+        /// <summary>Points de bonheur apportés à tous par un hôpital relié.</summary>
+        public const float BonheurHopital = 2f;
+        /// <summary>Moral perdu pendant une canicule quand la ville n'a pas d'hôpital.</summary>
+        public const float MoralPerduCanicule = 3f;
+        /// <summary>Attractivité gagnée pendant un festival quand la ville a un hôtel.</summary>
+        public const float AttractiviteFestivalAvecHotel = 25f;
+        /// <summary>Multiplicateur de la prime d'une visite officielle réussie quand la ville a un hôtel.</summary>
+        public const float PrimeVisiteAvecHotel = 1.5f;
+        /// <summary>Part de l'eau consommée que les stations d'épuration rendent à la ville, et plafond par station.</summary>
+        public const float PartDEauRecyclee = 0.2f;
+        public const float EauRecycleeMaxParStation = 3000f;
+        /// <summary>Supplément sur le prix de la nourriture vendue aux habitants quand un marché couvert est relié.</summary>
+        public const float PrimeDuMarcheSurLaNourriture = 0.15f;
+        /// <summary>Part des véhicules que la gare routière retire des routes.</summary>
+        public const float TraficRetireParLaGare = 0.3f;
+        /// <summary>Points de bonheur de la classe moyenne quand une médiathèque est reliée.</summary>
+        public const float BonheurMediatheque = 2f;
+        /// <summary>Intérêt mensuel versé par la banque sur la caisse, et son plafond.</summary>
+        public const float TauxInteretBancaire = 0.0025f;
+        public const float InteretsBancairesMax = 40000f;
+
         // ----- Fin de mandat et améliorations -----
         /// <summary>Part finale de la partie pendant laquelle l'entretien coûte plus cher.</summary>
         public const float PartFinDeMandat = 0.15f;

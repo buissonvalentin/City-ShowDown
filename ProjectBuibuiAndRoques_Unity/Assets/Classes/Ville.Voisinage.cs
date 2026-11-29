@@ -217,9 +217,10 @@ namespace ProjectRoquesAndBuiBui
             // Chaque bâtiment charge les cases de son trajet.
             List<int> departs = new List<int>();
             List<float> trafics = new List<float>();
+            float surLaRoute = PartDuTraficSurLaRoute;
             foreach (Amenagement a in amenagements)
             {
-                float trafic = TraficDe(a);
+                float trafic = TraficDe(a) * surLaRoute;
                 if (trafic <= 0f) continue;
                 int depart = RouteLaPlusProcheDeLaSortie(a, taille);
                 if (depart < 0) continue;

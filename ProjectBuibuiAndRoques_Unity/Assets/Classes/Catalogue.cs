@@ -106,6 +106,17 @@ namespace ProjectRoquesAndBuiBui
             // ----- Secours : coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Caserne de pompiers", () => new Caserne(2000, "Caserne de pompiers", 600000, 2, 1));
 
+            // ----- Services (un seul hôpital, une seule gare, une seule banque) : coût mensuel, nom, prix, taille, niveau -----
+            Ajouter("Hôpital", () => new Hopital(6000, "Hôpital", 1800000, 3, 2));
+            Ajouter("Gare routière", () => new GareRoutiere(4000, "Gare routière", 1200000, 3, 2));
+            Ajouter("Banque", () => new Banque(3000, "Banque", 1200000, 2, 2));
+            Ajouter("Station d'épuration", () => new StationEpuration(3500, "Station d'épuration", 900000, 3, 1));
+            // Hôtel : comme un lieu touristique. Médiathèque : comme un lieu de culture. Marché : comme un commerce. Ferme solaire : comme une centrale.
+            Ajouter("Hôtel", () => new Hotel(3, 3000, "Hôtel", 900000, 3, 2));
+            Ajouter("Médiathèque", () => new Mediatheque(2, 1800, "Médiathèque", 650000, 2, 2));
+            Ajouter("Marché couvert", () => new MarcheCouvert(2, 8, 10, 1500, "Marché couvert", 600000, 2, 1));
+            Ajouter("Ferme solaire", () => new FermeSolaire(300000, 1, 4, 4, 2500, "Ferme solaire", 900000, 4, 1));
+
             // ----- Pollution : ce qui produit beaucoup pour pas cher salit la ville ; parcs et forêts l'assainissent -----
             Pollution("Centrale à Charbon", 30);
             Pollution("Centrale Nucléaire", 5);
@@ -118,6 +129,7 @@ namespace ProjectRoquesAndBuiBui
             Pollution("Station Essence", 4);
             Pollution("Petit parc", -2);
             Pollution("Foret", -6);
+            Pollution("Station d'épuration", -12);
 
             // ----- Paliers : population à atteindre pour débloquer un aménagement -----
             Palier("Avenue", 500);
@@ -141,6 +153,14 @@ namespace ProjectRoquesAndBuiBui
             Palier("Cinéma", 300);
             Palier("Centre 2C Minaire", 500);
             Palier("Caserne de pompiers", 200);
+            Palier("Marché couvert", 150);
+            Palier("Ferme solaire", 300);
+            Palier("Médiathèque", 300);
+            Palier("Station d'épuration", 400);
+            Palier("Hôtel", 600);
+            Palier("Hôpital", 800);
+            Palier("Gare routière", 800);
+            Palier("Banque", 1000);
             Palier("Merry Chrismas", 600);
             Palier("Le Buisson", 800);
             Palier("Le Roques", 800);

@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
 using System.IO;
@@ -271,27 +271,37 @@ public class CapturesAuto : MonoBehaviour
         int x = 2, y = 2, hauteurRangee = 0;
         System.Text.StringBuilder plan = new System.Text.StringBuilder();
         System.Collections.Generic.List<Amenagement> poses = new System.Collections.Generic.List<Amenagement>();
+        System.Text.StringBuilder refus = new System.Text.StringBuilder();
         foreach (string nom in ProjectRoquesAndBuiBui.Catalogue.Noms)
         {
             Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
             if (a is Route) continue;
-            if (x + a.Taille > 44)
+            // Un emplacement peut être refusé (eau, bord de carte) : on avance jusqu'à en trouver un libre.
+            for (int essai = 0; essai < 60; essai++)
             {
-                x = 2;
-                y += hauteurRangee + 2;
-                hauteurRangee = 0;
-            }
-            a.PosX = x;
-            a.PosY = y;
-            if (v.PlacerUnAmenagement(a))
-            {
-                poses.Add(a);
-                x += a.Taille + 1;
-                hauteurRangee = Mathf.Max(hauteurRangee, a.Taille);
+                if (x + a.Taille > 44)
+                {
+                    x = 2;
+                    y += hauteurRangee + 2;
+                    hauteurRangee = 0;
+                }
+                a.PosX = x;
+                a.PosY = y;
+                if (v.PlacerUnAmenagement(a))
+                {
+                    poses.Add(a);
+                    x += a.Taille + 1;
+                    hauteurRangee = Mathf.Max(hauteurRangee, a.Taille);
+                    break;
+                }
+                if (essai == 0) refus.AppendLine(nom + " en " + x + "," + y + " : " + v.RaisonDuRefus(a));
+                x += 2;
+                hauteurRangee = Mathf.Max(hauteurRangee, 1);
             }
         }
         SavesManager.PopulateMap(v);
         yield return new WaitForSecondsRealtime(1f);
+        File.WriteAllText(Path.Combine(dossier, "refus.txt"), refus.ToString());
 
         // Vue d'ensemble avec l'interface, puis vues rapprochées sans elle : quelques bâtiments voisins par image.
         Viser(new Vector3(230f, 420f, -120f), new Vector3(50f, 0f, 0f));
@@ -329,19 +339,33 @@ public class CapturesAuto : MonoBehaviour
         }
         File.WriteAllText(Path.Combine(dossier, "plan.txt"), plan.ToString());
 
-        // Le dernier bâtiment ajouté au catalogue, vu de près sous deux angles, puis son croquis dans le menu.
-        Amenagement dernier = poses[poses.Count - 1];
-        Vector3 centre = Placement.CentreEmprise(dernier, 0f);
-        Viser(centre + new Vector3(18f, 26f, -30f), new Vector3(36f, -31f, 0f));
-        yield return new WaitForSecondsRealtime(0.3f);
-        yield return Capturer("nouveau-1");
-        Viser(centre + new Vector3(-24f, 20f, -26f), new Vector3(28f, 43f, 0f));
-        yield return new WaitForSecondsRealtime(0.3f);
-        yield return Capturer("nouveau-2");
+        // Les derniers bâtiments ajoutés au catalogue, vus de près sous deux angles, puis leurs croquis dans le menu.
+        const int Nouveaux = 9;
+        System.Text.StringBuilder liste = new System.Text.StringBuilder();
+        System.Collections.Generic.List<string> familles = new System.Collections.Generic.List<string>();
+        for (int i = Mathf.Max(0, poses.Count - Nouveaux); i < poses.Count; i++)
+        {
+            Amenagement nouveau = poses[i];
+            int numero = i - (poses.Count - Nouveaux) + 1;
+            float recul = Mathf.Max(1f, nouveau.Taille / 2f);
+            Vector3 centre = Placement.CentreEmprise(nouveau, 0f);
+            Viser(centre + new Vector3(18f, 26f, -30f) * recul, new Vector3(36f, -31f, 0f));
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capturer("nouveau-" + numero + "-a");
+            Viser(centre + new Vector3(-24f, 20f, -26f) * recul, new Vector3(28f, 43f, 0f));
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capturer("nouveau-" + numero + "-b");
+            liste.AppendLine("nouveau-" + numero + " : " + nouveau.Nom.Trim() + " (" + nouveau.Taille + ")");
+            if (!familles.Contains(Fiche.Famille(nouveau))) familles.Add(Fiche.Famille(nouveau));
+        }
+        File.WriteAllText(Path.Combine(dossier, "nouveaux.txt"), liste.ToString());
         InterfaceJeu.Instance.Racine.gameObject.SetActive(true);
-        InterfaceJeu.Instance.ChoisirFamille(Fiche.Famille(dernier), true);
-        yield return new WaitForSecondsRealtime(0.5f);
-        yield return Capturer("nouveau-menu");
+        foreach (string famille in familles)
+        {
+            InterfaceJeu.Instance.ChoisirFamille(famille, true);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capturer("nouveau-menu-" + famille);
+        }
         InterfaceJeu.Instance.FermerPlateau();
         InterfaceJeu.Instance.Racine.gameObject.SetActive(false);
 

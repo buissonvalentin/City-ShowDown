@@ -20,7 +20,7 @@ Projet de Sébastien Roques et Valentin Buisson (2018-2019), repris en 2026.
 | `Assets/Scripts/Game Scene Scripts/Interface` | Toute l'interface de la partie, construite par le code : `InterfaceJeu` (bandeau, alertes, menu de construction, panneaux, fiche bâtiment, écran de fin), `Tutoriel`, `Fiche` (textes qui décrivent les bâtiments), `UiRuntime` (thème et fabriques), `BanqueInterface` (police, icônes, photos, voitures). |
 | `Assets/Scripts/Game Scene Scripts/Vie` | Ce qui anime la ville : `Circulation` (voitures sur la grille des routes), `Habillage` (parcelles, fumée), `Ambiance` (course du soleil, fond sonore). |
 | `Assets/Tests/EditMode` | Tests unitaires de la simulation et banc d'équilibrage (`Banc/`). |
-| `Assets/Editor` | Outils du menu « City ShowDown » de l'éditeur. `FabriqueCaserne` construit par le code le modèle de la caserne de pompiers (maillages et matériaux dans `Assets/Modeles/Caserne`) : c'est le patron à suivre pour ajouter un bâtiment sans modeleur 3D. |
+| `Assets/Editor` | Outils du menu « City ShowDown » de l'éditeur. `Atelier` fournit de quoi modeler par le code (boîtes, cylindres, cônes, toits, copies de modèles des packs) ; `FabriqueCaserne` et `FabriqueServices` s'en servent pour construire la caserne et les huit bâtiments de services (maillages dans `Assets/Modeles`). C'est le patron à suivre pour ajouter un bâtiment sans modeleur 3D. |
 
 Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer une règle chiffrée
 (impôts, bonheur, score...) : `Equilibrage.cs`. Les prefabs ne portent plus que l'apparence.
@@ -32,8 +32,9 @@ Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer u
 - **Défis** : 1 000, 4 000 et 8 000 habitants, plein emploi, ville heureuse, trésor public, capitale culturelle, destination touristique, autosuffisance.
 - **Lois** : onze lois, chacune avec un effet et une contrepartie.
 - Un bâtiment ne fonctionne que s'il est relié par la route à la sortie de la ville. Au-delà de 2 000 habitants il faut une mairie (une seule par ville).
+- **Services** (`Ville.Services.cs`) : la caserne contient les incendies, l'hôpital apporte de la santé et évite la baisse de moral des canicules, l'hôtel fait rapporter davantage festivals et visites officielles, la station d'épuration absorbe de la pollution et rend une part de l'eau, le marché couvert fait mieux vendre la nourriture des fermes, la gare routière retire 30 % des véhicules des routes, la médiathèque plaît à la classe moyenne, la banque verse un intérêt plafonné sur la caisse. Aucun n'agit sans route ; caserne, hôpital, gare et banque sont uniques.
 - **Ressources** : les habitants consomment eau, électricité et nourriture ; les activités aussi (irrigation des fermes, eau des usines et des centrales, électricité des postes de travail).
-- **Rendement** : une ferme ou une centrale tourne à moitié sans personnel ; une ferme récolte moins si la ville manque d'eau ; un parc éolien donne entre 55 et 100 % de sa puissance selon le vent du mois.
+- **Rendement** : une ferme ou une centrale tourne à moitié sans personnel ; une ferme récolte moins si la ville manque d'eau ; un parc éolien donne entre 55 et 100 % de sa puissance selon le vent du mois ; une ferme solaire produit moins mais toujours à plein.
 - **Pollution** : centrale à charbon, usines, grandes fermes en émettent ; parcs et forêts en absorbent. Elle se dilue avec la taille de la ville et pèse sur le bonheur et l'attractivité.
 - **Diagnostic** : `Ville.FreinsCroissance()` et `Ville.DetailBonheur()` disent au joueur ce qui bloque sa ville ; l'interface les affiche (alertes, panneau Ville, infobulles).
 - **Voisinage** (`Ville.Voisinage.cs`) : un bâtiment polluant gêne les logements proches, un parc, un monument, un lieu de culture ou un bois les valorise. L'agrément moyen de chaque classe pèse sur son bonheur ; les zones s'affichent au sol à la pose.
