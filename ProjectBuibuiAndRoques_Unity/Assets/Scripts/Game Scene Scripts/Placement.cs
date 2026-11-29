@@ -9,7 +9,9 @@ using UnityEngine;
 public static class Placement
 {
     public const float TailleCase = 10f;
-    public const float HauteurModeles = 0.1f;
+    /// <summary>Étagement au-dessus du terrain (hauteur 0) : parcelle, puis routes, puis bâtiments.</summary>
+    public const float HauteurRoutes = 0.1f;
+    public const float HauteurModeles = 0.16f;
 
     static Material materiauDalle;
     static Mesh maillageDalle;
@@ -43,7 +45,7 @@ public static class Placement
         if (a is Route)
         {
             t.rotation = Quaternion.Euler(a.Rotation);
-            t.position = cible;
+            t.position = CentreEmprise(a, HauteurRoutes);
             return;
         }
         AjusterEchelle(modele, a);
@@ -52,6 +54,18 @@ public static class Placement
         Bounds volume;
         if (!Volume(modele, out volume)) return;
         t.position += new Vector3(cible.x - volume.center.x, 0f, cible.z - volume.center.z);
+
+        // Le plan le plus bas du modèle doit passer au-dessus du terrain et de la parcelle.
+        EchelleAjustee marque = modele.GetComponent<EchelleAjustee>();
+        if (marque != null && marque.aDesPlans)
+        {
+            float bas = t.position.y + marque.basDesPlans;
+            if (bas < GardeAuSol)
+            {
+                marque.relevage = Mathf.Min(1f, GardeAuSol - bas);
+                t.position += Vector3.up * marque.relevage;
+            }
+        }
     }
 
     /// <summary>Part de l'emprise qu'un modèle doit occuper au plus, et en dessous de laquelle il est agrandi.</summary>
@@ -81,6 +95,55 @@ public static class Placement
         else if (occupation < OccupationMin) facteur = Mathf.Min(AgrandissementMax, OccupationVisee / occupation);
         marque.facteur = facteur;
         if (facteur != 1f) t.localScale *= facteur;
+        SeparerLesPlans(modele, marque);
+    }
+
+    /// <summary>Épaisseur en dessous de laquelle une pièce est considérée comme un plan posé au sol (dalle, marquage, bassin).</summary>
+    const float EpaisseurPlan = 0.16f;
+    /// <summary>Écart vertical donné à deux plans qui se recouvrent, et hauteur minimale d'un plan au-dessus du terrain.</summary>
+    const float EcartEntrePlans = 0.03f;
+    public const float GardeAuSol = 0.20f;
+
+    /// <summary>
+    /// Deux surfaces plates à la même hauteur scintillent l'une à travers l'autre. Plusieurs modèles en contiennent
+    /// (une allée posée sur une dalle, une dalle au niveau du terrain) : on les étage de quelques centimètres,
+    /// la plus petite au-dessus, et on note la hauteur du plan le plus bas pour pouvoir décoller le modèle du sol.
+    /// </summary>
+    static void SeparerLesPlans(GameObject modele, EchelleAjustee marque)
+    {
+        List<Renderer> plans = new List<Renderer>();
+        foreach (Renderer r in modele.GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer || r.GetComponent<HorsVolume>() != null) continue;
+            Vector3 taille = r.bounds.size;
+            if (taille.y <= EpaisseurPlan && Mathf.Max(taille.x, taille.z) >= 1f) plans.Add(r);
+        }
+        if (plans.Count == 0) return;
+
+        // Les plus grands d'abord : ils restent en place, les plus petits passent au-dessus.
+        plans.Sort((a, b) => (b.bounds.size.x * b.bounds.size.z).CompareTo(a.bounds.size.x * a.bounds.size.z));
+        for (int i = 1; i < plans.Count; i++)
+        {
+            for (int essai = 0; essai < 8; essai++)
+            {
+                Bounds bi = plans[i].bounds;
+                bool conflit = false;
+                for (int j = 0; j < i && !conflit; j++)
+                {
+                    Bounds bj = plans[j].bounds;
+                    bool seRecouvrent = bi.min.x < bj.max.x - 0.05f && bi.max.x > bj.min.x + 0.05f && bi.min.z < bj.max.z - 0.05f && bi.max.z > bj.min.z + 0.05f;
+                    if (seRecouvrent && Mathf.Abs(bi.max.y - bj.max.y) < EcartEntrePlans * 0.8f) conflit = true;
+                }
+                if (!conflit) break;
+                plans[i].transform.position += Vector3.up * EcartEntrePlans;
+                marque.plansDecales++;
+            }
+        }
+
+        float bas = float.MaxValue;
+        foreach (Renderer r in plans) bas = Mathf.Min(bas, r.bounds.max.y);
+        marque.aDesPlans = true;
+        marque.basDesPlans = bas - modele.transform.position.y;
     }
 
     /// <summary>Volume englobant les maillages d'un modèle (les particules et les dalles d'aide sont ignorées).</summary>
@@ -149,6 +212,14 @@ public static class Placement
 public class EchelleAjustee : MonoBehaviour
 {
     public float facteur = 1f;
+    /// <summary>Vrai si le modèle contient des surfaces plates posées au sol.</summary>
+    public bool aDesPlans;
+    /// <summary>Hauteur du plan le plus bas, par rapport à l'origine du modèle.</summary>
+    public float basDesPlans;
+    /// <summary>Nombre de plans remontés parce qu'ils en recouvraient un autre à la même hauteur.</summary>
+    public int plansDecales;
+    /// <summary>Hauteur dont le modèle a été relevé pour que son plan le plus bas dépasse du terrain.</summary>
+    public float relevage;
 }
 
 /// <summary>Marque les objets d'habillage (dalles, parcelles) qui ne comptent pas dans le volume d'un modèle.</summary>

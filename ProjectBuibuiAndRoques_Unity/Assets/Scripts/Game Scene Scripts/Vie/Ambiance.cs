@@ -52,6 +52,9 @@ public class Ambiance : MonoBehaviour
         QualitySettings.shadowProjection = ShadowProjection.StableFit;
         if (QualitySettings.shadowCascades < 4) QualitySettings.shadowCascades = 4;
         HabillerLeSol();
+        // La caméra ne descend jamais sous une dizaine de mètres : reculer son plan proche améliore nettement
+        // la précision de profondeur au loin, et donc le scintillement des surfaces proches du sol.
+        if (Camera.main != null && Camera.main.nearClipPlane < 2f) Camera.main.nearClipPlane = 2f;
 
         frequence = AudioSettings.outputSampleRate;
         source = gameObject.AddComponent<AudioSource>();

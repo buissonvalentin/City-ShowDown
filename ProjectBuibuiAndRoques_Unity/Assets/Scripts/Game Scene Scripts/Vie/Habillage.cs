@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public static class Habillage
 {
-    public const float HauteurParcelle = 0.04f;
+    public const float HauteurParcelle = 0.06f;
 
     static readonly Dictionary<string, Material> materiaux = new Dictionary<string, Material>();
     static Material materiauFumee;

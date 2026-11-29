@@ -299,6 +299,18 @@ public class CapturesAuto : MonoBehaviour
             }
         }
         File.WriteAllText(Path.Combine(dossier, "sol.txt"), sol.ToString());
+
+        // Corrections appliquées à chaque modèle : échelle, plans superposés étagés, relevage au-dessus du terrain.
+        System.Text.StringBuilder corrections = new System.Text.StringBuilder();
+        foreach (Amenagement a in poses)
+        {
+            AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
+            EchelleAjustee e = lien != null ? lien.GetComponent<EchelleAjustee>() : null;
+            if (e == null) { corrections.AppendLine(a.Nom + " : pas de modèle"); continue; }
+            corrections.AppendLine(a.Nom.Trim() + " : échelle x" + e.facteur.ToString("0.00") + (e.aDesPlans ? "  plan le plus bas " + e.basDesPlans.ToString("0.000") : "  aucun plan au sol")
+                + "  plans étagés " + e.plansDecales + "  relevage " + e.relevage.ToString("0.000"));
+        }
+        File.WriteAllText(Path.Combine(dossier, "corrections.txt"), corrections.ToString());
     }
 }
 #endif
