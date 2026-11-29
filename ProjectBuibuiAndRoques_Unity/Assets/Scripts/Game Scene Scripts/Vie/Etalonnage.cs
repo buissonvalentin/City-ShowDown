@@ -23,6 +23,14 @@ public class Etalonnage : MonoBehaviour
     /// <summary>Couleur des ombres ; l'alpha règle leur force.</summary>
     public Color ombres = new Color(0.20f, 0.16f, 0.12f, 0.28f);
 
+    /// <summary>Force du contour au crayon autour des volumes (0 : aucun).</summary>
+    public float trait = 0.8f;
+    /// <summary>Force des hachures dans les zones sombres.</summary>
+    public float hachures = 0.22f;
+    /// <summary>Grain de papier sur toute l'image.</summary>
+    public float grain = 0.07f;
+    public Color crayon = new Color(0.16f, 0.15f, 0.17f, 1f);
+
     Material materiau;
 
     void Awake()
@@ -36,6 +44,8 @@ public class Etalonnage : MonoBehaviour
         }
         materiau = new Material(shader);
         materiau.hideFlags = HideFlags.HideAndDontSave;
+        // Le contour se lit dans la profondeur de la scène.
+        GetComponent<Camera>().depthTextureMode |= DepthTextureMode.Depth;
     }
 
     void OnRenderImage(RenderTexture source, RenderTexture destination)
@@ -51,6 +61,10 @@ public class Etalonnage : MonoBehaviour
         materiau.SetFloat("_Vignette", vignette);
         materiau.SetColor("_Teinte", teinte);
         materiau.SetColor("_Ombres", ombres);
+        materiau.SetFloat("_Trait", trait);
+        materiau.SetFloat("_Hachures", hachures);
+        materiau.SetFloat("_Grain", grain);
+        materiau.SetColor("_Crayon", crayon);
         Graphics.Blit(source, destination, materiau);
     }
 

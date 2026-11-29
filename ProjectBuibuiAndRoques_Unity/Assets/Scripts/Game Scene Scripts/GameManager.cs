@@ -44,6 +44,7 @@ public class GameManager : MonoBehaviour {
         gameObject.AddComponent<Circulation>();
         gameObject.AddComponent<Ambiance>();
         gameObject.AddComponent<Relief3D>();
+        gameObject.AddComponent<TraficDuDecor>();
         gameObject.AddComponent<Tutoriel>();
     }
 

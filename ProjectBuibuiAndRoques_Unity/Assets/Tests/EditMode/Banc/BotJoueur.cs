@@ -157,8 +157,9 @@ namespace CityShowdown.Tests.Banc
             foreach (Amenagement a in v.Amenagements)
             {
                 if (a is CompagnieEau) eauMax += (a as CompagnieEau).ProductionMax;
-                if (a is CompagnieElectricite) energieMax += (a as CompagnieElectricite).ProductionMax;
-                if (a is Primaire) nourritureMax += (a as Primaire).ProductionMax;
+                // Une éolienne ne donne que 55 % par vent nul ; une centrale tourne presque à plein une fois pourvue.
+                if (a is CompagnieElectricite) energieMax += (a as CompagnieElectricite).ProductionMax * (a.Pollution > 0 ? 0.9f : Regles.ProductionEolienneMin);
+                if (a is Primaire) nourritureMax += (a as Primaire).ProductionMax * 0.85f;
                 IEmployable e = a as IEmployable;
                 if (e != null)
                 {
@@ -262,8 +263,9 @@ namespace CityShowdown.Tests.Banc
             {
                 Primaire p = a as Primaire;
                 if (p == null) continue;
-                p.NourritureProduite = (int)Math.Min(p.ProductionMax, Math.Max(0f, nourriture));
-                nourriture -= p.NourritureProduite;
+                // Le réglage vise le besoin une fois le rendement appliqué (personnel, eau).
+                p.NourritureProduite = (int)Math.Min(p.ProductionMax, Math.Max(0f, nourriture / Math.Max(0.3f, v.Rendement(p))));
+                nourriture -= v.ProductionReelle(p);
             }
 
             float energie = populationPrevue * Regles.EnergieParHabitant;
@@ -272,8 +274,9 @@ namespace CityShowdown.Tests.Banc
             {
                 CompagnieElectricite cel = a as CompagnieElectricite;
                 if (cel == null) continue;
-                cel.EnergieProduite = (int)Math.Min(cel.ProductionMax, Math.Max(0f, energie));
-                energie -= cel.EnergieProduite;
+                // Marge pour le vent du mois suivant et le personnel manquant.
+                cel.EnergieProduite = (int)Math.Min(cel.ProductionMax, Math.Max(0f, energie / Math.Max(0.3f, v.Rendement(cel) * 0.85f)));
+                energie -= v.ProductionReelle(cel);
             }
 
             float eau = populationPrevue * Regles.EauParHabitant;

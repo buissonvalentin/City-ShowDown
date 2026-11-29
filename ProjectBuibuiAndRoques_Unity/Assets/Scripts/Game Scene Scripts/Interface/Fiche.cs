@@ -75,11 +75,11 @@ public static class Fiche
         Logement l = a as Logement;
         if (l != null) return "Loge " + l.CapaciteMax + " habitants de la classe " + NomClasse(l.Classe) + ".";
         Primaire p = a as Primaire;
-        if (p != null) return "Produit jusqu'à " + Texte.Nombre(p.ProductionMax) + " de nourriture (1 par habitant).\n" + Emplois(p.NbrEmployeMaxAise, p.NbrEmployeMaxMoyenne, p.NbrEmployeMaxOuvriere) + ".";
+        if (p != null) return "Produit jusqu'à " + Texte.Nombre(p.ProductionMax) + " de nourriture (1 par habitant), moitié moins sans personnel, et moins encore si la ville manque d'eau.\n" + Emplois(p.NbrEmployeMaxAise, p.NbrEmployeMaxMoyenne, p.NbrEmployeMaxOuvriere) + ".";
         CompagnieEau eau = a as CompagnieEau;
         if (eau != null) return "Produit jusqu'à " + Texte.Nombre(eau.ProductionMax) + " d'eau, de quoi servir " + Texte.Nombre(eau.ProductionMax / Equilibrage.EauParHabitant) + " habitants.\n" + Emplois(eau.NbrEmployeMaxAise, eau.NbrEmployeMaxMoyenne, eau.NbrEmployeMaxOuvriere) + ".";
         CompagnieElectricite elec = a as CompagnieElectricite;
-        if (elec != null) return "Produit " + Texte.Nombre(elec.ProductionMax) + " d'électricité, de quoi servir " + Texte.Nombre(elec.ProductionMax / Equilibrage.EnergieParHabitant) + " habitants.\n" + Emplois(elec.NbrEmployeMaxAise, elec.NbrEmployeMaxMoyenne, elec.NbrEmployeMaxOuvriere) + ".";
+        if (elec != null) return (elec.Pollution > 0 ? "Produit " + Texte.Nombre(elec.ProductionMax) + " d'électricité à plein effectif (moitié moins sans personnel)" : "Produit de " + Texte.Nombre(elec.ProductionMax * Equilibrage.ProductionEolienneMin) + " à " + Texte.Nombre(elec.ProductionMax) + " d'électricité selon le vent") + ", de quoi servir " + Texte.Nombre(elec.ProductionMax / Equilibrage.EnergieParHabitant) + " habitants.\n" + Emplois(elec.NbrEmployeMaxAise, elec.NbrEmployeMaxMoyenne, elec.NbrEmployeMaxOuvriere) + ".";
         Commercant com = a as Commercant;
         if (com != null) return Emplois(com.NbrEmployeMaxAise, com.NbrEmployeMaxMoyenne, com.NbrEmployeMaxOuvriere) + ".\nVend aux habitants : la ville touche une part des ventes.";
         Entreprise e = a as Entreprise;
@@ -179,11 +179,18 @@ public static class Fiche
         }
         if (p != null)
         {
-            sb.Append("Nourriture produite : ").Append(Texte.Nombre(p.NourritureProduite)).Append(" / ").Append(Texte.Nombre(p.ProductionMax)).Append("\n");
+            Ville ville = GameManager.VilleActive;
+            sb.Append("Récolte : ").Append(Texte.Nombre(ville.ProductionReelle(p))).Append(" (réglage ").Append(Texte.Nombre(p.NourritureProduite)).Append(", rendement ").Append(Texte.Pourcent(100f * ville.Rendement(p))).Append(")\n");
+            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Le rendement suit le personnel présent et l'eau de la ville.</color>\n");
             sb.Append("Employés : ").Append(p.NbrEmployeActuelAise + p.NbrEmployeActuelMoyenne + p.NbrEmployeActuelOuvriere).Append(" / ").Append(p.NbrEmployeMaxAise + p.NbrEmployeMaxMoyenne + p.NbrEmployeMaxOuvriere).Append("\n");
         }
         if (eau != null) sb.Append("Eau produite : ").Append(Texte.Nombre(eau.EauProduite)).Append(" / ").Append(Texte.Nombre(eau.ProductionMax)).Append("\n");
-        if (elec != null) sb.Append("Électricité produite : ").Append(Texte.Nombre(elec.EnergieProduite)).Append(" / ").Append(Texte.Nombre(elec.ProductionMax)).Append("\n");
+        if (elec != null)
+        {
+            Ville ville = GameManager.VilleActive;
+            sb.Append("Électricité : ").Append(Texte.Nombre(ville.ProductionReelle(elec))).Append(" sur ").Append(Texte.Nombre(elec.ProductionMax)).Append(" (rendement ").Append(Texte.Pourcent(100f * ville.Rendement(elec))).Append(")\n");
+            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">").Append(elec.Pollution > 0 ? "Le rendement suit le personnel présent." : "Le rendement suit le vent, qui change chaque mois.").Append("</color>\n");
+        }
         if (com != null)
         {
             sb.Append("Employés : ").Append(com.NbrEmployeActuelAise + com.NbrEmployeActuelMoyenne + com.NbrEmployeActuelOuvriere).Append(" / ").Append(com.NbrEmployeMaxAise + com.NbrEmployeMaxMoyenne + com.NbrEmployeMaxOuvriere).Append("\n");

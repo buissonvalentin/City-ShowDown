@@ -570,9 +570,56 @@ namespace ProjectRoquesAndBuiBui
             {
                 if (!a.EstConnecte) continue;
                 if (a is CompagnieEau) eauProduite += (a as CompagnieEau).EauProduite;
-                else if (a is CompagnieElectricite) energieProduite += (a as CompagnieElectricite).EnergieProduite;
-                else if (a is Primaire) nourritureProduite += (a as Primaire).NourritureProduite;
+                else if (a is CompagnieElectricite) energieProduite += ProductionReelle(a);
+                else if (a is Primaire) nourritureProduite += ProductionReelle(a);
             }
+        }
+
+        /// <summary>Force du vent ce mois-ci, de 0 (calme plat) à 1 (grand vent). Elle change chaque mois.</summary>
+        public float Vent
+        {
+            get { return Hasard(numeroTour + 500, 101) / 100f; }
+        }
+
+        static float PartDuPersonnel(IEmployable e)
+        {
+            int postes = e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere;
+            int presents = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
+            return postes > 0 ? Math.Min(1f, (float)presents / postes) : 1f;
+        }
+
+        /// <summary>
+        /// Rendement d'une ferme ou d'une centrale, entre 0 et 1 : ce que le réglage du joueur donne réellement.
+        /// - Ferme et centrale tournent à moitié sans personnel, à plein quand tous les postes sont pourvus.
+        /// - Une ferme perd jusqu'à 40 % de sa récolte quand la ville manque d'eau.
+        /// - Un parc éolien n'a pas besoin de personnel mais suit le vent, entre 55 % et 100 %.
+        /// </summary>
+        public float Rendement(Amenagement a)
+        {
+            Primaire ferme = a as Primaire;
+            if (ferme != null)
+            {
+                float personnel = Equilibrage.RendementSansPersonnel + (1f - Equilibrage.RendementSansPersonnel) * PartDuPersonnel(ferme);
+                float eau = Equilibrage.RendementFermeSansEau + (1f - Equilibrage.RendementFermeSansEau) * couvEau;
+                return personnel * eau;
+            }
+            CompagnieElectricite centrale = a as CompagnieElectricite;
+            if (centrale != null)
+            {
+                if (centrale.Pollution > 0) return Equilibrage.RendementSansPersonnel + (1f - Equilibrage.RendementSansPersonnel) * PartDuPersonnel(centrale);
+                return Equilibrage.ProductionEolienneMin + (1f - Equilibrage.ProductionEolienneMin) * Vent;
+            }
+            return 1f;
+        }
+
+        /// <summary>Production réelle d'une ferme ou d'une centrale ce mois-ci : son réglage multiplié par son rendement.</summary>
+        public float ProductionReelle(Amenagement a)
+        {
+            Primaire ferme = a as Primaire;
+            if (ferme != null) return ferme.NourritureProduite * Rendement(a);
+            CompagnieElectricite centrale = a as CompagnieElectricite;
+            if (centrale != null) return centrale.EnergieProduite * Rendement(a);
+            return 0f;
         }
 
         /// <summary>Part du besoin couverte par la production, entre 0 et 1 (1 s'il n'y a aucun besoin).</summary>

@@ -18,6 +18,8 @@ public class Relief3D : MonoBehaviour
     Transform racine;
     readonly Dictionary<Vector2Int, GameObject> arbres = new Dictionary<Vector2Int, GameObject>();
     readonly List<DalleAuSol> dallesTrafic = new List<DalleAuSol>();
+    readonly List<DalleAuSol> dallesLogements = new List<DalleAuSol>();
+    static readonly Color CouleurGene = new Color(0.86f, 0.20f, 0.15f, 0.42f);
     float prochainControle;
 
     void Update()
@@ -29,6 +31,7 @@ public class Relief3D : MonoBehaviour
         prochainControle = Time.unscaledTime + 0.5f;
         RetirerLesArbresRases(ville);
         MontrerLeTrafic(ville);
+        MontrerLesLogementsGenes(ville);
     }
 
     void Construire(Ville ville)
@@ -37,6 +40,7 @@ public class Relief3D : MonoBehaviour
         if (racine != null) Destroy(racine.gameObject);
         arbres.Clear();
         dallesTrafic.Clear();
+        dallesLogements.Clear();
         racine = new GameObject("Relief").transform;
         racine.SetParent(transform.parent, false);
         if (!ville.Map.AUnRelief) return;
@@ -121,6 +125,23 @@ public class Relief3D : MonoBehaviour
             Destroy(arbres[c]);
             arbres.Remove(c);
         }
+    }
+
+    /// <summary>Halo rouge autour des logements dont le voisinage est mauvais (usine ou centrale trop proche).</summary>
+    void MontrerLesLogementsGenes(Ville ville)
+    {
+        int utilisees = 0;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            Logement l = a as Logement;
+            if (l == null || !l.EstConnecte || l.Agrement > -5f) continue;
+            if (utilisees >= dallesLogements.Count) dallesLogements.Add(Placement.CreerDalle(racine, "LogementGene"));
+            DalleAuSol dalle = dallesLogements[utilisees++];
+            dalle.gameObject.SetActive(true);
+            dalle.Couvrir(l.PosX, l.PosY, l.Taille, 0.12f, -1.6f);
+            dalle.Couleur(CouleurGene);
+        }
+        for (int i = utilisees; i < dallesLogements.Count; i++) dallesLogements[i].gameObject.SetActive(false);
     }
 
     /// <summary>Dalle orange sur les cases de route chargées à plus de 80 %, rouge sur les cases saturées.</summary>

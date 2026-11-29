@@ -33,6 +33,7 @@ Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer u
 - **Lois** : onze lois, chacune avec un effet et une contrepartie.
 - Un bâtiment ne fonctionne que s'il est relié par la route à la sortie de la ville. Au-delà de 2 000 habitants il faut une mairie (une seule par ville).
 - **Ressources** : les habitants consomment eau, électricité et nourriture ; les activités aussi (irrigation des fermes, eau des usines et des centrales, électricité des postes de travail).
+- **Rendement** : une ferme ou une centrale tourne à moitié sans personnel ; une ferme récolte moins si la ville manque d'eau ; un parc éolien donne entre 55 et 100 % de sa puissance selon le vent du mois.
 - **Pollution** : centrale à charbon, usines, grandes fermes en émettent ; parcs et forêts en absorbent. Elle se dilue avec la taille de la ville et pèse sur le bonheur et l'attractivité.
 - **Diagnostic** : `Ville.FreinsCroissance()` et `Ville.DetailBonheur()` disent au joueur ce qui bloque sa ville ; l'interface les affiche (alertes, panneau Ville, infobulles).
 - **Voisinage** (`Ville.Voisinage.cs`) : un bâtiment polluant gêne les logements proches, un parc, un monument, un lieu de culture ou un bois les valorise. L'agrément moyen de chaque classe pèse sur son bonheur ; les zones s'affichent au sol à la pose.

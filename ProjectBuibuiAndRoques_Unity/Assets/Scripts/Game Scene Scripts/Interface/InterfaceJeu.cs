@@ -88,6 +88,7 @@ public partial class InterfaceJeu : MonoBehaviour
         racine = canvas.transform;
 
         ConstruireBandeau();
+        ConstruireRessources();
         ConstruireAlertes();
         ConstruireMenuConstruction();
         ConstruirePanneaux();
@@ -316,6 +317,10 @@ public partial class InterfaceJeu : MonoBehaviour
         }
         texteDefis.text = "Défis " + v.NombreDefisRemportes + "/" + v.Defis.Count;
 
+        RafraichirRessource(texteEau, jaugeEau, v.EauProduite, v.EauConsomme, UiRuntime.Bleu);
+        RafraichirRessource(texteEnergie, jaugeEnergie, v.EnergieProduite, v.EnergieConsomme, UiRuntime.Orange);
+        RafraichirRessource(texteNourriture, jaugeNourriture, v.NourritureProduite, v.NourritureConsomme, UiRuntime.Vert);
+
         Objectif objectif = v.ObjectifEnCours;
         panneauObjectif.gameObject.SetActive(objectif != null && !gameManager.PartieTerminee);
         if (objectif != null)
@@ -327,12 +332,65 @@ public partial class InterfaceJeu : MonoBehaviour
 
     #endregion
 
+    #region Ressources
+
+    Text texteEau, texteEnergie, texteNourriture;
+    Image jaugeEau, jaugeEnergie, jaugeNourriture;
+
+    /// <summary>Deuxième ligne du bandeau : eau, électricité, nourriture, chacune avec sa couverture des besoins.</summary>
+    void ConstruireRessources()
+    {
+        PetitePastille("Eau", 14, "Water", UiRuntime.Bleu, out texteEau, out jaugeEau,
+            () => "<b>Eau</b>\nProduite : " + Texte.Nombre(V.EauProduite) + "\nConsommée : " + Texte.Nombre(V.EauConsomme) + "\nLes habitants en consomment " + Equilibrage.EauParHabitant + " chacun ; les fermes, les usines et les centrales aussi.");
+        PetitePastille("Electricite", 290, "Energy", UiRuntime.Orange, out texteEnergie, out jaugeEnergie,
+            () => "<b>Électricité</b>\nProduite : " + Texte.Nombre(V.EnergieProduite) + "\nConsommée : " + Texte.Nombre(V.EnergieConsomme) + "\nVent du mois : " + Texte.Pourcent(100f * V.Vent) + " (les éoliennes donnent entre " + Mathf.Round(Equilibrage.ProductionEolienneMin * 100f) + " et 100 % selon le vent).\nUne centrale a besoin de son personnel pour tourner à plein.");
+        PetitePastille("Nourriture", 566, "Leaf", UiRuntime.Vert, out texteNourriture, out jaugeNourriture,
+            () => "<b>Nourriture</b>\nProduite : " + Texte.Nombre(V.NourritureProduite) + "\nConsommée : " + Texte.Nombre(V.NourritureConsomme) + "\nUne ferme récolte moitié moins sans personnel, et moins encore si la ville manque d'eau.");
+    }
+
+    void PetitePastille(string nom, float x, string icone, Color couleur, out Text valeur, out Image jauge, System.Func<string> aide)
+    {
+        RectTransform p = UiRuntime.CreerPanneau(racine, nom, UiRuntime.Fond, 14);
+        UiRuntime.Placer(p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -88), new Vector2(268, 52));
+        p.GetComponent<Image>().raycastTarget = true;
+        Image i = UiRuntime.CreerIcone(p, "Icone", Icone(icone), couleur);
+        UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(26, 26));
+        valeur = UiRuntime.CreerTexte(p, "Valeur", "", 17, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        UiRuntime.Placer(valeur.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(50, -8), new Vector2(210, 24));
+        valeur.horizontalOverflow = HorizontalWrapMode.Overflow;
+        jauge = CreerJauge(p, couleur);
+        RectTransform fond = jauge.rectTransform.parent.GetComponent<RectTransform>();
+        fond.offsetMin = new Vector2(50, 10);
+        fond.offsetMax = new Vector2(-16, 16);
+        Infobulle.Ajouter(p, aide);
+        reperes[nom] = p;
+    }
+
+    /// <summary>Grand nombre en abrégé : 1,2 M, 87 k.</summary>
+    static string Abrege(float n)
+    {
+        if (n >= 1000000f) return (n / 1000000f).ToString("0.#").Replace('.', ',') + " M";
+        if (n >= 10000f) return Mathf.Round(n / 1000f) + " k";
+        return Texte.Nombre(n);
+    }
+
+    void RafraichirRessource(Text texte, Image jauge, float produit, float besoin, Color couleur)
+    {
+        float couverture = besoin > 0f ? produit / besoin : 1f;
+        bool penurie = couverture < 1f;
+        texte.text = Abrege(produit) + " / " + Abrege(besoin) + (penurie ? "  <color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">" + Texte.Pourcent(100f * couverture) + "</color>" : "");
+        jauge.color = penurie ? UiRuntime.Rouge : couleur;
+        Remplir(jauge, besoin > 0f ? Mathf.Clamp01(couverture) : 0f);
+    }
+
+    #endregion
+
     #region Alertes
 
     void ConstruireAlertes()
     {
         zoneAlertes = UiRuntime.CreerVide(racine, "Alertes");
-        UiRuntime.Placer(zoneAlertes, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -92), new Vector2(520, 400));
+        UiRuntime.Placer(zoneAlertes, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -148), new Vector2(520, 400));
         VerticalLayoutGroup pile = zoneAlertes.gameObject.AddComponent<VerticalLayoutGroup>();
         pile.spacing = 6;
         pile.childControlHeight = true;
@@ -346,6 +404,8 @@ public partial class InterfaceJeu : MonoBehaviour
     struct Alerte
     {
         public string texte, aide, famille, panneau;
+        /// <summary>Ce que fait un clic sur l'alerte, s'il ne s'agit pas d'ouvrir une famille ou un panneau.</summary>
+        public System.Action action;
         public Color couleur;
     }
 
@@ -388,12 +448,34 @@ public partial class InterfaceJeu : MonoBehaviour
         if (v.FinDeMandat)
             liste.Add(new Alerte { texte = "Fin de mandat", aide = "Jusqu'à la fin de la partie, l'entretien des bâtiments coûte " + Mathf.Round((Equilibrage.EntretienFinDeMandat - 1f) * 100f) + " % de plus.", panneau = "Ville", couleur = UiRuntime.Orange });
         if (v.Embouteillage >= 8f)
-            liste.Add(new Alerte { texte = "Embouteillages : " + Texte.Nombre(v.Embouteillage), aide = "Des routes sont saturées (dalles rouges sur la carte) : le bonheur baisse et les commerces vendent moins. Tracez une avenue par-dessus la route, ou ouvrez un autre trajet vers la sortie.", famille = "Routes", couleur = v.Embouteillage >= 30f ? UiRuntime.Rouge : UiRuntime.Orange });
+        {
+            // Un clic passe en avenue toutes les routes saturées : pas besoin de les retracer une à une.
+            DevisRoute devisAvenues = Reseau.DevisDesRoutesSaturees(v);
+            string remede = devisAvenues.ARemplacer.Count == 0 ? "" : "  ·  clic : " + devisAvenues.ARemplacer.Count + " cases en avenue (" + Texte.Nombre(devisAvenues.Cout) + ")";
+            liste.Add(new Alerte
+            {
+                texte = "Embouteillages : " + Texte.Nombre(v.Embouteillage) + remede,
+                aide = "Des routes sont saturées (dalles rouges sur la carte) : le bonheur baisse et les commerces vendent moins.\n<b>Cliquez ici</b> pour passer d'un coup en avenue toutes les routes chargées à plus de 80 %. Vous pouvez aussi tracer une avenue par-dessus une route, ou ouvrir un autre trajet vers la sortie.",
+                couleur = v.Embouteillage >= 30f ? UiRuntime.Rouge : UiRuntime.Orange,
+                action = PasserLesRoutesSatureesEnAvenues,
+            });
+        }
         if (v.Population > 0 && v.AgrementMoyen < -15f)
             liste.Add(new Alerte { texte = "Logements mal placés", aide = "Trop de logements sont près d'usines ou de centrales. Éloignez-les, ou posez parcs et lieux de culture à côté : en prenant un logement en main, les zones s'affichent au sol.", famille = "Tourisme", couleur = UiRuntime.Orange });
         if (v.Revenu < 0 && v.NumeroTour > 0)
             liste.Add(new Alerte { texte = "Budget en déficit", aide = "La ville perd " + Texte.Nombre(-v.Revenu) + " par mois. Attirez des habitants et des entreprises, ou revoyez les impôts.", panneau = "Ville", couleur = UiRuntime.Orange });
         return liste;
+    }
+
+    void PasserLesRoutesSatureesEnAvenues()
+    {
+        if (!gameManager.PeutConstruire) { Annoncer("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour construire."); return; }
+        DevisRoute devis = Reseau.DevisDesRoutesSaturees(V);
+        if (devis.ARemplacer.Count == 0) { ChoisirFamille("Routes", true); return; }
+        if (devis.Verrouille) { Annoncer("L'avenue se débloque à " + Texte.Nombre(Catalogue.Creer("Avenue").PopulationRequise) + " habitants."); return; }
+        if (!devis.Finance) { Annoncer("Pas assez d'argent pour passer " + devis.ARemplacer.Count + " cases en avenue (" + Texte.Nombre(devis.Cout) + ")."); return; }
+        int posees = souris.ConstruireVoies(devis, modeleRoute);
+        Annoncer(posees + " cases de route passées en avenue pour " + Texte.Nombre(devis.Cout) + ".");
     }
 
     void RafraichirAlertes()
@@ -425,12 +507,14 @@ public partial class InterfaceJeu : MonoBehaviour
             puce.transform.Find("Icone").GetComponent<Image>().color = a.couleur;
             puce.GetComponent<Infobulle>().texte = a.aide;
             RectTransform rt = puce.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(Mathf.Min(520f, 76f + t.preferredWidth), 44);
+            rt.sizeDelta = new Vector2(Mathf.Min(820f, 76f + t.preferredWidth), 44);
             puce.onClick.RemoveAllListeners();
             string famille = a.famille, panneau = a.panneau;
+            System.Action action = a.action;
             puce.onClick.AddListener(() =>
             {
-                if (panneau != null) OuvrirPanneau(panneau);
+                if (action != null) action();
+                else if (panneau != null) OuvrirPanneau(panneau);
                 else if (famille != null) ChoisirFamille(famille, true);
             });
         }

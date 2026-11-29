@@ -110,6 +110,12 @@ public class Fumee : MonoBehaviour
 
     void Start()
     {
+        // Le bâtiment sort de terre pendant une seconde : on attend qu'il ait sa taille pour trouver son sommet.
+        Invoke("Installer", 1.2f);
+    }
+
+    void Installer()
+    {
         // La cheminée est supposée être la pièce qui monte le plus haut.
         Renderer plusHaut = null;
         foreach (Renderer r in GetComponentsInChildren<Renderer>())

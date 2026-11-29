@@ -144,6 +144,22 @@ namespace ProjectRoquesAndBuiBui
         }
 
         /// <summary>
+        /// Devis pour passer en avenue, d'un seul geste, toutes les routes ordinaires chargées
+        /// à plus de <paramref name="seuil"/> de leur capacité.
+        /// </summary>
+        public static DevisRoute DevisDesRoutesSaturees(Ville ville, float seuil = 0.8f)
+        {
+            List<Vector2Int> cases = new List<Vector2Int>();
+            foreach (Amenagement a in ville.Amenagements)
+            {
+                Route r = a as Route;
+                if (r == null || r.EstSortie || r.Nom != "Route") continue;
+                if (ville.SaturationEn(r.PosX, r.PosY) >= seuil) cases.Add(new Vector2Int(r.PosX, r.PosY));
+            }
+            return Evaluer(ville, cases, "Avenue");
+        }
+
+        /// <summary>
         /// Pose les voies d'un tracé constructible et renvoie celles qui ont été créées.
         /// Les routes remplacées par une avenue sont ajoutées à <paramref name="retirees"/>.
         /// </summary>

@@ -146,6 +146,14 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>La classe moyenne veut un peu des deux : de -3 à +3.</summary>
         public const float BesoinsMoyenne = 6f;
 
+        // ----- Rendement des productions -----
+        /// <summary>Part de la production assurée sans aucun employé ; le reste dépend du personnel présent.</summary>
+        public const float RendementSansPersonnel = 0.5f;
+        /// <summary>Part de la récolte assurée sans eau ; le reste dépend de la couverture en eau de la ville.</summary>
+        public const float RendementFermeSansEau = 0.6f;
+        /// <summary>Production d'un parc éolien par vent nul, en part de sa puissance ; elle monte à 100 % par grand vent.</summary>
+        public const float ProductionEolienneMin = 0.55f;
+
         // ----- Trafic -----
         public const float PersonnesParVehicule = 10f;
         public const float CapaciteRoute = 150f;

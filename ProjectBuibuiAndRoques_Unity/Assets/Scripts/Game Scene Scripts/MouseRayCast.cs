@@ -470,6 +470,26 @@ public class MouseRayCast : MonoBehaviour {
         Destroy(go);
     }
 
+    /// <summary>Construit un devis de voies établi ailleurs (l'alerte d'embouteillage, par exemple) et pose les modèles.</summary>
+    public int ConstruireVoies(DevisRoute devisVoies, GameObject modeleRoute)
+    {
+        if (devisVoies == null || !devisVoies.Constructible || modeleRoute == null) return 0;
+        List<Amenagement> retirees = new List<Amenagement>();
+        List<Amenagement> posees = Reseau.Construire(ville, devisVoies, retirees);
+        foreach (Amenagement ancienne in retirees)
+        {
+            AmenagementPrefab lien = AmenagementPrefab.Trouver(ancienne);
+            if (lien != null) Destroy(lien.gameObject);
+        }
+        foreach (Amenagement route in posees)
+        {
+            GameObject go = Instantiate(modeleRoute);
+            go.GetComponent<AmenagementPrefab>().Amenagement = route;
+            Placement.Poser(go, route);
+        }
+        return posees.Count;
+    }
+
     /// <summary>Améliore sur place le bâtiment sélectionné (bouton de sa fiche).</summary>
     public void AmeliorerSelection()
     {
@@ -515,6 +535,21 @@ public class MouseRayCast : MonoBehaviour {
                 ZoneDe(b, ref n);
             }
             AgrementVise = ville.AgrementEn(enMain.PosX, enMain.PosY, enMain.Taille);
+        }
+        else if (Ville.RayonDeNuisance(enMain) > 0 || Ville.RayonDAgrement(enMain) > 0)
+        {
+            // Les logements que ce bâtiment gênerait (rouge) ou valoriserait (vert) s'il était posé ici.
+            foreach (Amenagement b in ville.Amenagements)
+            {
+                if (!(b is Logement)) continue;
+                float effet = Ville.EffetSurVoisin(enMain, b.PosX, b.PosY, b.Taille);
+                if (Mathf.Abs(effet) < 1f) continue;
+                if (n >= dallesZones.Count) dallesZones.Add(Placement.CreerDalle(aides, "Zone"));
+                DalleAuSol dalle = dallesZones[n++];
+                dalle.gameObject.SetActive(true);
+                dalle.Couvrir(b.PosX, b.PosY, b.Taille, 0.34f, -1.2f);
+                dalle.Couleur(effet < 0f ? new Color(0.92f, 0.20f, 0.15f, 0.55f) : new Color(0.25f, 0.75f, 0.35f, 0.55f));
+            }
         }
         for (int i = n; i < dallesZones.Count; i++) dallesZones[i].gameObject.SetActive(false);
     }

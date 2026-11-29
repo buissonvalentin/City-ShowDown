@@ -3,24 +3,23 @@ using ProjectRoquesAndBuiBui;
 using UnityEngine;
 
 /// <summary>
-/// Anime la construction : le bâtiment sort de terre en tremblant, dans un nuage de poussière
-/// et un grondement. Plusieurs chantiers peuvent se dérouler en même temps.
+/// Anime la construction : le bâtiment pousse sur place en moins d'une seconde, dépasse un instant
+/// sa hauteur puis se tasse, dans un nuage de poussière et un grondement. Plusieurs chantiers peuvent
+/// se dérouler en même temps.
 /// </summary>
 public class AmenagementSpawner : MonoBehaviour
 {
-    public float RumbleIntensity = 1;
-    public float growingSpeed = 1;   // conservé pour la scène ; la durée du chantier est fixée ci-dessous
+    public float RumbleIntensity = 1;   // conservés pour la scène, plus utilisés
+    public float growingSpeed = 1;
     public GameObject particleSystemUnit;
 
-    const float DureeChantier = 1.3f;
-    const float ProfondeurMax = 20f;
+    const float DureeChantier = 0.75f;
     const int NuagesMaxParCote = 4;
 
     class Chantier
     {
         public Transform batiment;
-        public Vector3 arrivee;
-        public float profondeur;
+        public Vector3 echelle;
         public float temps;
         public List<GameObject> nuages = new List<GameObject>();
     }
@@ -37,10 +36,8 @@ public class AmenagementSpawner : MonoBehaviour
     {
         Chantier c = new Chantier();
         c.batiment = batiment;
-        c.arrivee = batiment.position;
-        Bounds volume;
-        c.profondeur = Placement.Volume(batiment.gameObject, out volume) ? Mathf.Min(ProfondeurMax, volume.size.y + 1f) : ProfondeurMax;
-        batiment.position = c.arrivee + Vector3.down * c.profondeur;
+        c.echelle = batiment.localScale;
+        Appliquer(c, 0f);
 
         AmenagementPrefab lien = batiment.GetComponent<AmenagementPrefab>();
         if (lien != null && particleSystemUnit != null)
@@ -59,7 +56,7 @@ public class AmenagementSpawner : MonoBehaviour
         }
 
         chantiers.Add(c);
-        transform.position = c.arrivee;
+        transform.position = batiment.position;
         if (audioSource != null && !audioSource.isPlaying)
         {
             Manager manager = FindObjectOfType<Manager>();
@@ -67,6 +64,22 @@ public class AmenagementSpawner : MonoBehaviour
             audioSource.time = 0f;
             audioSource.Play();
         }
+    }
+
+    /// <summary>Courbe « dépasse puis revient » : 0 au départ, un peu plus de 1 vers les deux tiers, 1 à la fin.</summary>
+    static float Elan(float t)
+    {
+        const float c1 = 1.70158f, c3 = c1 + 1f;
+        float u = t - 1f;
+        return 1f + c3 * u * u * u + c1 * u * u;
+    }
+
+    static void Appliquer(Chantier c, float avancement)
+    {
+        float elan = Elan(Mathf.Clamp01(avancement));
+        // La hauteur pousse de zéro ; l'emprise s'élargit légèrement, comme un soufflet.
+        float largeur = Mathf.Lerp(0.82f, 1f, elan);
+        c.batiment.localScale = new Vector3(c.echelle.x * largeur, c.echelle.y * Mathf.Max(0.02f, elan), c.echelle.z * largeur);
     }
 
     void Update()
@@ -81,19 +94,14 @@ public class AmenagementSpawner : MonoBehaviour
                 continue;
             }
             c.temps += Time.deltaTime;
-            float avancement = Mathf.Clamp01(c.temps / DureeChantier);
-            // Montée rapide au début, ralentie à l'arrivée.
-            float monte = 1f - (1f - avancement) * (1f - avancement);
-            Vector3 tremblement = avancement < 1f
-                ? new Vector3(Random.Range(-RumbleIntensity, RumbleIntensity), 0f, Random.Range(-RumbleIntensity, RumbleIntensity)) * 0.3f
-                : Vector3.zero;
-            c.batiment.position = c.arrivee + Vector3.down * (c.profondeur * (1f - monte)) + tremblement;
+            float avancement = c.temps / DureeChantier;
             if (avancement >= 1f)
             {
-                c.batiment.position = c.arrivee;
+                c.batiment.localScale = c.echelle;
                 Terminer(c);
                 chantiers.RemoveAt(i);
             }
+            else Appliquer(c, avancement);
         }
         if (chantiers.Count == 0 && audioSource != null && audioSource.isPlaying) audioSource.Pause();
     }
