@@ -9,7 +9,7 @@ using ProjectRoquesAndBuiBui;
 /// </summary>
 public class MouseRayCast : MonoBehaviour {
 
-    public enum Outil { Aucun, Batiment, Route, Demolition }
+    public enum Outil { Aucun, Batiment, Route, Demolition, Amelioration }
 
     // ----- Références posées dans la scène -----
     public Menu menu;
@@ -122,6 +122,7 @@ public class MouseRayCast : MonoBehaviour {
         if (outil == Outil.Batiment) GererPose();
         else if (outil == Outil.Route) GererTrace();
         else if (outil == Outil.Demolition) GererDemolition();
+        else if (outil == Outil.Amelioration) GererAmelioration();
         else GererSelection();
         GererAnnulation();
         Camera3D();
@@ -200,6 +201,8 @@ public class MouseRayCast : MonoBehaviour {
         CacherLesZones();
         ArreterTrace();
         LibererCibleDemolition();
+        CacherLesAmeliorables();
+        InfoAmelioration = null;
         outil = Outil.Aucun;
     }
 
@@ -499,24 +502,128 @@ public class MouseRayCast : MonoBehaviour {
             gameManager.Notifier("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour améliorer.");
             return;
         }
-        Amenagement ancien = selection.Amenagement;
-        string refus = ville.RaisonDuRefusDAmelioration(ancien);
+        string refus = ville.RaisonDuRefusDAmelioration(selection.Amenagement);
         if (refus != null) { gameManager.Notifier(refus); return; }
-        Amenagement nouveau = ville.Ameliorer(ancien);
+        AmenagementPrefab nouveau = AmeliorerBatiment(selection);
         if (nouveau == null) return;
+        selection = nouveau;
+        menu.AfficheInfoAmenagement(nouveau.transform);
+    }
+
+    /// <summary>Remplace un bâtiment par sa version supérieure, modèle 3D compris. Renvoie le nouveau, ou null.</summary>
+    AmenagementPrefab AmeliorerBatiment(AmenagementPrefab lien)
+    {
+        Amenagement nouveau = ville.Ameliorer(lien.Amenagement);
+        if (nouveau == null) return null;
         GameObject prefab = FindObjectOfType<BuildingInventory>().GetPrefebBuilding(nouveau.Nom);
-        if (prefab == null) return;
-        GameObject vieux = selection.gameObject;
+        if (prefab == null) return null;
         GameObject go = Instantiate(prefab);
         go.GetComponent<AmenagementPrefab>().Amenagement = nouveau;
         go.name = nouveau.Nom;
         Placement.Poser(go, nouveau);
         Habillage.Installer(go, nouveau);
         if (amenagementSpawner != null) amenagementSpawner.GetComponent<AmenagementSpawner>().Spawn(go.transform);
-        Destroy(vieux);
-        selection = go.GetComponent<AmenagementPrefab>();
-        menu.AfficheInfoAmenagement(go.transform);
+        Destroy(lien.gameObject);
+        return go.GetComponent<AmenagementPrefab>();
     }
+
+    #region Outil d'amélioration
+
+    readonly List<DalleAuSol> dallesAmeliorables = new List<DalleAuSol>();
+    readonly HashSet<Amenagement> dejaAmeliores = new HashSet<Amenagement>();
+    float prochainReperage;
+    static readonly Color CouleurAmeliorable = new Color(1f, 0.92f, 0.25f, 0.85f);   // surligneur jaune
+    static readonly Color CouleurAmeliorablePlusTard = new Color(0.92f, 0.92f, 0.92f, 0.55f);
+
+    /// <summary>Ce que ferait un clic à l'endroit visé avec l'outil d'amélioration (pour l'étiquette de la souris), ou null.</summary>
+    public string InfoAmelioration { get; private set; }
+
+    /// <summary>Prend ou repose l'outil d'amélioration : un clic améliore, un glissé améliore tout ce qu'il survole.</summary>
+    public void ToggleUpgradeMode()
+    {
+        bool actif = outil == Outil.Amelioration;
+        Annuler();
+        if (actif) return;
+        outil = Outil.Amelioration;
+        Deselectionner();
+        prochainReperage = 0f;
+    }
+
+    void GererAmelioration()
+    {
+        if (Time.unscaledTime >= prochainReperage)
+        {
+            prochainReperage = Time.unscaledTime + 0.4f;
+            MontrerLesAmeliorables();
+        }
+        // Un bâtiment tout juste amélioré ne l'est pas une seconde fois pendant le même glissé.
+        if (!Input.GetMouseButton(0)) dejaAmeliores.Clear();
+
+        InfoAmelioration = null;
+        AmenagementPrefab vise = BatimentSousLaSouris();
+        if (vise == null) return;
+        Amenagement a = vise.Amenagement;
+        bool clic = Input.GetMouseButton(0) && !dejaAmeliores.Contains(a);
+
+        // Une route ordinaire devient une avenue.
+        Route route = a as Route;
+        if (route != null)
+        {
+            if (route.EstSortie || route.Nom != "Route") return;
+            DevisRoute devisCase = Reseau.Evaluer(ville, new List<Vector2Int> { new Vector2Int(route.PosX, route.PosY) }, "Avenue");
+            InfoAmelioration = devisCase.Verrouille ? "Avenue : pas encore débloquée"
+                : !devisCase.Finance ? "Avenue : " + Texte.Nombre(devisCase.Cout) + ", trop cher"
+                : "Avenue  ·  " + Texte.Nombre(devisCase.Cout);
+            if (clic && devisCase.Constructible && PeutAgir())
+            {
+                BuildingInventory inventaire = FindObjectOfType<BuildingInventory>();
+                ConstruireVoies(devisCase, inventaire != null ? inventaire.route : null);
+                prochainReperage = 0f;
+            }
+            return;
+        }
+
+        Amenagement suivant = ville.AmeliorationPossible(a);
+        if (suivant == null) return;
+        string refus = ville.RaisonDuRefusDAmelioration(a);
+        InfoAmelioration = refus ?? suivant.Nom.Trim() + "  ·  " + Texte.Nombre(ville.CoutAmelioration(a));
+        if (clic && refus == null && PeutAgir())
+        {
+            AmenagementPrefab nouveau = AmeliorerBatiment(vise);
+            if (nouveau != null) dejaAmeliores.Add(nouveau.Amenagement);
+            prochainReperage = 0f;
+        }
+    }
+
+    bool PeutAgir()
+    {
+        if (gameManager.PeutConstruire) return true;
+        if (Input.GetMouseButtonDown(0)) gameManager.Notifier("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour améliorer.");
+        return false;
+    }
+
+    /// <summary>Halo vert sous les bâtiments améliorables tout de suite, gris sous ceux qui le seront plus tard (argent ou palier).</summary>
+    void MontrerLesAmeliorables()
+    {
+        int n = 0;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            if (a is Route || ville.AmeliorationPossible(a) == null) continue;
+            if (n >= dallesAmeliorables.Count) dallesAmeliorables.Add(Placement.CreerDalle(aides, "Ameliorable"));
+            DalleAuSol dalle = dallesAmeliorables[n++];
+            dalle.gameObject.SetActive(true);
+            dalle.Couvrir(a.PosX, a.PosY, a.Taille, 0.34f, -2.6f);
+            dalle.Couleur(ville.RaisonDuRefusDAmelioration(a) == null ? CouleurAmeliorable : CouleurAmeliorablePlusTard);
+        }
+        for (int i = n; i < dallesAmeliorables.Count; i++) dallesAmeliorables[i].gameObject.SetActive(false);
+    }
+
+    void CacherLesAmeliorables()
+    {
+        foreach (DalleAuSol dalle in dallesAmeliorables) dalle.gameObject.SetActive(false);
+    }
+
+    #endregion
 
     /// <summary>
     /// Montre au sol les zones d'effet : celle du bâtiment tenu en main (rouge s'il gêne, verte s'il valorise)

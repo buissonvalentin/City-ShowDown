@@ -44,6 +44,7 @@ public partial class InterfaceJeu : MonoBehaviour
     string familleOuverte;
     GameObject modeleRoute;
     Image fondDemolition;
+    Image fondAmelioration;
     RectTransform bandeauAide;
     Text texteAide;
     RectTransform bulleCurseur;
@@ -527,7 +528,7 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMenuConstruction()
     {
         RectTransform barre = UiRuntime.CreerPanneau(racine, "Construction", UiRuntime.Fond, 20);
-        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1010, 104));
+        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1094, 104));
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;
@@ -572,6 +573,12 @@ public partial class InterfaceJeu : MonoBehaviour
         Infobulle.Ajouter(demolir, "<b>Démolir</b> (touche de démolition, X par défaut)\nCliquez sur un bâtiment ou une route pour le supprimer. Rien n'est remboursé.");
         reperes["Demolir"] = demolir.GetComponent<RectTransform>();
 
+        Button ameliorer = UiRuntime.CreerBoutonIcone(barre, "Ameliorer", Icone("ArrowUp"), () => { FermerPlateau(); souris.ToggleUpgradeMode(); }, UiRuntime.FondLeger, 16);
+        UiRuntime.Placer(ameliorer.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 106, 0), new Vector2(72, 72));
+        fondAmelioration = ameliorer.GetComponent<Image>();
+        Infobulle.Ajouter(ameliorer, "<b>Améliorer</b>\nLes bâtiments améliorables sont surlignés en jaune (en gris s'il manque l'argent ou le palier). Cliquez pour améliorer, ou glissez pour améliorer toute une rue. Sur une route, l'outil la passe en avenue.\nLe bâtiment garde sa place : logements ouvriers, maisons moyennes et bureaux montent ainsi en gamme.");
+        reperes["Ameliorer"] = ameliorer.GetComponent<RectTransform>();
+
         // Plateaux de cartes, un par famille
         if (banque != null)
         {
@@ -593,7 +600,7 @@ public partial class InterfaceJeu : MonoBehaviour
 
         // Bandeau d'aide de l'outil en main
         bandeauAide = UiRuntime.CreerPanneau(racine, "AideOutil", UiRuntime.Fond, 14);
-        UiRuntime.Placer(bandeauAide, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(900, 40));
+        UiRuntime.Placer(bandeauAide, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(1180, 40));
         bandeauAide.GetComponent<Image>().raycastTarget = false;
         texteAide = UiRuntime.CreerTexte(bandeauAide, "Text", "", 18, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Etirer(texteAide.rectTransform, 12, 2);
@@ -741,6 +748,7 @@ public partial class InterfaceJeu : MonoBehaviour
             UiRuntime.Teinter(paire.Value, actif ? UiRuntime.Selection : new Color(1, 1, 1, 0.001f));
         }
         UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
+        UiRuntime.Teinter(fondAmelioration.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Amelioration ? new Color(0.62f, 0.80f, 0.56f) : UiRuntime.FondLeger);
     }
 
     void RafraichirAideOutil()
@@ -758,6 +766,9 @@ public partial class InterfaceJeu : MonoBehaviour
             case MouseRayCast.Outil.Route:
                 aide = "<b>" + souris.NomVoie + "</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
                 break;
+            case MouseRayCast.Outil.Amelioration:
+                aide = "<b>Amélioration</b>  ·  cliquez un bâtiment surligné, ou glissez   ·   clic droit : quitter";
+                break;
             case MouseRayCast.Outil.Demolition:
                 aide = "<b>Démolition</b>  ·  cliquez sur un bâtiment ou une route   ·   clic droit : quitter";
                 break;
@@ -774,10 +785,19 @@ public partial class InterfaceJeu : MonoBehaviour
         bulleCurseur.gameObject.SetActive(devis != null);
         if (devis != null)
         {
+            bulleCurseur.sizeDelta = new Vector2(330, 36);
             if (devis.Bloquees.Count > 0) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">Bâtiment sur le tracé</color>";
             else if (!devis.Finance) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">" + Texte.Nombre(devis.Cout) + " : trop cher</color>";
             else if (devis.Verrouille) texteBulleCurseur.text = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">Pas encore débloqué</color>";
             else texteBulleCurseur.text = (devis.Nouvelles.Count + devis.ARemplacer.Count) + " case" + (devis.Nouvelles.Count + devis.ARemplacer.Count > 1 ? "s" : "") + (devis.Ponts > 0 ? " dont " + devis.Ponts + " de pont" : "") + "  ·  <color=" + UiRuntime.Hex(UiRuntime.Or) + ">" + Texte.Nombre(devis.Cout) + "</color>";
+            bulleCurseur.position = Input.mousePosition + new Vector3(22, 18, 0);
+        }
+        else if (souris.OutilActif == MouseRayCast.Outil.Amelioration && souris.InfoAmelioration != null)
+        {
+            // Avec l'outil d'amélioration, l'étiquette annonce ce que ferait le clic et son prix.
+            bulleCurseur.gameObject.SetActive(true);
+            texteBulleCurseur.text = souris.InfoAmelioration;
+            bulleCurseur.sizeDelta = new Vector2(Mathf.Clamp(texteBulleCurseur.preferredWidth + 30f, 200f, 900f), 36);
             bulleCurseur.position = Input.mousePosition + new Vector3(22, 18, 0);
         }
     }

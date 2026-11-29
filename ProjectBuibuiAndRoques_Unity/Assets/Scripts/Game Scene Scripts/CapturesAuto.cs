@@ -174,6 +174,12 @@ public class CapturesAuto : MonoBehaviour
         yield return Capturer("11b-fiche-amelioration");
         ui.CacherFiche();
 
+        // Outil d'amélioration : les bâtiments améliorables s'entourent de vert ou de gris
+        souris.ToggleUpgradeMode();
+        yield return new WaitForSecondsRealtime(0.8f);
+        yield return Capturer("11e-outil-ameliorer");
+        souris.Annuler();
+
         gm.ville.PopulationMax = 100000;
         gm.ville.Argent += 5000000f;
         DevisRoute devis = Reseau.Evaluer(gm.ville, Reseau.TraceEnEquerre(new Vector2Int(1, Ville.SortieY), new Vector2Int(14, Ville.SortieY)), "Avenue");
