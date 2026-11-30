@@ -32,7 +32,8 @@ public class Manager : MonoBehaviour {
     void Start()
     {
         // Les captures automatiques imposent leur propre fenêtre.
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captures") < 0)
+        string[] arguments = System.Environment.GetCommandLineArgs();
+        if (System.Array.IndexOf(arguments, "-captures") < 0 && System.Array.IndexOf(arguments, "-essai") < 0)
             Affichage.Appliquer(Settings.pleinEcran);
     }
 

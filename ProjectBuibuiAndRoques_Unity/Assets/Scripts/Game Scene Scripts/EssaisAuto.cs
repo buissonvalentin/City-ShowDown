@@ -1,0 +1,530 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using ProjectRoquesAndBuiBui;
+using UnityEngine;
+using Regles = ProjectRoquesAndBuiBui.Equilibrage;
+
+/// <summary>
+/// Parties d'essai automatiques. Lancé avec « -essai N -rapport dossier [-vitesse 20] », le jeu joue seul une
+/// partie contre-la-montre complète, en accéléré : un joueur automatique construit une ville (chaque numéro
+/// d'essai joue différemment), pendant que les habitants sont contrôlés à chaque image. À la fin, un rapport
+/// est écrit (ce que les habitants ont fait, tout ce qui a paru anormal) avec quelques captures, puis le jeu
+/// se ferme. La partie est arrêtée juste avant son terme : elle n'entre pas dans les records du joueur.
+/// </summary>
+public class EssaisAuto : MonoBehaviour
+{
+    int numero;
+    string dossier;
+    float vitesse = 20f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Demarrer()
+    {
+        string[] args = System.Environment.GetCommandLineArgs();
+        int i = System.Array.IndexOf(args, "-essai");
+        int j = System.Array.IndexOf(args, "-rapport");
+        if (i < 0 || j < 0 || i + 1 >= args.Length || j + 1 >= args.Length) return;
+        GameObject go = new GameObject("EssaisAuto");
+        DontDestroyOnLoad(go);
+        EssaisAuto e = go.AddComponent<EssaisAuto>();
+        int.TryParse(args[i + 1], out e.numero);
+        e.dossier = args[j + 1];
+        int k = System.Array.IndexOf(args, "-vitesse");
+        if (k >= 0 && k + 1 < args.Length) float.TryParse(args[k + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out e.vitesse);
+    }
+
+    string Nom(string suite)
+    {
+        return Path.Combine(dossier, "essai-" + numero.ToString("00") + suite);
+    }
+
+    IEnumerator Capturer(string suite)
+    {
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(Nom(suite + ".png"));
+        yield return null;
+        yield return null;
+    }
+
+    static void Viser(Vector3 position, Vector3 cible)
+    {
+        Transform cam = Camera.main.transform;
+        cam.position = position;
+        cam.rotation = Quaternion.LookRotation(cible - position);
+    }
+
+    IEnumerator Start()
+    {
+        Directory.CreateDirectory(dossier);
+        Application.runInBackground = true;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 120;
+        Manager.GraineForcee = 1000 + numero * 37;
+        List<string> erreurs = new List<string>();
+        Application.logMessageReceived += (message, pile, type) =>
+        {
+            if ((type == LogType.Exception || type == LogType.Error) && erreurs.Count < 30)
+                erreurs.Add(type + " : " + message + " | " + (pile ?? "").Replace("\n", " / "));
+        };
+        yield return new WaitForSecondsRealtime(1.5f);
+
+        FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.ContreLaMontre));
+        yield return new WaitForSecondsRealtime(1.5f);
+        GameManager gm = FindObjectOfType<GameManager>();
+        Ville ville = gm.ville;
+        MouseRayCast souris = FindObjectOfType<MouseRayCast>();
+        if (souris != null) souris.enabled = false;
+        Pietons pietons = FindObjectOfType<Pietons>();
+        RapportEssai rapport = new RapportEssai();
+        if (pietons != null) pietons.Rapport = rapport;
+
+        JoueurAutomatique joueur = new JoueurAutomatique(ville, numero);
+        gm.Play();
+        gm.Vitesse = vitesse;
+
+        int dernierMois = -1, imagesLentes = 0, images = 0;
+        float debut = Time.realtimeSinceStartup, pireImage = 0f;
+        StringBuilder suivi = new StringBuilder();
+        HashSet<TypeEvenement> vus = new HashSet<TypeEvenement>();
+        // Chaque type d'événement est joué au moins une fois : ceux que la partie n'a pas tirés sont provoqués.
+        Dictionary<int, TypeEvenement> provoques = new Dictionary<int, TypeEvenement>
+        {
+            { 34, TypeEvenement.Festival }, { 52, TypeEvenement.Greve }, { 68, TypeEvenement.VisiteOfficielle },
+            { 84, TypeEvenement.Canicule }, { 96, TypeEvenement.Incendie }, { 104, TypeEvenement.VisiteOfficielle }, { 112, TypeEvenement.Festival },
+        };
+        string prochaineCapture = null;
+        float attente = 0f;
+
+        while (ville.TempsRestant > 4 && !gm.PartieTerminee)
+        {
+            images++;
+            float image = Time.unscaledDeltaTime;
+            if (images > 30) { pireImage = Mathf.Max(pireImage, image); if (image > 0.1f) imagesLentes++; }
+            if (ville.EvenementEnCours != null) vus.Add(ville.EvenementEnCours.Type);
+
+            if (ville.NumeroTour != dernierMois)
+            {
+                dernierMois = ville.NumeroTour;
+                joueur.JouerUnMois();
+                TypeEvenement aProvoquer;
+                if (provoques.TryGetValue(dernierMois, out aProvoquer) && ville.EvenementEnCours == null && ville.Population >= 50)
+                    ville.DeclencherEvenement(aProvoquer);
+                if (dernierMois % 10 == 0)
+                    suivi.AppendLine("  mois " + dernierMois + " : " + ville.Population + " habitants, " + Texte.Nombre(ville.Argent) + " en caisse, bonheur " + Texte.Pourcent(ville.Bonheur)
+                        + ", " + (pietons != null ? pietons.NombreRecenses + " personnes suivies dont " + pietons.NombreVisibles + " visibles" : "") + ", " + (1f / Mathf.Max(0.001f, image)).ToString("0") + " images/s");
+                if (dernierMois == 40) prochaineCapture = "-a-mois-40";
+                if (dernierMois == 80) prochaineCapture = "-b-mois-80";
+                if (dernierMois == 116) prochaineCapture = "-c-fin";
+            }
+
+            // Une capture : on se place au-dessus d'une personne visible, de préférence dans un attroupement.
+            if (prochaineCapture != null && pietons != null)
+            {
+                attente += Time.unscaledDeltaTime;
+                Transform sujet = pietons.UnePersonneVisible(true) ?? (attente > 1.5f ? pietons.UnePersonneVisible(false) : null);
+                if (sujet != null || attente > 6f)
+                {
+                    Vector3 cible = sujet != null ? sujet.position : Placement.CentreCase(8, Ville.SortieY, 0f);
+                    Viser(cible + new Vector3(22f, 30f, -34f), cible);
+                    yield return Capturer(prochaineCapture);
+                    Viser(cible + new Vector3(90f, 150f, -130f), cible);
+                    yield return Capturer(prochaineCapture + "-large");
+                    prochaineCapture = null;
+                    attente = 0f;
+                }
+            }
+            yield return null;
+        }
+
+        // Le rapport.
+        float duree = Time.realtimeSinceStartup - debut;
+        StringBuilder sb = new StringBuilder();
+        sb.AppendLine("ESSAI " + numero + " — " + joueur.Description);
+        sb.AppendLine("Partie de " + dernierMois + " mois jouée en " + duree.ToString("0") + " s (vitesse demandée ×" + vitesse + ", réelle ×" + (dernierMois * Regles.DureeTourSecondes / Mathf.Max(1f, duree)).ToString("0.0") + ")");
+        sb.AppendLine("Images : " + images + ", la plus lente " + (pireImage * 1000f).ToString("0") + " ms, " + imagesLentes + " au-dessus de 100 ms");
+        sb.AppendLine("Ville : " + ville.Population + " habitants, " + ville.Amenagements.Count + " aménagements, " + joueur.Construits + " bâtiments posés par le joueur automatique, bonheur " + Texte.Pourcent(ville.Bonheur));
+        int nonRelies = 0;
+        foreach (Amenagement a in ville.Amenagements) if (!(a is Route) && !a.EstConnecte) nonRelies++;
+        sb.AppendLine("Bâtiments non reliés à la fin : " + nonRelies);
+        sb.AppendLine("Habitants : " + rapport.maxSuivis + " personnes suivies au plus, " + rapport.maxVisibles + " visibles à la fois au plus, " + rapport.maxSurPlace + " à vue sur un lieu au plus");
+        sb.AppendLine("Trajets à pied : " + rapport.trajets + " ; trajets trop longs faits en voiture : " + rapport.enVoiture + " ; sorties refusées faute de place à l'écran : " + rapport.refusFauteDePlace);
+        sb.AppendLine();
+        sb.AppendLine("ANOMALIES (" + rapport.anomalies.Count + " sortes)");
+        foreach (KeyValuePair<string, int> a in rapport.anomalies)
+            sb.AppendLine("  " + a.Value + " × " + a.Key + "   [ex. : " + rapport.exemples[a.Key] + "]");
+        if (erreurs.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("ERREURS DU JEU (" + erreurs.Count + ")");
+            foreach (string e in erreurs) sb.AppendLine("  " + (e.Length > 400 ? e.Substring(0, 400) : e));
+        }
+        sb.AppendLine();
+        sb.AppendLine("ÉVÉNEMENTS vus : " + string.Join(", ", new List<TypeEvenement>(vus).ConvertAll(t => t.ToString()).ToArray()));
+        foreach (KeyValuePair<string, int> f in rapport.foules) sb.AppendLine("  plus grand attroupement pendant " + f.Key + " : " + f.Value);
+        sb.AppendLine("SORTIES");
+        foreach (KeyValuePair<string, int> s in rapport.sorties) sb.AppendLine("  " + s.Value + " × " + s.Key);
+        sb.AppendLine("ENTRÉES À PIED PAR TYPE DE BÂTIMENT");
+        Dictionary<string, int> poses = new Dictionary<string, int>();
+        foreach (Amenagement a in ville.Amenagements) if (!(a is Route)) RapportEssai.Compter(poses, a.Nom.Trim());
+        foreach (KeyValuePair<string, int> p in poses)
+        {
+            int n;
+            rapport.entrees.TryGetValue(p.Key, out n);
+            sb.AppendLine("  " + p.Key + " (" + p.Value + " posés) : " + n + " entrées");
+        }
+        sb.AppendLine("SUIVI");
+        sb.Append(suivi);
+        File.WriteAllText(Nom(".txt"), sb.ToString(), Encoding.UTF8);
+        File.WriteAllText(Nom("-termine.txt"), "ok");
+        Application.Quit();
+    }
+}
+
+/// <summary>
+/// Joueur automatique des parties d'essai : il construit la ville rue par rue en suivant des priorités simples
+/// (ressources, emplois, culture, logements), pose les modèles 3D comme le fait la souris, et joue différemment
+/// selon son numéro : écartement des rues, traverses qui créent des carrefours, rythme, goût pour les services,
+/// et une liste de bâtiments à essayer qui tourne d'une partie à l'autre pour que tous les types finissent posés.
+/// </summary>
+public class JoueurAutomatique
+{
+    class Rangee
+    {
+        public int Y;
+        public int CurseurHaut = 1, CurseurBas = 1;
+        public int Longueur;
+    }
+
+    readonly Ville v;
+    readonly System.Random hasard;
+    readonly List<Rangee> rangees = new List<Rangee>();
+    readonly List<string> aEssayer = new List<string>();
+    readonly Dictionary<string, GameObject> modeles = new Dictionary<string, GameObject>();
+    GameObject modeleRoute;
+    readonly int clics, ecart, traverse;
+    readonly bool services, culture, tourisme, propre, grandeFerme;
+    int actions;
+    bool mairie;
+    readonly bool riche;
+
+    public int Construits { get; private set; }
+    public string Description { get; private set; }
+
+    public JoueurAutomatique(Ville ville, int numero)
+    {
+        v = ville;
+        hasard = new System.Random(numero * 7919 + 17);
+        clics = 3 + numero % 6;
+        ecart = new[] { 14, 18, 22, 26 }[numero % 4];
+        traverse = new[] { 0, 13, 17, 9 }[(numero / 2) % 4];
+        services = numero % 3 != 1;
+        culture = numero % 5 != 3;
+        tourisme = numero % 7 != 5;
+        propre = numero % 2 == 0;
+        grandeFerme = numero % 4 == 2;
+        float impots = new[] { 0f, 0f, 2f, 3f, -2f }[numero % 5];
+        v.CoefImpotAisee += impots;
+        v.CoefImpotMoyenne += impots;
+        v.CoefImpotOuvriere += impots;
+        // Une partie sur cinq est jouée avec une caisse très garnie, pour voir une grande ville et des rues pleines.
+        riche = numero % 5 == 0;
+        if (riche) v.Argent += 45000000f;
+
+        // Rues parallèles de part et d'autre de la sortie, reliées par la colonne x = 0.
+        int[] decalages = { 0, 1, -1, 2, -2, 3 };
+        foreach (int d in decalages)
+        {
+            int y = Ville.SortieY + d * ecart;
+            if (y > 12 && y < Regles.TailleCarte - 12) rangees.Add(new Rangee { Y = y });
+        }
+
+        BanqueInterface banque = BanqueInterface.Instance;
+        List<string> tous = new List<string>();
+        foreach (BanqueInterface.Batiment entree in banque.batiments)
+        {
+            AmenagementPrefab lien = entree != null && entree.prefab != null ? entree.prefab.GetComponent<AmenagementPrefab>() : null;
+            if (lien == null) continue;
+            if (lien.nom == "Route") { modeleRoute = entree.prefab; continue; }
+            modeles[lien.nom] = entree.prefab;
+            if (Catalogue.Contient(lien.nom) && Catalogue.Creer(lien.nom).Taille <= 10) tous.Add(lien.nom);
+        }
+        // Douze types à essayer en plus du nécessaire, pris à tour de rôle dans tout le catalogue.
+        for (int i = 0; i < 12 && tous.Count > 0; i++) aEssayer.Add(tous[(numero * 12 + i * 5 + numero) % tous.Count]);
+
+        Description = clics + " poses par mois, rues tous les " + ecart + " cases, " + (traverse > 0 ? "traverses tous les " + traverse + " cases" : "pas de traverses")
+            + (services ? ", services" : "") + (culture ? ", culture" : "") + (tourisme ? ", tourisme" : "") + (propre ? ", énergie propre" : ", charbon") + (grandeFerme ? ", grande ferme à deux entrées" : "")
+            + ", impôts " + (impots >= 0 ? "+" : "") + impots + (riche ? ", caisse de 60 millions" : "") + " ; à essayer : " + string.Join(", ", aEssayer.ToArray());
+    }
+
+    public void JouerUnMois()
+    {
+        actions = clics;
+        for (int garde = 0; garde < 30 && actions > 0; garde++)
+            if (!UneAction()) break;
+        ReglerLaProduction();
+    }
+
+    bool Possede(string nom)
+    {
+        foreach (Amenagement a in v.Amenagements) if (a.Nom == nom) return true;
+        return false;
+    }
+
+    bool UneAction()
+    {
+        int capacite = v.CapaciteLogement;
+        int cible = Mathf.Max(capacite, 100);
+        float eauMax = 0, energieMax = 0, nourritureMax = 0, eauActivites = 0, energieActivites = 0;
+        int postesAises = 0, postesMoyens = 0, postesOuvriers = 0, niveauCulture = 0, niveauTourisme = 0;
+        foreach (Amenagement a in v.Amenagements)
+        {
+            if (a is CompagnieEau) eauMax += (a as CompagnieEau).ProductionMax;
+            if (a is CompagnieElectricite) energieMax += (a as CompagnieElectricite).ProductionMax * (a is FermeSolaire ? 1f : a.Pollution > 0 ? 0.9f : Regles.ProductionEolienneMin);
+            if (a is Primaire) nourritureMax += (a as Primaire).ProductionMax * 0.85f;
+            IEmployable e = a as IEmployable;
+            if (e != null) { postesAises += e.NbrEmployeMaxAise; postesMoyens += e.NbrEmployeMaxMoyenne; postesOuvriers += e.NbrEmployeMaxOuvriere; }
+            Bureau b = a as Bureau;
+            if (b != null) { postesAises += (int)(b.MaxPlacesDisponible * 0.8f) * Regles.EmploisAisesParPlace; postesMoyens += (int)(b.MaxPlacesDisponible * 0.8f) * Regles.EmploisMoyensParPlace; }
+            if (a is Culture) niveauCulture += (a as Culture).NiveauCulture;
+            if (a is Tourisme) niveauTourisme += (a as Tourisme).ImpactTourisme;
+            eauActivites += Ville.EauConsommeePar(a);
+            energieActivites += Ville.EnergieConsommeePar(a);
+        }
+        float besoinEau = cible * Regles.EauParHabitant + eauActivites;
+        float besoinEnergie = cible * Regles.EnergieParHabitant + energieActivites;
+        float besoinNourriture = cible * Regles.NourritureParHabitant;
+
+        if (eauMax < besoinEau) return Construire(v.Argent > 4000000f ? "Tous Allo" : "Chateau d'O") || Construire("Chateau d'O");
+        if (energieMax < besoinEnergie)
+        {
+            if (propre) return Construire(besoinEnergie > 3000000f && v.Argent > 8000000f ? "Centrale Nucléaire" : hasard.Next(3) == 0 ? "Ferme solaire" : "Parc Eolienne") || Construire("Parc Eolienne");
+            return Construire(besoinEnergie > 1000000f && v.Argent > 3000000f ? "Centrale à Charbon" : "Parc Eolienne") || Construire("Parc Eolienne");
+        }
+        if (propre && v.Pollution >= 12f) return Construire("Foret");
+        if (nourritureMax < besoinNourriture)
+        {
+            if (grandeFerme && besoinNourriture > 3000 && v.Argent > 5000000f && !Possede("Ferme Eau Jé Aime")) return ConstruireLaGrandeFerme();
+            return Construire(besoinNourriture > 2500 && v.Argent > 2000000f ? "Ferme t'a Bouc Heu" : "Ferme Bio") || Construire("Ferme Bio");
+        }
+        if (!mairie && capacite > Regles.PopulationMaxSansMairie * 0.7f)
+        {
+            if (!Construire("Merry Chrismas")) return false;
+            mairie = Possede("Merry Chrismas");
+            return true;
+        }
+        if (postesOuvriers < v.CapaciteLogementOuvriere) return Construire(v.Argent > 4000000f ? "Usine de Aime ST" : "Usine De recyclage") || Construire("Usine De recyclage");
+        if (postesMoyens < v.CapaciteLogementMoyenne) return Construire(v.Argent > 3000000f ? "SuperMarché" : hasard.Next(2) == 0 ? "Caffe" : "Draugueux") || Construire("Caffe");
+        if (postesAises < v.CapaciteLogementAisee) return Construire(v.Argent > 5000000f ? "Moyen Bureau" : "Petit Bureau") || Construire("Petit Bureau");
+
+        // Un bâtiment de la liste à essayer, quand la caisse le permet et que la ville l'a débloqué.
+        if (v.NumeroTour >= 12 && v.NumeroTour % 3 == 0 && aEssayer.Count > 0)
+        {
+            string nom = aEssayer[0];
+            Amenagement essai = Catalogue.Creer(nom);
+            if (Possede(nom) && Ville.EstUnique(essai)) aEssayer.RemoveAt(0);
+            else
+            {
+                // Ces essais ne doivent dépendre ni de la caisse ni des paliers : le bâtiment est offert et débloqué.
+                aEssayer.RemoveAt(0);
+                v.PopulationMax = Mathf.Max(v.PopulationMax, essai.PopulationRequise);
+                v.Argent += essai.Prix;
+                if (Construire(nom)) return true;
+                v.Argent -= essai.Prix;
+            }
+        }
+        if (services)
+        {
+            string[] liste = { "Marché couvert", "Médiathèque", "Caserne de pompiers", "Station d'épuration", "Hôtel", "Hôpital", "Gare routière", "Banque" };
+            int[] seuils = { 300, 500, 400, 600, 800, 1000, 1200, 1000 };
+            for (int i = 0; i < liste.Length; i++)
+                if (v.Population >= seuils[i] && !Possede(liste[i]) && v.Argent > Catalogue.Creer(liste[i]).Prix + 1000000f && Construire(liste[i])) return true;
+        }
+        if (culture && niveauCulture < (cible + Regles.HabitantsParPointDeCulture) / (float)Regles.HabitantsParPointDeCulture * 0.8f)
+        {
+            // Ce qui n'est pas encore débloqué ne doit pas arrêter le joueur : il se rabat sur plus simple.
+            if (Construire(v.Argent > 3000000f ? "Cinéma" : hasard.Next(2) == 0 ? "Ecole" : "Gym")) return true;
+            if (v.Population < 300 && niveauCulture == 0 && Construire("Gym")) return true;
+        }
+        if (tourisme && niveauTourisme < (cible + Regles.HabitantsParPointDeTourisme) / (float)Regles.HabitantsParPointDeTourisme * 0.5f)
+        {
+            if (Construire(v.Argent > 6000000f ? "Le Buisson" : hasard.Next(2) == 0 ? "Petit parc" : "Foret")) return true;
+            if (niveauTourisme == 0 && Construire("Petit parc")) return true;
+        }
+
+        if (capacite - v.Population < Mathf.Max(80, v.Population * 0.3f)) return ConstruireUnLogement();
+        return false;
+    }
+
+    bool ConstruireUnLogement()
+    {
+        int total = v.CapaciteLogement + 50;
+        float manqueAises = Regles.PartAisee * total - v.CapaciteLogementAisee;
+        float manqueMoyens = Regles.PartMoyenne * total - v.CapaciteLogementMoyenne;
+        float manqueOuvriers = Regles.PartOuvriere * total - v.CapaciteLogementOuvriere;
+        bool riche = v.Argent > 3000000f;
+        int de = hasard.Next(3);
+        if (manqueOuvriers >= manqueMoyens && manqueOuvriers >= manqueAises)
+            return Construire(riche ? "Immeuble d'Ouvriers" : de == 0 ? "maison d'ouvrier" : "Résidence Ouvrière") || Construire("maison d'ouvrier");
+        if (manqueMoyens >= manqueAises)
+            return Construire(riche ? "Immeuble Moyenne" : de == 0 ? "Maison Moyenne 2" : de == 1 ? "Maison Moyenne 3" : "Résidence Moyenne") || Construire("Maison Moyenne 2");
+        return Construire(riche ? "Immeuble de Luxe" : "Maison Aisée") || Construire("Maison Aisée");
+    }
+
+    void ReglerLaProduction()
+    {
+        float prevue = v.Population * 1.25f + 60f;
+        float nourriture = prevue * Regles.NourritureParHabitant;
+        foreach (Amenagement a in v.Amenagements)
+        {
+            Primaire p = a as Primaire;
+            if (p == null) continue;
+            p.NourritureProduite = (int)Mathf.Min(p.ProductionMax, Mathf.Max(0f, nourriture / Mathf.Max(0.3f, v.Rendement(p))));
+            nourriture -= v.ProductionReelle(p);
+        }
+        float energie = prevue * Regles.EnergieParHabitant;
+        foreach (Amenagement a in v.Amenagements) energie += Ville.EnergieConsommeePar(a);
+        foreach (Amenagement a in v.Amenagements)
+        {
+            CompagnieElectricite c = a as CompagnieElectricite;
+            if (c == null) continue;
+            c.EnergieProduite = (int)Mathf.Min(c.ProductionMax, Mathf.Max(0f, energie / Mathf.Max(0.3f, v.Rendement(c) * 0.85f)));
+            energie -= v.ProductionReelle(c);
+        }
+        float eau = prevue * Regles.EauParHabitant;
+        foreach (Amenagement a in v.Amenagements) eau += Ville.EauConsommeePar(a);
+        foreach (Amenagement a in v.Amenagements)
+        {
+            CompagnieEau c = a as CompagnieEau;
+            if (c == null) continue;
+            c.EauProduite = (int)Mathf.Min(c.ProductionMax, Mathf.Max(0f, eau));
+            eau -= c.EauProduite;
+        }
+    }
+
+    #region Pose sur la carte
+
+    /// <summary>Trace des routes comme le fait le joueur (ponts compris) et pose leurs modèles. Faux si le tracé est impossible.</summary>
+    bool Tracer(Vector2Int de, Vector2Int a)
+    {
+        DevisRoute devis = Reseau.Evaluer(v, Reseau.TraceEnEquerre(de, a), "Route");
+        if (devis.Nouvelles.Count == 0) return devis.Bloquees.Count == 0;
+        if (!devis.Constructible || devis.Cout > v.Argent - 200000f) return false;
+        foreach (Amenagement route in Reseau.Construire(v, devis))
+        {
+            if (modeleRoute == null) continue;
+            GameObject go = Object.Instantiate(modeleRoute);
+            go.GetComponent<AmenagementPrefab>().Amenagement = route;
+            Placement.Poser(go, route);
+        }
+        return true;
+    }
+
+    /// <summary>Prolonge la rue d'une rangée jusqu'à la colonne voulue, et la relie à la sortie si elle est neuve.</summary>
+    bool Desservir(Rangee r, int jusquA)
+    {
+        jusquA = Mathf.Min(jusquA, Regles.TailleCarte - 2);
+        if (r.Longueur >= jusquA) return true;
+        if (r.Longueur == 0 && r.Y != Ville.SortieY && !Tracer(new Vector2Int(0, Ville.SortieY), new Vector2Int(0, r.Y))) return false;
+        if (!Tracer(new Vector2Int(r.Longueur, r.Y), new Vector2Int(jusquA, r.Y))) return false;
+        // Les traverses relient cette rue à la précédente : elles font des carrefours.
+        if (traverse > 0)
+            for (int x = traverse; x <= jusquA; x += traverse)
+            {
+                if (x <= r.Longueur) continue;
+                foreach (Rangee autre in rangees)
+                    if (autre != r && Mathf.Abs(autre.Y - r.Y) == ecart && autre.Longueur >= x) Tracer(new Vector2Int(x, r.Y), new Vector2Int(x, autre.Y));
+            }
+        r.Longueur = jusquA;
+        return true;
+    }
+
+    bool SurUneTraverse(int x, int taille)
+    {
+        if (traverse <= 0) return false;
+        for (int i = x; i < x + taille; i++) if (i % traverse == 0) return true;
+        return false;
+    }
+
+    void PoserLeModele(Amenagement a)
+    {
+        GameObject prefab;
+        if (!modeles.TryGetValue(a.Nom, out prefab) || prefab == null) return;
+        GameObject go = Object.Instantiate(prefab);
+        go.name = a.Nom;
+        go.GetComponent<AmenagementPrefab>().Amenagement = a;
+        Placement.Poser(go, a);
+        Habillage.Installer(go, a);
+    }
+
+    bool Construire(string nom)
+    {
+        if (!Catalogue.Contient(nom)) return false;
+        Amenagement a = Catalogue.Creer(nom);
+        if (a.Prix > v.Argent - 150000f || !v.EstDebloque(a)) return false;
+        if (Ville.EstUnique(a) && v.DejaPose(a)) return false;
+        if (a.Taille > ecart - 2) return false;
+
+        foreach (Rangee r in rangees)
+        {
+            for (int essai = 0; essai < 6; essai++)
+            {
+                bool haut = r.CurseurHaut <= r.CurseurBas;
+                int curseur = haut ? r.CurseurHaut : r.CurseurBas;
+                while (SurUneTraverse(curseur, a.Taille)) curseur++;
+                if (curseur + a.Taille >= Regles.TailleCarte - 2) break;
+                if (!Desservir(r, curseur + a.Taille + 1)) return false;
+                a.PosX = curseur;
+                a.PosY = haut ? r.Y - a.Taille : r.Y + 1;
+                v.OrienterALaPose(a);
+                string refus = v.RaisonDuRefus(a);
+                if (refus == null && v.PlacerUnAmenagement(a))
+                {
+                    if (haut) r.CurseurHaut = curseur + a.Taille; else r.CurseurBas = curseur + a.Taille;
+                    PoserLeModele(a);
+                    actions--;
+                    Construits++;
+                    return true;
+                }
+                // Emplacement pris, sur l'eau ou dans le relief : on essaie un peu plus loin.
+                if (haut) r.CurseurHaut = curseur + 1; else r.CurseurBas = curseur + 1;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// La grande ferme a deux entrées, une devant et une derrière : on la pose le long d'une rue et on lui
+    /// trace un chemin de contournement jusqu'à son entrée arrière.
+    /// </summary>
+    bool ConstruireLaGrandeFerme()
+    {
+        Amenagement a = Catalogue.Creer("Ferme Eau Jé Aime");
+        if (a.Taille > ecart - 3 || a.Prix > v.Argent - 800000f || !v.EstDebloque(a)) return Construire("Ferme t'a Bouc Heu");
+        foreach (Rangee r in rangees)
+        {
+            int curseur = r.CurseurHaut + 1;
+            while (SurUneTraverse(curseur - 1, a.Taille + 2)) curseur++;
+            if (curseur + a.Taille + 2 >= Regles.TailleCarte) continue;
+            if (!Desservir(r, curseur + a.Taille + 2)) return false;
+            a.PosX = curseur;
+            a.PosY = r.Y - a.Taille;
+            v.OrienterALaPose(a);
+            if (v.RaisonDuRefus(a) != null) { r.CurseurHaut = curseur + 1; continue; }
+            // Le contournement : une colonne à gauche de la ferme, puis la rue arrière sur toute sa largeur.
+            int arriere = a.PosY - 1;
+            if (!Tracer(new Vector2Int(curseur - 1, r.Y), new Vector2Int(curseur - 1, arriere))) { r.CurseurHaut = curseur + 1; continue; }
+            if (!Tracer(new Vector2Int(curseur - 1, arriere), new Vector2Int(curseur + a.Taille - 1, arriere))) { r.CurseurHaut = curseur + 1; continue; }
+            if (!v.PlacerUnAmenagement(a)) return false;
+            r.CurseurHaut = curseur + a.Taille;
+            PoserLeModele(a);
+            actions--;
+            Construits++;
+            return true;
+        }
+        return false;
+    }
+
+    #endregion
+}

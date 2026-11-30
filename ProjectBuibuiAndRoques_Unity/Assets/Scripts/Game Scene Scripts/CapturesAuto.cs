@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Assets.Scripts.Others;
 using ProjectRoquesAndBuiBui;
@@ -18,6 +19,7 @@ public class CapturesAuto : MonoBehaviour
     string dossier;
     bool catalogue;
     bool portes;
+    bool entrees;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Demarrer()
@@ -31,6 +33,7 @@ public class CapturesAuto : MonoBehaviour
         c.dossier = args[i + 1];
         c.catalogue = Array.IndexOf(args, "-catalogue") >= 0;
         c.portes = Array.IndexOf(args, "-portes") >= 0;
+        c.entrees = Array.IndexOf(args, "-entrees") >= 0;
     }
 
     IEnumerator Capturer(string nom)
@@ -60,7 +63,8 @@ public class CapturesAuto : MonoBehaviour
                 File.AppendAllText(Path.Combine(dossier, "erreurs.txt"), type + " : " + message + "\n" + pile + "\n");
         };
         yield return new WaitForSecondsRealtime(2f);
-        if (portes) yield return Portes();
+        if (entrees) yield return Entrees();
+        else if (portes) yield return Portes();
         else if (catalogue) yield return Catalogue3D();
         else yield return Parcours();
         File.WriteAllText(Path.Combine(dossier, "termine.txt"), "ok");
@@ -380,6 +384,175 @@ public class CapturesAuto : MonoBehaviour
             v.OrienterVersLaRoute(a);
             if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
         }
+    }
+
+    static GameObject Piquet(Vector3 pied, float hauteur, Color couleur)
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        DestroyImmediate(go.GetComponent<Collider>());
+        go.transform.position = pied + Vector3.up * hauteur / 2f;
+        go.transform.localScale = new Vector3(0.22f, hauteur, 0.22f);
+        Material m = new Material(Shader.Find("Sprites/Default"));
+        m.color = couleur;
+        go.GetComponent<MeshRenderer>().sharedMaterial = m;
+        go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go;
+    }
+
+    /// <summary>
+    /// Planches de contrôle des entrées : chaque bâtiment est posé avec une route devant sa porte, et un habitant
+    /// est photographié deux fois, au bord de la rue puis à l'endroit exact où il disparaît en entrant (marqué
+    /// d'une bille rouge). On y voit si l'on entre par une porte, un portail... ou à travers un mur ou une clôture.
+    /// Deux bâtiments par ligne, quatre lignes par planche.
+    /// </summary>
+    IEnumerator Entrees()
+    {
+        FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.BacASable));
+        yield return new WaitForSecondsRealtime(2f);
+        GameManager gm = FindObjectOfType<GameManager>();
+        Ville v = gm.ville;
+        v.Argent = 2000000000f;
+        FindObjectOfType<MouseRayCast>().enabled = false;
+        const int L = 400, H = 300, Lignes = 4;
+        GameObject goCam = new GameObject("StudioEntrees");
+        Camera cam = goCam.AddComponent<Camera>();
+        cam.enabled = false;
+        cam.fieldOfView = 34f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.80f, 0.86f, 0.92f);
+        cam.cullingMask = ~(1 << 5);
+        cam.nearClipPlane = 0.5f;
+        cam.farClipPlane = 600f;
+        RenderTexture cible = new RenderTexture(L, H, 24);
+        cam.targetTexture = cible;
+        GameObject bille = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Destroy(bille.GetComponent<Collider>());
+        bille.transform.localScale = Vector3.one * 0.5f;
+        bille.GetComponent<MeshRenderer>().sharedMaterial = Silhouette.Materiau(new Color(0.9f, 0.1f, 0.1f));
+
+        System.Text.StringBuilder liste = new System.Text.StringBuilder();
+        Texture2D planche = null;
+        int place = 0, numero = 1;
+        Habitant figurant = new Habitant { Cle = "figurant", Nom = "Figurant", Classe = ClasseSocial.moyenne };
+        foreach (BanqueInterface.Batiment entree in BanqueInterface.Instance.batiments)
+        {
+            AmenagementPrefab lien = entree != null && entree.prefab != null ? entree.prefab.GetComponent<AmenagementPrefab>() : null;
+            if (lien == null || lien.nom == "Route" || !Catalogue.Contient(lien.nom)) continue;
+            if (planche == null)
+            {
+                planche = new Texture2D(L * 4, H * Lignes, TextureFormat.RGB24, false);
+                liste.AppendLine("entrees-" + numero.ToString("00") + " (par ligne : bâtiment de gauche puis bâtiment de droite ; pour chacun, au bord de la rue puis au point de disparition)");
+            }
+
+            // Le bâtiment, loin de tout, et une case de route devant chacune de ses entrées.
+            Amenagement a = Catalogue.Creer(lien.nom, 40, 60);
+            List<Amenagement> routes = new List<Amenagement>();
+            // Un emplacement au sec : la carte a une rivière et des bois.
+            bool pose = false;
+            for (int y = 8; y < 100 && !pose; y += 9)
+                for (int x = 8; x < 100 && !pose; x += 9)
+                {
+                    a.PosX = x;
+                    a.PosY = y;
+                    bool libre = v.RaisonDuRefus(a) == null;
+                    foreach (Cote cote in a.Entrees)
+                        foreach (int[] c in a.CasesDevant(cote))
+                            if (libre && v.RaisonDuRefus(Catalogue.Creer("Route", c[0], c[1])) != null) libre = false;
+                    if (libre) pose = v.PlacerUnAmenagement(a);
+                }
+            if (pose)
+                foreach (Cote cote in a.Entrees)
+                    foreach (int[] c in a.CasesDevant(cote))
+                    {
+                        Amenagement route = Catalogue.Creer("Route", c[0], c[1]);
+                        if (v.PlacerUnAmenagement(route)) routes.Add(route);
+                    }
+            int[] porte = pose ? v.PorteSurLaRue(a) : null;
+            if (porte != null)
+            {
+                GameObject modele = Instantiate(entree.prefab);
+                modele.GetComponent<AmenagementPrefab>().Amenagement = a;
+                Placement.Poser(modele, a);
+                Habillage.Installer(modele, a);
+                List<GameObject> modelesRoutes = new List<GameObject>();
+                foreach (Amenagement route in routes)
+                {
+                    GameObject r = Instantiate(FindObjectOfType<BuildingInventory>().route);
+                    r.GetComponent<AmenagementPrefab>().Amenagement = route;
+                    Placement.Poser(r, route);
+                    modelesRoutes.Add(r);
+                }
+                yield return null;
+
+                Vector3 bord, dedans, fond;
+                bool tourne = Pietons.Seuil(a, new Vector2Int(porte[0], porte[1]), out bord, out dedans, out fond);
+                Vector3 axe = (dedans - bord).normalized;
+                Vector3 cote2 = Vector3.Cross(Vector3.up, axe);
+                GameObject figurine = Silhouette.Creer(figurant, null);
+                bille.transform.position = fond + Vector3.up * 0.3f;
+                // Une règle pour mesurer : des piquets tous les 2 le long de la rue (orange vers la droite, bleus vers la
+                // gauche, plus hauts tous les 10) et des piquets verts tous les 2 vers l'intérieur, depuis le milieu de la façade.
+                List<GameObject> regle = new List<GameObject>();
+                Vector3 milieu = Placement.CentreEmprise(a, 0.2f) - axe * (a.Taille * 5f);
+                float demiFacade = a.Taille * 5f;
+                for (int g = -(int)demiFacade; g <= (int)demiFacade; g += 2)
+                {
+                    bool grand = g % 10 == 0;
+                    Color couleur = g == 0 ? Color.white : g > 0 ? new Color(1f, 0.55f, 0.1f) : new Color(0.2f, 0.45f, 1f);
+                    regle.Add(Piquet(milieu - axe * 0.9f + cote2 * g, grand ? 2.4f : 1.1f, couleur));
+                }
+                for (int g = 2; g <= a.Taille * 10 - 2; g += 2)
+                    regle.Add(Piquet(milieu + axe * g, g % 10 == 0 ? 2.4f : 1.1f, new Color(0.2f, 0.9f, 0.3f)));
+                // Le trajet d'entrée lui-même, en petits jalons rouges au sol.
+                Vector3[] etapes = tourne ? new[] { bord, dedans, fond } : new[] { bord, dedans };
+                for (int e = 0; e + 1 < etapes.Length; e++)
+                    for (float d = 0f; d < Vector3.Distance(etapes[e], etapes[e + 1]); d += 1f)
+                        regle.Add(Piquet(Vector3.MoveTowards(etapes[e], etapes[e + 1], d), 0.35f, new Color(0.95f, 0.1f, 0.1f)));
+                // Vu depuis la rue, de trois quarts, assez près pour lire la porte.
+                float recul = Mathf.Clamp(a.Taille * 2.2f + 9f, 12f, 30f);
+                Vector3 regard = milieu + axe * Mathf.Min(8f, a.Taille * 2.5f);
+                float recul2 = Mathf.Max(recul, a.Taille * 6.5f + 6f);
+                Vector3 oeil = regard - axe * recul2 + cote2 * recul2 * 0.25f + Vector3.up * recul2 * 0.75f;
+                cam.transform.position = oeil;
+                cam.transform.rotation = Quaternion.LookRotation(regard - oeil);
+                for (int k = 0; k < 2; k++)
+                {
+                    Vector3 dernierPas = tourne ? (fond - dedans).normalized : axe;
+                    figurine.transform.position = k == 0 ? bord : fond - dernierPas * 0.9f;
+                    figurine.transform.rotation = Quaternion.LookRotation(k == 0 ? axe : dernierPas);
+                    figurine.transform.localScale = Vector3.one * (k == 0 ? 1f : 0.56f);
+                    cam.Render();
+                    RenderTexture avant = RenderTexture.active;
+                    RenderTexture.active = cible;
+                    planche.ReadPixels(new Rect(0, 0, L, H), ((place % 2) * 2 + k) * L, (Lignes - 1 - place / 2) * H);
+                    RenderTexture.active = avant;
+                }
+                DestroyImmediate(figurine);
+                foreach (GameObject g in regle) DestroyImmediate(g);
+                DestroyImmediate(modele);
+                foreach (GameObject r in modelesRoutes) DestroyImmediate(r);
+                liste.AppendLine("  ligne " + (place / 2 + 1) + (place % 2 == 0 ? " gauche : " : " droite : ") + lien.nom.Trim() + " (" + a.Taille + ", entrée " + a.Entrees[0] + ", porte " + a.LateralDeLaPorte(0) + " / " + a.ProfondeurDeLaPorte(0) + ")");
+                place++;
+            }
+            else liste.AppendLine("  (pas posé : " + lien.nom.Trim() + ")");
+            foreach (Amenagement route in routes) v.SupprimerAmenagement(route);
+            if (pose) v.SupprimerAmenagement(a);
+
+            if (place == Lignes * 2)
+            {
+                planche.Apply();
+                File.WriteAllBytes(Path.Combine(dossier, "entrees-" + numero.ToString("00") + ".png"), planche.EncodeToPNG());
+                planche = null;
+                place = 0;
+                numero++;
+            }
+        }
+        if (planche != null)
+        {
+            planche.Apply();
+            File.WriteAllBytes(Path.Combine(dossier, "entrees-" + numero.ToString("00") + ".png"), planche.EncodeToPNG());
+        }
+        File.WriteAllText(Path.Combine(dossier, "entrees.txt"), liste.ToString());
     }
 
     /// <summary>

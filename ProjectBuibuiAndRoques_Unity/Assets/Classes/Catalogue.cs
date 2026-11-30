@@ -141,6 +141,78 @@ namespace ProjectRoquesAndBuiBui
             Entrees("Chat Haut", Cote.Est);                  // le pont-levis
             Entrees("Ferme Eau Jé Aime", Cote.Sud, Cote.Nord);   // le chemin de terre la traverse de part en part
 
+            // ----- Portes : où l'on entre exactement (décalage le long de la façade, profondeur), relevé sur les modèles.
+            // PORTES-DEBUT
+            Porte("maison d'ouvrier", 0f, 2.8f);
+            Porte("Résidence Ouvrière", 0f, 0.7f);
+            Porte("Immeuble d'Ouvriers", 0f, 0.7f);
+            Porte("Maison Moyenne 2", 0.6f, 5.5f);
+            Porte("Maison Moyenne 3", 3.3f, 5.4f);
+            Porte("Résidence Moyenne", 0.3f, 5.1f);
+            Porte("Immeuble Moyenne", 0.3f, 6.9f);
+            Porte("Maison Aisée", -1f, 7f);
+            Porte("Immeuble de Luxe", 5f, 13f);
+            Porte("Ferme Bio", -5f, 3f);
+            Porte("Ferme t'a Bouc Heu", 3f, 3f);
+            Porte("Ferme Eau Jé Aime", -4f, 4f);
+            Porte("Tous Allo", 6.5f, 3f);
+            Porte("Chateau d'O", 0f, 3f);
+            Porte("Parc Eolienne", 0f, 3f);
+            Porte("Centrale à Charbon", -4.5f, 3f);
+            Porte("Centrale Nucléaire", 14f, 4f);
+            Porte("Parking", 2f, 4f);
+            Porte("Usine De recyclage", -8f, 14f);
+            Porte("Usine de Aime ST", -2.5f, 22.2f);
+            Porte("Usine A Monsieur Cocktail", 25f, 20f);
+            Porte("Caffe", 0f, 2.4f);
+            Porte("Draugueux", 0.5f, 5.5f);
+            Porte("SuperMarché", 2f, 35f);
+            Porte("Peau R Noeud", 0.5f, 5.8f);
+            Porte("Gym", 0f, 2.6f);
+            Porte("Cinéma", 0.5f, 6.5f);
+            Porte("Station Essence", -3.6f, 9f);
+            Porte("Ecole", 10f, 22f);
+            Porte("Eglise", 0f, 4.2f);
+            Porte("Petit Bureau", -2f, 4.5f);
+            Porte("Moyen Bureau", -2f, 4.5f);
+            Porte("Grand Bureau", -2f, 4.5f);
+            Porte("Maison Rhum Haine", 4.6f, 5f);
+            Porte("Petit parc", 0f, 1.5f);
+            Porte("Centre 2C Minaire", 0f, 21.7f);
+            Porte("Foret", 0f, 1.5f);
+            Porte("The Hempire S'Tête Bulle Ding ", 3.5f, 24f);
+            Porte("Le Roques", 0f, 10.5f);
+            Porte("Le Buisson", 0f, 10.5f);
+            Porte("Groupe Hama Stade", 0f, 78f);
+            Porte("Chat Haut", 4f, 20f);
+            Porte("Merry Chrismas", 7f, 12f);
+            Porte("Caserne de pompiers", 3f, 3f);
+            Porte("Hôpital", -3f, 4f);
+            Porte("Gare routière", 0.8f, 6f);
+            Porte("Banque", 0.3f, 5f);
+            Porte("Station d'épuration", -0.9f, 5f);
+            Porte("Hôtel", 0.5f, 2.5f);
+            Porte("Médiathèque", 2.6f, 5.9f);
+            Porte("Marché couvert", -1.6f, 11.1f);
+            Porte("Ferme solaire", -14.3f, 3f);
+            Porte("Ferme Eau Jé Aime", 4f, 4f, 1);                // l'autre bout du chemin de terre
+            Fond("Ecole", 0.5f, 29f);                             // on longe la cour, la fontaine est au milieu
+            Fond("Merry Chrismas", 0.3f, 17f);                    // on contourne la statue et ses haies
+            Fond("Caserne de pompiers", 4.5f, 8.6f);              // la porte des bureaux, à droite des remises
+            Fond("Hôpital", -6.5f, 9.5f);                         // entre les deux haies, puis la porte des urgences
+            Fond("Hôtel", 2f, 12.5f);                             // l'entrée est sur le côté, sous la marquise ronde
+            // Lieux de plein air : où l'on va et vient sans traverser un hangar, un bassin ou un étal.
+            Zone("Ferme Bio", -12f, -1f, 2f, 20f);
+            Zone("Ferme t'a Bouc Heu", 0f, 7f, 2f, 40f);
+            Zone("Ferme Eau Jé Aime", -6f, -2f, 2f, 60f);
+            Zone("Petit parc", -3f, 3f, 0.8f, 2.2f);
+            Zone("Foret", -8f, 8f, 0.8f, 2.5f);
+            Zone("Gare routière", 0.6f, 1.1f, 3f, 16f);
+            Zone("Station d'épuration", -1.6f, -0.2f, 1f, 11f);
+            Zone("Marché couvert", -5.5f, 5.5f, 10.7f, 11.5f);
+            Zone("Ferme solaire", -16f, -12.6f, 2f, 28f);
+            // PORTES-FIN
+
             // ----- Paliers : population à atteindre pour débloquer un aménagement -----
             Palier("Avenue", 500);
             Palier("Résidence Ouvrière", 100);
@@ -198,6 +270,46 @@ namespace ProjectRoquesAndBuiBui
         }
 
         static readonly Dictionary<string, string> ameliorations = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Place la porte d'un aménagement déjà ajouté : décalage le long de la façade (vers la droite quand on le
+        /// regarde depuis la rue) et profondeur depuis le bord de la parcelle, en unités (10 par case).
+        /// </summary>
+        static void Porte(string nom, float lateral, float profondeur, int entree = 0)
+        {
+            Func<Amenagement> fabrique = fabriques[nom];
+            fabriques[nom] = () =>
+            {
+                Amenagement a = fabrique();
+                a.PlacerLaPorte(entree, lateral, profondeur);
+                return a;
+            };
+        }
+
+        /// <summary>Allée qui tourne : entré tout droit jusqu'à la profondeur de la porte, on rejoint ce second point.</summary>
+        static void Fond(string nom, float lateral, float profondeur, int entree = 0)
+        {
+            Func<Amenagement> fabrique = fabriques[nom];
+            fabriques[nom] = () =>
+            {
+                Amenagement a = fabrique();
+                a.PlacerLeFond(entree, lateral, profondeur);
+                return a;
+            };
+        }
+
+        /// <summary>Lieu de plein air : rectangle où l'on circule (décalages le long de la façade, profondeurs).</summary>
+        static void Zone(string nom, float lateralMin, float lateralMax, float profondeurMin, float profondeurMax)
+        {
+            Func<Amenagement> fabrique = fabriques[nom];
+            fabriques[nom] = () =>
+            {
+                Amenagement a = fabrique();
+                a.ZoneLateralMin = lateralMin; a.ZoneLateralMax = lateralMax;
+                a.ZoneProfondeurMin = profondeurMin; a.ZoneProfondeurMax = profondeurMax;
+                return a;
+            };
+        }
 
         /// <summary>Déclare les côtés où se trouvent les entrées d'un aménagement déjà ajouté.</summary>
         static void Entrees(string nom, params Cote[] cotes)

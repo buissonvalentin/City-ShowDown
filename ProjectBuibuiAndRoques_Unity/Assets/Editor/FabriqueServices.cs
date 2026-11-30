@@ -88,7 +88,8 @@ public static class FabriqueServices
         Pose("Beton", 0f, 0f, 0f, 25.8f, sol, 25.8f);
 
         // Deux clarificateurs ronds, avec leur pont racleur.
-        float[] xs = { -6.6f, 4.0f };
+        // Entre les deux bassins, une allée mène du portail aux bassins d'aération.
+        float[] xs = { -7.0f, 5.2f };
         for (int i = 0; i < xs.Length; i++)
         {
             float x = xs[i], z = -6.4f;
@@ -133,19 +134,16 @@ public static class FabriqueServices
         // Digesteur et cuve à boues.
         Cylindre("Enduit", 10.9f, sol, -10.9f, 1.7f, 5.2f, 12);
         Cone("Toit", 10.9f, sol + 5.2f, -10.9f, 1.85f, 1.1f, 12);
-        Cylindre("Enduit", 10.9f, sol, -5.6f, 1.4f, 3.6f, 12);
-        Cone("Toit", 10.9f, sol + 3.6f, -5.6f, 1.55f, 0.8f, 12);
-        Pose("Fonte", 10.9f, sol + 2.2f, -8.25f, 0.35f, 0.35f, 2.6f);
+        Cylindre("Enduit", 11.2f, sol, -0.9f, 1.4f, 3.6f, 12);
+        Cone("Toit", 11.2f, sol + 3.6f, -0.9f, 1.55f, 0.8f, 12);
 
         // Canalisations entre les bassins.
-        Pose("Fonte", -6.6f, sol, 0.15f, 0.6f, 0.6f, 3.6f);
-        Pose("Fonte", 2.6f, sol, 0.4f, 0.6f, 0.6f, 4.2f);
-        Pose("Fonte", 2.9f, sol, 2.4f, 2.2f, 0.6f, 0.6f);
-        Pose("Fonte", -1.3f, sol + 0.5f, -6.4f, 1.4f, 0.5f, 0.5f);
+        Pose("Fonte", -7.0f, sol, 0.15f, 0.6f, 0.6f, 3.6f);
+        Pose("Fonte", 5.2f, sol, 1.0f, 0.6f, 0.6f, 5.2f);
 
         // Muret sur la rue, ouvert devant l'entrée.
-        Pose("Pierre", -7.0f, sol, -12.6f, 11.6f, 0.8f, 0.3f);
-        Pose("Pierre", 7.6f, sol, -12.6f, 10.4f, 0.8f, 0.3f);
+        Pose("Pierre", -7.6f, sol, -12.6f, 10.4f, 0.8f, 0.3f);
+        Pose("Pierre", 6.75f, sol, -12.6f, 12.3f, 0.8f, 0.3f);
     }
 
     #endregion
@@ -258,7 +256,9 @@ public static class FabriqueServices
     static void DessinerLaFermeSolaire()
     {
         Pose("Herbe", 0f, 0f, 0f, 34.4f, sol, 34.4f);
-        Pose("Gravier", -14.3f, sol, -2.6f, 4.4f, 0.04f, 26f);
+        Pose("Gravier", -14.3f, sol, -3.1f, 4.4f, 0.04f, 28.2f);
+        Pose("Metal", -16.4f, sol, -16.9f, 0.2f, 1.8f, 0.2f);
+        Pose("Metal", -12.0f, sol, -16.9f, 0.2f, 1.8f, 0.2f);
 
         // Sept rangées de quatre tables de panneaux, inclinées vers la rue.
         for (int rang = 0; rang < 7; rang++)
@@ -288,14 +288,16 @@ public static class FabriqueServices
         // Clôture légère autour du champ.
         for (float p = -16.9f; p <= 16.95f; p += 4.225f)
         {
-            Pose("Metal", p, sol, -16.9f, 0.14f, 1.5f, 0.14f);
+            if (p < -16.5f || p > -12.1f) Pose("Metal", p, sol, -16.9f, 0.14f, 1.5f, 0.14f);
             Pose("Metal", p, sol, 16.9f, 0.14f, 1.5f, 0.14f);
             Pose("Metal", -16.9f, sol, p, 0.14f, 1.5f, 0.14f);
             Pose("Metal", 16.9f, sol, p, 0.14f, 1.5f, 0.14f);
         }
         foreach (float h in new[] { 0.75f, 1.4f })
         {
-            Pose("Metal", 0f, sol + h, -16.9f, 33.8f, 0.06f, 0.06f);
+            // Côté rue, la clôture s'ouvre devant l'allée de gravier : c'est le portail.
+            Pose("Metal", -16.65f, sol + h, -16.9f, 0.5f, 0.06f, 0.06f);
+            Pose("Metal", 2.45f, sol + h, -16.9f, 28.9f, 0.06f, 0.06f);
             Pose("Metal", 0f, sol + h, 16.9f, 33.8f, 0.06f, 0.06f);
             Pose("Metal", -16.9f, sol + h, 0f, 0.06f, 0.06f, 33.8f);
             Pose("Metal", 16.9f, sol + h, 0f, 0.06f, 0.06f, 33.8f);

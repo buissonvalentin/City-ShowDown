@@ -170,8 +170,8 @@ namespace CityShowdown.Tests
         {
             Ville v = Outils.VilleVide();
             Outils.Rue(v, 12);
-            // Une usine de trois cases de large, au-dessus de la rue, qui lui tourne le dos.
-            Amenagement usine = Catalogue.Creer("Usine De recyclage", 4, Outils.YRue - 3);
+            // Un cinéma de trois cases de large, au-dessus de la rue, qui lui tourne le dos (sa porte est au milieu de sa façade).
+            Amenagement usine = Catalogue.Creer("Cinéma", 4, Outils.YRue - 3);
             Assert.IsTrue(v.PlacerUnAmenagement(usine));
             Assert.IsFalse(usine.EstConnecte, "son entrée est au sud, la rue est au nord");
 
@@ -205,12 +205,35 @@ namespace CityShowdown.Tests
             ferme.Entrees = new[] { Cote.Sud, Cote.Nord };
             Assert.IsTrue(v.PlacerUnAmenagement(ferme));
             Assert.IsFalse(ferme.EstConnecte, "une seule des deux entrées donne sur la rue");
-            Assert.AreEqual(2, ferme.CasesDevant(Cote.Sud).Count, "largeur paire : les deux cases du milieu");
+            Assert.AreEqual(2, ferme.CasesDevant(Cote.Nord).Count, "largeur paire, porte au milieu : les deux cases du milieu");
+            Assert.AreEqual(1, ferme.CasesDevant(Cote.Sud).Count, "le portail de la ferme est décalé : une seule case lui fait face");
 
             // Une seconde rue derrière, reliée à la première par le côté.
             for (int y = Outils.YRue + 1; y <= Outils.YRue + 5; y++) v.PlacerUnAmenagement(Catalogue.Creer("Route", 9, y));
             for (int x = 5; x <= 8; x++) v.PlacerUnAmenagement(Catalogue.Creer("Route", x, Outils.YRue + 5));
             Assert.IsTrue(ferme.EstConnecte);
+        }
+
+        [Test]
+        public void LaCaseDEntreeSuitLaPorteDuModele()
+        {
+            // La centrale nucléaire a son portail à 14 unités à droite du milieu de sa façade de 8 cases :
+            // c'est la case qui lui fait face qui compte, pas celle du milieu.
+            Ville v = Outils.VilleVide();
+            Amenagement centrale = Catalogue.Creer("Centrale Nucléaire", 10, 60);
+            System.Collections.Generic.List<int[]> cases = centrale.CasesDevant(centrale.Entrees[0]);
+            Assert.AreEqual(1, cases.Count);
+            Assert.AreEqual(10 + 5, cases[0][0], "(40 + 14) / 10 = 5e case de la façade");
+            Assert.AreEqual(59, cases[0][1]);
+            // Tournée d'un demi-tour, la porte passe de l'autre côté et le décalage s'inverse.
+            centrale.Rotation = new UnityEngine.Vector3(0, 180, 0);
+            cases = centrale.CasesDevant(centrale.Entrees[0]);
+            Assert.AreEqual(10 + 2, cases[0][0]);
+            Assert.AreEqual(68, cases[0][1]);
+            float x, z;
+            centrale.PointRelatif(0, 14f, 4f, out x, out z);
+            Assert.AreEqual(100f + 40f - 14f, x, 0.01f);
+            Assert.AreEqual(680f - 4f, z, 0.01f);
         }
 
         [Test]
