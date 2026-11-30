@@ -154,6 +154,33 @@ public class CapturesAuto : MonoBehaviour
         Viser(new Vector3(60f, 30f, 60f), new Vector3(9f, 40f, 0f));
         yield return new WaitForSecondsRealtime(1f);
         yield return Capturer("08c-horizon");
+        // Les habitants : on se place à l'heure des départs au travail, on laisse la rue se remplir, on en suit un.
+        Ambiance.AllerA(0.03f);
+        Pietons pietons = FindObjectOfType<Pietons>();
+        Transform passant = null;
+        for (int essai = 0; essai < 60 && passant == null; essai++)
+        {
+            yield return new WaitForSecondsRealtime(1f);
+            if (pietons != null) passant = pietons.SuivreUnPassant();
+        }
+        if (passant != null)
+        {
+            // De face, depuis la chaussée, à hauteur de premier étage ; puis de plus haut, comme on joue.
+            Vector3 cible = passant.position + Vector3.up * 1.8f;
+            Vector3 oeil = passant.position + passant.forward * 11f - passant.right * 5f + Vector3.up * 5f;
+            Viser(oeil, Quaternion.LookRotation(cible - oeil).eulerAngles);
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capturer("08d-passant-de-pres");
+            if (passant != null)
+            {
+                oeil = passant.position + passant.forward * 26f - passant.right * 14f + Vector3.up * 30f;
+                Viser(oeil, Quaternion.LookRotation(passant.position - oeil).eulerAngles);
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Capturer("08e-passants-dans-la-rue");
+            }
+        }
+        File.WriteAllText(Path.Combine(dossier, "passants.txt"), pietons == null ? "pas de passants" : pietons.NombreVisibles + " dans la rue sur " + pietons.NombreRecenses + " personnes suivies, pour " + gm.ville.Population + " habitants");
+        if (pietons != null) pietons.Cacher();
         Viser(new Vector3(380f, 150f, 415f), new Vector3(48f, 270f, 0f));
         souris.enabled = true;
         gm.Pause();

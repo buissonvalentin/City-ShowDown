@@ -50,6 +50,7 @@ public class GameManager : MonoBehaviour {
         Installer(Ville.NouvellePartie(Config));
         hud = gameObject.AddComponent<InterfaceJeu>();
         gameObject.AddComponent<Circulation>();
+        gameObject.AddComponent<Pietons>();
         gameObject.AddComponent<Ambiance>();
         gameObject.AddComponent<Relief3D>();
         gameObject.AddComponent<TraficDuDecor>();

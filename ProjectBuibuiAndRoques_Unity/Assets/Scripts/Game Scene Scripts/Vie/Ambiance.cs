@@ -13,6 +13,16 @@ public class Ambiance : MonoBehaviour
 
     Light soleil;
     float heure = 0.18f;   // 0 = lever, 0.5 = fin d'après-midi, 0.8 = crépuscule
+
+    /// <summary>Heure de la journée, de 0 (lever du soleil) à 1 : les habitants règlent leur journée dessus.</summary>
+    public static float Heure { get; private set; }
+    static float heureImposee = -1f;
+
+    /// <summary>Saute à une heure donnée (captures automatiques).</summary>
+    public static void AllerA(float h)
+    {
+        heureImposee = Mathf.Repeat(h, 1f);
+    }
     AudioSource source;
     Manager manager;
 
@@ -70,6 +80,8 @@ public class Ambiance : MonoBehaviour
     {
         Ville ville = GameManager.VilleActive;
         if (ville != null && !ville.JeuEnPause) heure = Mathf.Repeat(heure + Time.deltaTime / DureeJournee, 1f);
+        if (heureImposee >= 0f) { heure = heureImposee; heureImposee = -1f; }
+        Heure = heure;
         AppliquerLumiere();
 
         // Vue rapprochée : ombres courtes et nettes. Vue d'ensemble : ombres lointaines, plus floues.

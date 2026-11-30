@@ -187,4 +187,61 @@ namespace CityShowdown.Tests
             return v;
         }
     }
+
+    public class RecensementTests
+    {
+        [Test]
+        public void LEchantillonRessembleALaVille()
+        {
+            Ville v = Outils.PetiteVille();
+            Outils.Tours(v, 12);
+            Assert.Greater(v.Population, 20);
+            System.Collections.Generic.List<Habitant> gens = Recensement.Echantillon(v);
+            Assert.AreEqual(v.Population / (float)Recensement.HabitantsParPersonne, gens.Count, 2f, "une personne suivie pour dix habitants");
+
+            int sansEmploi = 0;
+            foreach (Habitant h in gens)
+            {
+                Logement l = h.Logement as Logement;
+                Assert.IsNotNull(l, "chacun a un logement");
+                Assert.IsTrue(l.EstConnecte);
+                Assert.AreEqual(l.Classe, h.Classe, "logé dans un logement de sa classe");
+                if (h.Emploi == null) sansEmploi++;
+                else Assert.Greater(Recensement.EmploisDe(h.Emploi, h.Classe), 0, "son employeur emploie bien sa classe");
+            }
+            Assert.AreEqual(v.PersonneChomage / (float)Recensement.HabitantsParPersonne, sansEmploi, 2f, "le chômage de l'échantillon suit celui de la ville");
+        }
+
+        [Test]
+        public void LesMemesPersonnesDUnMoisALAutre()
+        {
+            Ville v = Outils.PetiteVille();
+            Outils.Tours(v, 12);
+            System.Collections.Generic.List<Habitant> avant = Recensement.Echantillon(v);
+            System.Collections.Generic.List<Habitant> apres = Recensement.Echantillon(v);
+            Assert.AreEqual(avant.Count, apres.Count);
+            for (int i = 0; i < avant.Count; i++)
+            {
+                Assert.AreEqual(avant[i].Cle, apres[i].Cle);
+                Assert.AreEqual(avant[i].Nom, apres[i].Nom);
+            }
+            Assert.AreEqual(0, Recensement.Echantillon(Outils.VilleVide()).Count, "ville vide, personne");
+        }
+
+        [Test]
+        public void UneGrandeVilleNeDepassePasLeMaximum()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 60);
+            for (int x = 1; x < 50; x++)
+            {
+                Outils.AuDessus(v, "Immeuble d'Ouvriers", x);
+                Outils.EnDessous(v, "Immeuble d'Ouvriers", x);
+            }
+            v.PopulationOuvriere = 9000;
+            v.Population = 9000;
+            v.CalculLogements();
+            Assert.LessOrEqual(Recensement.Echantillon(v).Count, Recensement.Maximum + 3);
+        }
+    }
 }

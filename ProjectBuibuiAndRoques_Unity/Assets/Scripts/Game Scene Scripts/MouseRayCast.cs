@@ -491,6 +491,18 @@ public class MouseRayCast : MonoBehaviour {
     void GererSelection()
     {
         if (!Input.GetMouseButtonDown(0) || SourisSurInterface) return;
+        // Un passant d'abord : on clique sur une personne pour savoir qui elle est.
+        Passant passant = Pietons.SousLaSouris();
+        if (Pietons.Instance != null)
+        {
+            if (passant != null)
+            {
+                Deselectionner();
+                Pietons.Instance.Montrer(passant.habitant);
+                return;
+            }
+            Pietons.Instance.Cacher();
+        }
         AmenagementPrefab vise = BatimentSousLaSouris();
         if (vise == null || vise.Amenagement is Route)
         {
