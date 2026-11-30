@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -90,34 +90,56 @@ public class SettingsBox : MonoBehaviour
     bool isMouseOverRightZone;
 
 
-    // Start is called before the first frame update
+    bool initialise;
+    Text libellePleinEcran;
+
     void Start()
     {
-        SetUpValues();
-        SetUpQualityManagement();
-        SetUpVolumeSettings();
-        SetUpVSyncManagement();
-        SetUpNoiseSettings();
-        SetUpShortcutManagement();
+        Initialiser();
+    }
 
-        returnButton.onClick.AddListener(() =>
-        {
-            mainMenu.gameObject.SetActive(true);
-            gameObject.SetActive(false);
-        });
-
+    /// <summary>Branche les boutons une seule fois, avant tout le reste : rien ne doit empêcher de sortir de l'écran.</summary>
+    void Initialiser()
+    {
+        if (initialise) return;
+        initialise = true;
+        returnButton.onClick.AddListener(Retour);
         apply.onClick.AddListener(() =>
         {
             UpdateSettings();
             SavesManager.SaveSettings();
         });
 
-        
+        // Les deux boutons de 2019 prennent les couleurs du carnet.
+        foreach (Graphic g in returnButton.GetComponentsInChildren<Graphic>(true)) g.color = UiRuntime.Clair;
+        Image fondAppliquer = apply.GetComponent<Image>();
+        if (fondAppliquer != null) fondAppliquer.color = UiRuntime.Accent;
+        foreach (Text t in apply.GetComponentsInChildren<Text>(true)) t.color = UiRuntime.Clair;
 
+        // Plein écran ou fenêtre : un bouton en bas de la boîte, qui agit tout de suite.
+        Button pleinEcran = UiRuntime.CreerBouton(transform, "PleinEcran", "", 17, () =>
+        {
+            Affichage.Basculer();
+            AfficherPleinEcran();
+        });
+        UiRuntime.Placer(pleinEcran.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-28, 18), new Vector2(214, 44));
+        libellePleinEcran = pleinEcran.GetComponentInChildren<Text>();
+    }
+
+    void AfficherPleinEcran()
+    {
+        if (libellePleinEcran != null) libellePleinEcran.text = Affichage.PleinEcran ? "Plein écran : oui (F11)" : "Plein écran : non (F11)";
+    }
+
+    void Retour()
+    {
+        if (mainMenu != null) mainMenu.gameObject.SetActive(true);
+        gameObject.SetActive(false);
     }
 
     private void OnEnable()
     {
+        Initialiser();
         SetUpValues();
         SetUpQualityManagement();
         SetUpVolumeSettings();
@@ -126,15 +148,23 @@ public class SettingsBox : MonoBehaviour
         SetUpShortcutManagement();
         SetUpMoveSensitivity();
         SetUpOrientationSensitivity();
+        AfficherPleinEcran();
     }
 
-    // Update is called once per frame
+    static readonly KeyCode[] touches = (KeyCode[])System.Enum.GetValues(typeof(KeyCode));
+
     void Update()
     {
-        if(Input.inputString != "" && Input.inputString != null) // we check if user pressed a key tp update shortcut
+        if (Input.GetKeyDown(KeyCode.Escape)) { Retour(); return; }
+        AfficherPleinEcran();
+
+        // Raccourcis : la touche pressée pendant que la souris survole une zone devient le raccourci.
+        bool surUneZone = isMouseOverRotateZone || isMouseOverDestroyZone || isMouseOverForwardZone || isMouseOverBackwardZone || isMouseOverRightZone || isMouseOverLeftZone;
+        if (!surUneZone || !Input.anyKeyDown) return;
+        foreach (KeyCode keyC in touches)
         {
-            string key = Input.inputString.ToUpper();
-            KeyCode keyC = (KeyCode)System.Enum.Parse(typeof(KeyCode), key);
+            // Ni la souris ni les manettes, ni les touches réservées.
+            if (keyC >= KeyCode.Mouse0 || keyC == KeyCode.None || keyC == KeyCode.F11 || !Input.GetKeyDown(keyC)) continue;
 
             if (isMouseOverRotateZone)
             {
@@ -166,6 +196,7 @@ public class SettingsBox : MonoBehaviour
                 leftShortcut = keyC;
                 leftShortcutText.text = keyC.ToString();
             }
+            break;
         }
     }
 
@@ -174,6 +205,7 @@ public class SettingsBox : MonoBehaviour
         string[] qualities = QualitySettings.names;
         minQuality = 0;
         maxQuality = qualities.Length - 1;
+        qualityLevel = Mathf.Clamp(qualityLevel, minQuality, maxQuality);
 
 
         QualitySettings.SetQualityLevel(qualityLevel, true);
@@ -295,14 +327,14 @@ public class SettingsBox : MonoBehaviour
         leftShortcutText.text = leftShortcut.ToString();
 
         // rotation
-        rotateShortcutZone.GetComponent<OnHover>().OnEnter += () =>
+        rotateShortcutZone.GetComponent<OnHover>().OnEnter = () =>
         {
             isMouseOverRotateZone = true;
             Image imgTemp = rotateShortcutZone.GetComponent<Image>();
             imgTemp.color = new Color(imgTemp.color.r, imgTemp.color.g, imgTemp.color.b, 0.1f);
         };
 
-        rotateShortcutZone.GetComponent<OnHover>().OnLeave += () =>
+        rotateShortcutZone.GetComponent<OnHover>().OnLeave = () =>
         {
             isMouseOverRotateZone = false;
             Image imgTemp = rotateShortcutZone.GetComponent<Image>();
@@ -310,14 +342,14 @@ public class SettingsBox : MonoBehaviour
         };
 
         //destroy
-        destroyShortcutZone.GetComponent<OnHover>().OnEnter += () =>
+        destroyShortcutZone.GetComponent<OnHover>().OnEnter = () =>
         {
             isMouseOverDestroyZone = true;
             Image imgTemp = destroyShortcutZone.GetComponent<Image>();
             imgTemp.color = new Color(imgTemp.color.r, imgTemp.color.g, imgTemp.color.b, 0.1f);
         };
 
-        destroyShortcutZone.GetComponent<OnHover>().OnLeave += () =>
+        destroyShortcutZone.GetComponent<OnHover>().OnLeave = () =>
         {
             isMouseOverDestroyZone = false;
             Image imgTemp = destroyShortcutZone.GetComponent<Image>();
@@ -325,14 +357,14 @@ public class SettingsBox : MonoBehaviour
         };
 
         //forward
-        forwardShortcutZone.GetComponent<OnHover>().OnEnter += () =>
+        forwardShortcutZone.GetComponent<OnHover>().OnEnter = () =>
         {
             isMouseOverForwardZone = true;
             Image imgTemp = forwardShortcutZone.GetComponent<Image>();
             imgTemp.color = new Color(imgTemp.color.r, imgTemp.color.g, imgTemp.color.b, 0.1f);
         };
 
-        forwardShortcutZone.GetComponent<OnHover>().OnLeave += () =>
+        forwardShortcutZone.GetComponent<OnHover>().OnLeave = () =>
         {
             isMouseOverForwardZone = false;
             Image imgTemp = forwardShortcutZone.GetComponent<Image>();
@@ -340,14 +372,14 @@ public class SettingsBox : MonoBehaviour
         };
 
         //backward
-        backwardShortcutZone.GetComponent<OnHover>().OnEnter += () =>
+        backwardShortcutZone.GetComponent<OnHover>().OnEnter = () =>
         {
             isMouseOverBackwardZone = true;
             Image imgTemp = backwardShortcutZone.GetComponent<Image>();
             imgTemp.color = new Color(imgTemp.color.r, imgTemp.color.g, imgTemp.color.b, 0.1f);
         };
 
-        backwardShortcutZone.GetComponent<OnHover>().OnLeave += () =>
+        backwardShortcutZone.GetComponent<OnHover>().OnLeave = () =>
         {
             isMouseOverBackwardZone = false;
             Image imgTemp = backwardShortcutZone.GetComponent<Image>();
@@ -355,14 +387,14 @@ public class SettingsBox : MonoBehaviour
         };
 
         //right
-        rightShortcutZone.GetComponent<OnHover>().OnEnter += () =>
+        rightShortcutZone.GetComponent<OnHover>().OnEnter = () =>
         {
             isMouseOverRightZone = true;
             Image imgTemp = rightShortcutZone.GetComponent<Image>();
             imgTemp.color = new Color(imgTemp.color.r, imgTemp.color.g, imgTemp.color.b, 0.1f);
         };
 
-        rightShortcutZone.GetComponent<OnHover>().OnLeave += () =>
+        rightShortcutZone.GetComponent<OnHover>().OnLeave = () =>
         {
             isMouseOverRightZone = false;
             Image imgTemp = rightShortcutZone.GetComponent<Image>();
@@ -370,14 +402,14 @@ public class SettingsBox : MonoBehaviour
         };
 
         //left
-        leftShortcutZone.GetComponent<OnHover>().OnEnter += () =>
+        leftShortcutZone.GetComponent<OnHover>().OnEnter = () =>
         {
             isMouseOverLeftZone = true;
             Image imgTemp = leftShortcutZone.GetComponent<Image>();
             imgTemp.color = new Color(imgTemp.color.r, imgTemp.color.g, imgTemp.color.b, 0.1f);
         };
 
-        leftShortcutZone.GetComponent<OnHover>().OnLeave += () =>
+        leftShortcutZone.GetComponent<OnHover>().OnLeave = () =>
         {
             isMouseOverLeftZone = false;
             Image imgTemp = leftShortcutZone.GetComponent<Image>();
@@ -411,7 +443,9 @@ public class SettingsBox : MonoBehaviour
 
     void SetUpValues()
     {
-        Settings set = SavesManager.LoadSettings();
+        // Les réglages en vigueur : ceux du fichier, ou ceux par défaut s'il n'existe pas encore (premier lancement).
+        Manager manager = FindObjectOfType<Manager>();
+        Settings set = manager != null ? manager.Settings : (SavesManager.LoadSettings() ?? new Settings());
         qualityLevel = set.quality;
         vsyncValue = set.vsync;
         musiqueVolume = set.musiqueVolume;

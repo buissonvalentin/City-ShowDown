@@ -17,6 +17,8 @@ public class Settings
     public int noiseVolume;
     public int vsync;
     public int quality;
+    /// <summary>Plein écran (vrai) ou fenêtre (faux). Se change dans les paramètres ou avec F11.</summary>
+    public bool pleinEcran = true;
 
     public Settings()
     {

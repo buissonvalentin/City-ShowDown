@@ -50,6 +50,8 @@ public class CapturesAuto : MonoBehaviour
     {
         Directory.CreateDirectory(dossier);
         Manager.GraineForcee = 5;
+        // Le pilotage doit avancer même si une autre fenêtre a le focus.
+        Application.runInBackground = true;
         Application.logMessageReceived += (message, pile, type) =>
         {
             if (type == LogType.Exception || type == LogType.Error)
@@ -66,6 +68,18 @@ public class CapturesAuto : MonoBehaviour
     {
         yield return Capturer("01-menu");
         MainMenu menu = FindObjectOfType<MainMenu>();
+        // La page d'accueil est animée : une seconde vue un peu plus tard, puis les paramètres (aller et retour).
+        yield return new WaitForSecondsRealtime(6f);
+        yield return Capturer("01a-menu-plus-tard");
+        menu.parametres.onClick.Invoke();
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("01b-parametres");
+        SettingsBox reglages = FindObjectOfType<SettingsBox>();
+        if (reglages != null) reglages.returnButton.onClick.Invoke();
+        yield return new WaitForSecondsRealtime(0.3f);
+        bool revenu = menu.transform.Find("BoxMainMenu").gameObject.activeInHierarchy && FindObjectOfType<SettingsBox>() == null;
+        File.WriteAllText(Path.Combine(dossier, "parametres.txt"), revenu ? "retour au menu : oui" : "retour au menu : NON");
+        yield return Capturer("01c-retour-des-parametres");
         menu.nouvellePartie.onClick.Invoke();
         yield return new WaitForSecondsRealtime(0.4f);
         menu.partieSolo.onClick.Invoke();

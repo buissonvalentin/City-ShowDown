@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -14,12 +14,12 @@ public class OnHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        OnEnter();
+        if (OnEnter != null) OnEnter();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        OnLeave();
+        if (OnLeave != null) OnLeave();
     }
     
 }

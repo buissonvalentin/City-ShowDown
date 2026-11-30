@@ -29,6 +29,18 @@ public class Manager : MonoBehaviour {
         game.SetActive(true);
     }
 
+    void Start()
+    {
+        // Les captures automatiques imposent leur propre fenêtre.
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captures") < 0)
+            Affichage.Appliquer(Settings.pleinEcran);
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.F11)) Affichage.Basculer();
+    }
+
     public Settings Settings
     {
         get

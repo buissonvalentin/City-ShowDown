@@ -27,6 +27,8 @@ public class MainMenu : MonoBehaviour {
         boxLoadSaves = transform.Find("BoxLoadSaves");
         boxSettings = transform.Find("BoxSettings");
         UiRuntime.AppliquerPolice(transform);
+        // Le fond de la page d'accueil : une petite ville animée, à la place de l'ancienne image fixe.
+        if (GetComponent<VitrineAccueil>() == null) gameObject.AddComponent<VitrineAccueil>();
 
         nouvellePartie.onClick.AddListener(() =>
         {
