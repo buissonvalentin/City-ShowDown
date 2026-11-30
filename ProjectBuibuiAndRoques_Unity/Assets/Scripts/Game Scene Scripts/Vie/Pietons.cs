@@ -17,6 +17,11 @@ public class Passant : MonoBehaviour
 /// ne la voit pas à pied. Une personne sans emploi sort se promener vers un parc, un commerce ou un lieu de culture.
 /// Dans un lieu de plein air (ferme, marché, parc, station...) on la voit s'activer sur place ; dans un bâtiment
 /// fermé, la lanterne de l'entrée s'allume tant qu'il y a quelqu'un. Un clic sur une personne dit qui elle est.
+/// Après le travail on sort selon ses goûts (culture pour les aisés, commerces pour les ouvriers), moins quand
+/// le moral est bas. Et la ville réagit aux événements : pendant une grève on tient le piquet devant son lieu de
+/// travail ou on manifeste devant la mairie, on se
+/// presse devant les lieux touristiques pendant un festival, on vient voir la délégation d'une visite officielle,
+/// on cherche l'ombre des parcs pendant une canicule, on presse le pas quand un incendie éclate.
 /// </summary>
 public class Pietons : MonoBehaviour
 {
@@ -24,11 +29,13 @@ public class Pietons : MonoBehaviour
     /// <summary>Au-delà de ce nombre de cases de trajet, on ne va plus au travail à pied.</summary>
     public const int MarcheMax = 40;
     const int PromenadeMax = 28;
+    /// <summary>Une grève ne dure que trois mois : on ne rejoint à pied qu'un rassemblement proche.</summary>
+    const int MarcheDeGreve = 16;
     const float Trottoir = 4.0f;
     const float Hauteur = 0.22f;
     const float Taille = 1.0f;
 
-    enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade }
+    enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade, VersLeRassemblement, AuRassemblement }
 
     class Personne
     {
@@ -50,6 +57,8 @@ public class Pietons : MonoBehaviour
         public Amenagement ou;            // lieu où elle s'active à vue
         public Vector3 but;               // point visé sur place
         public float geste;               // secondes restantes du geste en cours (travail, pause)
+        public bool devant;               // sur place, mais dehors : attroupée devant la porte du lieu
+        public string motif;              // ce qui l'a fait sortir (festival, visite, canicule), pour sa fiche
     }
 
     class Lanterne
@@ -74,6 +83,7 @@ public class Pietons : MonoBehaviour
     Text textePanneau;
     Transform repere;
     Material lampeAllumee, lampeEteinte, poteau;
+    TypeEvenement evenement = TypeEvenement.Aucun;
 
     public int NombreRecenses { get { return liste.Count; } }
     public int NombreVisibles { get { return visibles; } }
@@ -84,6 +94,16 @@ public class Pietons : MonoBehaviour
         {
             int n = 0;
             foreach (Personne p in liste) if (p.surPlace) n++;
+            return n;
+        }
+    }
+    /// <summary>Personnes attroupées devant un bâtiment (manifestation, festival, visite officielle).</summary>
+    public int NombreAttroupes
+    {
+        get
+        {
+            int n = 0;
+            foreach (Personne p in liste) if (p.surPlace && p.devant) n++;
             return n;
         }
     }
@@ -120,6 +140,14 @@ public class Pietons : MonoBehaviour
             dernierTour = ville.NumeroTour;
             derniersAmenagements = ville.Amenagements.Count;
             Recenser(ville);
+        }
+
+        // Un événement commence ou s'achève : chacun y réagit dans les secondes qui suivent, pas tous au même instant.
+        TypeEvenement type = ville.EvenementEnCours != null ? ville.EvenementEnCours.Type : TypeEvenement.Aucun;
+        if (type != evenement)
+        {
+            evenement = type;
+            foreach (Personne p in liste) p.prochaineEnvie = Time.time + Random.Range(0f, 14f);
         }
 
         float dt = ville.JeuEnPause ? 0f : Time.deltaTime;
@@ -206,9 +234,27 @@ public class Pietons : MonoBehaviour
             return;
         }
 
+        bool greve = evenement == TypeEvenement.Greve;
+        if (p.h.Emploi != null && greve)
+        {
+            // Grève générale : personne ne travaille. Ceux qui étaient à leur poste sortent tenir le piquet devant
+            // la porte ; ceux qui étaient chez eux rejoignent la mairie ou leur lieu de travail, s'il n'est pas trop loin.
+            if (p.etat == Etat.AuTravail)
+            {
+                if (!Piquet(p, ville, p.h.Emploi)) p.etat = Etat.ALaMaison;
+                return;
+            }
+            if (p.etat != Etat.ALaMaison || Time.time < p.prochaineEnvie) return;
+            p.prochaineEnvie = Time.time + 30f;
+            Amenagement mairie = Mairie(ville);
+            if (mairie != null && Partir(p, ville, p.h.Logement, mairie, Etat.VersLeRassemblement, MarcheDeGreve)) p.lieu = mairie;
+            else if (Partir(p, ville, p.h.Logement, p.h.Emploi, Etat.VersLeRassemblement, MarcheDeGreve)) p.lieu = p.h.Emploi;
+            return;
+        }
+
+        bool heureDeTravail = p.h.Emploi != null && heure >= p.depart && heure < p.retour;
         if (p.h.Emploi != null)
         {
-            bool heureDeTravail = heure >= p.depart && heure < p.retour;
             if (heureDeTravail && p.etat == Etat.ALaMaison)
             {
                 // Trop loin, pas de rue, ou rue déjà pleine de monde : le trajet se fait sans qu'on le voie.
@@ -217,32 +263,107 @@ public class Pietons : MonoBehaviour
                     p.etat = Etat.AuTravail;
                     SInstaller(p, ville, p.h.Emploi);
                 }
+                return;
             }
-            else if (!heureDeTravail && p.etat == Etat.AuTravail)
+            if (!heureDeTravail && p.etat == Etat.AuTravail)
             {
                 if (p.enVoiture || !Partir(p, ville, p.h.Emploi, p.h.Logement, Etat.VersLaMaison, MarcheMax)) p.etat = Etat.ALaMaison;
+                return;
             }
-            return;
         }
+        else if (p.etat == Etat.AuTravail) p.etat = Etat.ALaMaison;
 
-        // Sans emploi : la journée est libre, on sort de temps en temps vers un lieu agréable du quartier.
-        if (p.etat == Etat.AuTravail) p.etat = Etat.ALaMaison;
-        if (p.etat != Etat.ALaMaison || heure > 0.72f || Time.time < p.prochaineEnvie) return;
-        p.prochaineEnvie = Time.time + Random.Range(35f, 80f);
-        Amenagement lieu = LieuDePromenade(ville, p.h.Logement);
-        if (lieu != null && Partir(p, ville, p.h.Logement, lieu, Etat.VersLaPromenade, PromenadeMax)) p.lieu = lieu;
+        // Temps libre : toute la journée sans emploi, le soir après le travail. Pas de sortie en fin de nuit.
+        if (p.etat != Etat.ALaMaison || heureDeTravail || heure > 0.88f || Time.time < p.prochaineEnvie) return;
+        bool fete = evenement == TypeEvenement.Festival || evenement == TypeEvenement.VisiteOfficielle;
+        p.prochaineEnvie = Time.time + (fete ? Random.Range(20f, 45f) : Random.Range(35f, 90f));
+
+        // Une classe au moral bas reste chez elle : les rues se vident.
+        float moral = p.h.Classe == ClasseSocial.aisee ? ville.BonheurAisee : p.h.Classe == ClasseSocial.moyenne ? ville.BonheurMoyenne : ville.BonheurOuvriere;
+        if (moral < Equilibrage.BonheurDepart && Random.value < 0.75f) return;
+
+        string motif;
+        bool attroupement;
+        Amenagement lieu = LieuDeSortie(ville, p.h, out motif, out attroupement);
+        if (lieu != null && Partir(p, ville, p.h.Logement, lieu, Etat.VersLaPromenade, PromenadeMax))
+        {
+            p.lieu = lieu;
+            p.motif = motif;
+            p.devant = attroupement;
+        }
     }
 
-    /// <summary>Un parc, un lieu de culture ou un commerce relié, pas trop loin du logement.</summary>
-    static Amenagement LieuDePromenade(Ville ville, Amenagement logement)
+    /// <summary>Fait sortir devant la porte de son lieu de travail une personne qui y était : le piquet de grève.</summary>
+    bool Piquet(Personne p, Ville ville, Amenagement lieu)
     {
+        int[] porte = lieu != null ? ville.PorteSurLaRue(lieu) : null;
+        if (porte == null || visibles >= MaxVisibles) return false;
+        Vector3 bord, dedans;
+        Seuil(lieu, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
+        Apparaitre(p);
+        p.t.position = dedans;
+        p.t.rotation = Quaternion.LookRotation(Horizontal(bord - dedans));
+        p.etat = Etat.AuRassemblement;
+        p.lieu = lieu;
+        return Rester(p, ville, lieu, true);
+    }
+
+    static bool EstUnParc(Amenagement a)
+    {
+        return a is Tourisme && a.Pollution < 0;
+    }
+
+    /// <summary>Mairie reliée à la route, ou null.</summary>
+    static Amenagement Mairie(Ville ville)
+    {
+        foreach (Amenagement a in ville.Amenagements)
+            if (a is BatimentAdministratif && a.EstConnecte) return a;
+        return null;
+    }
+
+    /// <summary>
+    /// Où sortir, selon l'événement du moment et les goûts de sa classe : les aisés vont vers la culture et les
+    /// monuments, les ouvriers vers les commerces et les parcs, la classe moyenne un peu partout.
+    /// </summary>
+    Amenagement LieuDeSortie(Ville ville, Habitant h, out string motif, out bool attroupement)
+    {
+        motif = null;
+        attroupement = false;
+        Amenagement logement = h.Logement;
+        // Une délégation en ville : une partie des curieux va l'attendre devant la mairie.
+        if (evenement == TypeEvenement.VisiteOfficielle && Random.value < 0.6f)
+        {
+            Amenagement mairie = Mairie(ville);
+            if (mairie != null)
+            {
+                motif = "voir la délégation officielle";
+                attroupement = true;
+                return mairie;
+            }
+        }
+
         List<Amenagement> proches = new List<Amenagement>();
         foreach (Amenagement a in ville.Amenagements)
         {
-            if (!a.EstConnecte || !(a is Tourisme || a is Culture || a is Commercant)) continue;
-            if (Ville.Distance(logement.PosX, logement.PosY, logement.Taille, a) <= PromenadeMax / 2) proches.Add(a);
+            if (!a.EstConnecte) continue;
+            bool convient;
+            if (evenement == TypeEvenement.Canicule) convient = EstUnParc(a);
+            else if (evenement == TypeEvenement.Festival) convient = a is Tourisme && !EstUnParc(a);
+            else if (h.Classe == ClasseSocial.aisee) convient = a is Culture || a is Tourisme;
+            else if (h.Classe == ClasseSocial.ouvriere) convient = a is Commercant || EstUnParc(a);
+            else convient = a is Tourisme || a is Culture || a is Commercant;
+            if (!convient) continue;
+            int portee = evenement == TypeEvenement.Festival ? PromenadeMax : PromenadeMax / 2;
+            if (Ville.Distance(logement.PosX, logement.PosY, logement.Taille, a) <= portee) proches.Add(a);
         }
-        return proches.Count > 0 ? proches[Random.Range(0, proches.Count)] : null;
+        if (proches.Count == 0) return null;
+        if (evenement == TypeEvenement.Canicule) motif = "chercher la fraîcheur";
+        if (evenement == TypeEvenement.Festival)
+        {
+            motif = "le festival";
+            attroupement = true;
+        }
+        return proches[Random.Range(0, proches.Count)];
     }
 
     /// <summary>Case de route devant l'entrée d'un bâtiment : sa porte sur la rue.</summary>
@@ -275,6 +396,7 @@ public class Pietons : MonoBehaviour
         p.prochain = 1;
         p.etat = etat;
         p.surPlace = false;
+        if (etat != Etat.VersLaPromenade) { p.devant = false; p.motif = null; }
         if (p.t == null)
         {
             Apparaitre(p);
@@ -382,13 +504,14 @@ public class Pietons : MonoBehaviour
     {
         Vector3 versPoint = point - p.t.position;
         float distance = versPoint.magnitude;
-        float pas = p.vitesse * dt;
+        float allure = evenement == TypeEvenement.Incendie ? 1.8f : p.etat == Etat.VersLeRassemblement ? 1.6f : 1f;
+        float pas = p.vitesse * allure * dt;
         bool atteint = distance <= pas;
         p.t.position = atteint ? point : p.t.position + versPoint / distance * pas;
         if (distance > 0.05f)
             p.t.rotation = Quaternion.RotateTowards(p.t.rotation, Quaternion.LookRotation(Horizontal(versPoint)), 420f * dt);
 
-        p.phase += p.vitesse * dt * 1.7f;
+        p.phase += p.vitesse * allure * dt * 1.7f;
         float balance = Mathf.Sin(p.phase);
         Poser(p, balance * 34f, -balance * 34f, -balance * 26f, balance * 26f);
         return atteint;
@@ -408,12 +531,16 @@ public class Pietons : MonoBehaviour
         {
             case Etat.VersLeTravail:
                 p.etat = Etat.AuTravail;
-                if (!Rester(p, p.h.Emploi)) Retirer(p);
+                if (!Rester(p, ville, p.h.Emploi, false)) Retirer(p);
                 break;
             case Etat.VersLaPromenade:
                 p.etat = Etat.EnPromenade;
-                p.pause = Random.Range(10f, 24f);
-                if (!Rester(p, p.lieu)) Retirer(p);
+                p.pause = p.devant ? Random.Range(18f, 32f) : Random.Range(10f, 24f);
+                if (!Rester(p, ville, p.lieu, p.devant)) Retirer(p);
+                break;
+            case Etat.VersLeRassemblement:
+                p.etat = Etat.AuRassemblement;
+                if (!Rester(p, ville, p.lieu, true)) { p.etat = Etat.ALaMaison; Retirer(p); }
                 break;
             default:
                 p.etat = Etat.ALaMaison;
@@ -422,16 +549,35 @@ public class Pietons : MonoBehaviour
         }
     }
 
-    /// <summary>Garde à vue une personne qui vient d'entrer dans un lieu de plein air. Faux si le lieu est fermé.</summary>
-    bool Rester(Personne p, Amenagement lieu)
+    /// <summary>
+    /// Garde à vue une personne arrivée quelque part : à l'intérieur d'un lieu de plein air, ou devant la porte
+    /// de n'importe quel bâtiment quand on s'y attroupe. Faux si elle doit disparaître à l'intérieur.
+    /// </summary>
+    bool Rester(Personne p, Ville ville, Amenagement lieu, bool devantLaPorte)
     {
-        if (!EstDePleinAir(lieu) || p.t == null) return false;
+        if (lieu == null || p.t == null) return false;
+        if (!devantLaPorte && !EstDePleinAir(lieu)) return false;
+        if (devantLaPorte && ville.PorteSurLaRue(lieu) == null) return false;
         p.surPlace = true;
+        p.devant = devantLaPorte;
         p.ou = lieu;
-        p.but = PointDans(lieu);
+        p.but = PointSurPlace(p, ville);
         p.geste = 0f;
         p.t.localScale = Vector3.one * Taille;
         return true;
+    }
+
+    /// <summary>Prochain point où aller sur place : dans l'emprise du lieu, ou sur le trottoir devant sa porte.</summary>
+    Vector3 PointSurPlace(Personne p, Ville ville)
+    {
+        if (!p.devant) return PointDans(p.ou);
+        int[] porte = ville.PorteSurLaRue(p.ou);
+        if (porte == null) return p.t.position;
+        Vector3 bord, dedans;
+        Seuil(p.ou, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
+        Vector3 versLaRue = (bord - dedans).normalized;
+        Vector3 leLong = Vector3.Cross(Vector3.up, versLaRue);
+        return bord + versLaRue * Random.Range(-0.3f, 1.3f) + leLong * Random.Range(-6f, 6f);
     }
 
     /// <summary>Fait apparaître directement sur place une personne arrivée sans qu'on la voie (en voiture, ou déjà là).</summary>
@@ -441,7 +587,7 @@ public class Pietons : MonoBehaviour
         Apparaitre(p);
         p.t.position = PointDans(lieu);
         p.t.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-        Rester(p, lieu);
+        Rester(p, ville, lieu, false);
     }
 
     static Vector3 PointDans(Amenagement a)
@@ -460,10 +606,31 @@ public class Pietons : MonoBehaviour
         // L'heure de partir : fin de la journée de travail, ou fin de la promenade.
         if (p.etat == Etat.AuTravail)
         {
+            if (evenement == TypeEvenement.Greve && p.h.Emploi != null)
+            {
+                // La grève éclate pendant qu'elle travaille à vue : elle lâche l'ouvrage et va tenir le piquet à la porte.
+                p.etat = Etat.AuRassemblement;
+                p.lieu = p.ou;
+                if (!Rester(p, ville, p.ou, true)) { p.etat = Etat.ALaMaison; Retirer(p); }
+                return;
+            }
             bool heureDeTravail = p.h.Emploi != null && heure >= p.depart && heure < p.retour;
             if (!heureDeTravail)
             {
                 if (p.enVoiture || p.h.Emploi == null || !Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax))
+                {
+                    p.etat = Etat.ALaMaison;
+                    Retirer(p);
+                }
+                return;
+            }
+        }
+        else if (p.etat == Etat.AuRassemblement)
+        {
+            // La manifestation dure tant que dure la grève.
+            if (evenement != TypeEvenement.Greve)
+            {
+                if (!Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax))
                 {
                     p.etat = Etat.ALaMaison;
                     Retirer(p);
@@ -490,16 +657,34 @@ public class Pietons : MonoBehaviour
         {
             p.geste -= dt;
             p.phase += dt * 5f;
+            float va = Mathf.Sin(p.phase);
             if (p.etat == Etat.AuTravail)
             {
                 // Au travail : penché sur l'ouvrage, les bras qui vont et viennent.
-                float va = Mathf.Sin(p.phase);
                 Poser(p, 0f, 0f, -62f + va * 26f, -62f - va * 26f);
             }
+            else if (p.etat == Etat.AuRassemblement)
+            {
+                // En grève : le poing levé, face au bâtiment.
+                Poser(p, 0f, 0f, -165f + va * 18f, -20f);
+                Regarder(p, Placement.CentreEmprise(p.ou, Hauteur), dt);
+            }
+            else if (p.devant)
+            {
+                // Dans la foule d'un festival ou d'une visite : on applaudit, tourné vers le lieu.
+                Poser(p, 0f, 0f, -110f + va * 22f, -110f - va * 22f);
+                Regarder(p, Placement.CentreEmprise(p.ou, Hauteur), dt);
+            }
             else Poser(p, 0f, 0f, 0f, 0f);
-            if (p.geste <= 0f) p.but = PointDans(p.ou);
+            if (p.geste <= 0f) p.but = PointSurPlace(p, ville);
         }
         else if (Avancer(p, p.but, dt)) p.geste = Random.Range(3f, 7f);
+    }
+
+    static void Regarder(Personne p, Vector3 point, float dt)
+    {
+        Vector3 vers = Horizontal(point - p.t.position);
+        p.t.rotation = Quaternion.RotateTowards(p.t.rotation, Quaternion.LookRotation(vers), 240f * dt);
     }
 
     void Retirer(Personne p)
@@ -700,19 +885,26 @@ public class Pietons : MonoBehaviour
         return null;
     }
 
-    static string EnCeMoment(Personne p)
+    string EnCeMoment(Personne p)
     {
+        string presse = evenement == TypeEvenement.Incendie && p.t != null && !p.surPlace ? " en pressant le pas : il y a le feu en ville" : "";
         switch (p.etat)
         {
-            case Etat.VersLeTravail: return "va au travail à pied (" + p.casesDuTrajet + " cases)";
+            case Etat.VersLeTravail: return "va au travail à pied (" + p.casesDuTrajet + " cases)" + presse;
             case Etat.AuTravail:
                 if (p.surPlace) return "au travail, on la voit sur place";
                 return p.enVoiture ? "au travail, en voiture ce matin : " + p.casesDuTrajet + " cases, trop loin à pied" : "au travail, à l'intérieur";
-            case Etat.VersLaMaison: return "rentre à la maison à pied";
-            case Etat.VersLaPromenade: return "sort se promener vers « " + p.lieu.Nom.Trim() + " »";
-            case Etat.EnPromenade: return (p.surPlace ? "flâne à « " : "se détend à « ") + p.lieu.Nom.Trim() + " »";
-            case Etat.RetourDePromenade: return "rentre de promenade";
-            default: return "à la maison";
+            case Etat.VersLaMaison: return "rentre à la maison à pied" + presse;
+            case Etat.VersLaPromenade: return "sort" + (p.motif != null ? " pour " + p.motif : " se promener") + ", vers « " + p.lieu.Nom.Trim() + " »" + presse;
+            case Etat.EnPromenade:
+                if (p.devant) return "dans la foule devant « " + p.lieu.Nom.Trim() + " »" + (p.motif != null ? " (" + p.motif + ")" : "");
+                return (p.surPlace ? "flâne à « " : "se détend à « ") + p.lieu.Nom.Trim() + " »" + (p.motif != null ? " (" + p.motif + ")" : "");
+            case Etat.RetourDePromenade: return "rentre de sa sortie" + presse;
+            case Etat.VersLeRassemblement: return p.lieu is BatimentAdministratif ? "en grève : va manifester devant la mairie" : "en grève : rejoint le piquet devant « " + p.lieu.Nom.Trim() + " »";
+            case Etat.AuRassemblement: return p.lieu is BatimentAdministratif ? "en grève : manifeste devant la mairie" : "en grève : tient le piquet devant « " + p.lieu.Nom.Trim() + " »";
+            default:
+                if (evenement == TypeEvenement.Greve && p.h.Emploi != null) return "en grève, à la maison";
+                return "à la maison";
         }
     }
 

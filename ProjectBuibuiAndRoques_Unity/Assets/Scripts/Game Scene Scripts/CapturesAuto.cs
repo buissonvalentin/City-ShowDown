@@ -205,6 +205,51 @@ public class CapturesAuto : MonoBehaviour
         Viser(new Vector3(150f, 46f, 330f), new Vector3(32f, 12f, 0f));
         yield return new WaitForSecondsRealtime(1f);
         yield return Capturer("08g-lanternes");
+        // Réactions aux événements : une grève (piquet devant le plus gros employeur), puis un festival (foule devant un monument).
+        string reactions = "";
+        Amenagement mairieDeLaVille = null, monument = null;
+        foreach (Amenagement a in gm.ville.Amenagements)
+        {
+            if (a.Nom == "Centrale à Charbon") mairieDeLaVille = a;   // le plus gros employeur de la ville de démonstration
+            if (a.Nom == "Le Buisson") monument = a;
+        }
+        if (pietons != null && mairieDeLaVille != null)
+        {
+            Ambiance.AllerA(0.30f);
+            gm.ville.DeclencherEvenement(TypeEvenement.Greve);
+            // La porte de la centrale donne sur la rue, au nord : on se place au-dessus de la rue, tourné vers elle.
+            Vector3 centre = Placement.CentreEmprise(mairieDeLaVille, 0f) + new Vector3(0f, 0f, mairieDeLaVille.Taille * 5f);
+            Vector3 oeil = centre + new Vector3(10f, 26f, 34f);
+            Viser(oeil, Quaternion.LookRotation(centre - oeil).eulerAngles);
+            int manifestants = 0;
+            // La grève ne dure que trois mois : on photographie dès que quelques manifestants sont arrivés.
+            for (int essai = 0; essai < 28; essai++)
+            {
+                yield return new WaitForSecondsRealtime(1f);
+                manifestants = Mathf.Max(manifestants, pietons.NombreAttroupes);
+                if (pietons.NombreAttroupes >= 3 || (essai >= 22 && pietons.NombreAttroupes >= 1)) break;
+            }
+            yield return Capturer("08h-greve");
+            reactions += "grève : " + manifestants + " grévistes attroupés devant leur lieu de travail ou la mairie ; ";
+        }
+        if (pietons != null && monument != null)
+        {
+            Ambiance.AllerA(0.66f);
+            gm.ville.DeclencherEvenement(TypeEvenement.Festival);
+            Vector3 centre = Placement.CentreEmprise(monument, 0f);
+            Vector3 oeil = centre + new Vector3(8f, 30f, 46f);
+            Viser(oeil, Quaternion.LookRotation(centre + new Vector3(0f, 0f, 16f) - oeil).eulerAngles);
+            int foule = 0;
+            for (int essai = 0; essai < 55; essai++)
+            {
+                yield return new WaitForSecondsRealtime(1f);
+                foule = Mathf.Max(foule, pietons.NombreAttroupes);
+                if (pietons.NombreAttroupes >= 3) break;
+            }
+            yield return Capturer("08i-festival");
+            reactions += "festival : " + foule + " personnes devant un monument";
+        }
+        File.WriteAllText(Path.Combine(dossier, "passants-reactions.txt"), reactions);
         if (pietons != null)
             File.WriteAllText(Path.Combine(dossier, "passants-details.txt"), pietons.NombreSurPlace + " personnes à vue sur leur lieu, " + pietons.LanternesAllumees + " lanternes allumées");
         File.WriteAllText(Path.Combine(dossier, "passants.txt"), pietons == null ? "pas de passants" : pietons.NombreVisibles + " dans la rue sur " + pietons.NombreRecenses + " personnes suivies, pour " + gm.ville.Population + " habitants");
