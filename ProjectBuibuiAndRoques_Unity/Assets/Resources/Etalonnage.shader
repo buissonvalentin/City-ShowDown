@@ -98,8 +98,15 @@ Shader "Hidden/CityShowdown/Etalonnage"
                 // Silhouettes : là où la profondeur varie bien plus vite que chez les voisins
                 // (dérivée seconde : nulle sur un sol en pente régulière, forte sur un bord).
                 float d = profondeur(uv);
-                float courbure = abs(profondeur(uv - gx) + profondeur(uv + gx) - 2.0 * d) + abs(profondeur(uv + gy) + profondeur(uv - gy) - 2.0 * d);
-                float bord = saturate(courbure / max(d, 0.0005) * 55.0 - 0.35);
+                float dxm = profondeur(uv - gx) - d, dxp = profondeur(uv + gx) - d;
+                float dym = profondeur(uv - gy) - d, dyp = profondeur(uv + gy) - d;
+                float courbure = abs(dxm + dxp) + abs(dym + dyp);
+                // Sur un sol vu en rasant, vers l'horizon, la profondeur file de plus en plus vite d'un pixel à l'autre :
+                // ce n'est pas un bord. On tolère donc une courbure proportionnelle à la pente (le plus petit des deux
+                // écarts de chaque axe : sur une pente ils se valent, sur un vrai bord l'un des deux reste petit).
+                float pente = min(abs(dxm), abs(dxp)) + min(abs(dym), abs(dyp));
+                float seuil = max(d, 0.0005) * 0.0064 + pente * 0.9;
+                float bord = saturate((courbure - seuil) / (max(d, 0.0005) * 0.018));
 
                 // Arêtes : là où l'orientation des faces change (angle d'un mur, bord d'un toit).
                 float3 n = normale(uv);

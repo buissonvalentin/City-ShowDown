@@ -147,6 +147,13 @@ public class CapturesAuto : MonoBehaviour
         Viser(new Vector3(120f, 34f, 392f), new Vector3(24f, 250f, 0f));
         yield return new WaitForSecondsRealtime(1.5f);
         yield return Capturer("08-rue");
+        // Vues rasantes vers le lointain : c'est là qu'un contour mal réglé se met à grésiller sur le sol.
+        Viser(new Vector3(140f, 20f, 395f), new Vector3(7f, 255f, 0f));
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("08b-horizon");
+        Viser(new Vector3(60f, 30f, 60f), new Vector3(9f, 40f, 0f));
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("08c-horizon");
         Viser(new Vector3(380f, 150f, 415f), new Vector3(48f, 270f, 0f));
         souris.enabled = true;
         gm.Pause();
