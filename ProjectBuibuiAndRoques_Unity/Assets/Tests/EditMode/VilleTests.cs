@@ -229,7 +229,7 @@ namespace CityShowdown.Tests
         }
 
         [Test]
-        public void UneGrandeVilleNeDepassePasLeMaximum()
+        public void UnePersonnePourDixHabitantsMemeDansUneGrandeVille()
         {
             Ville v = Outils.VilleVide();
             Outils.Rue(v, 60);
@@ -238,10 +238,11 @@ namespace CityShowdown.Tests
                 Outils.AuDessus(v, "Immeuble d'Ouvriers", x);
                 Outils.EnDessous(v, "Immeuble d'Ouvriers", x);
             }
-            v.PopulationOuvriere = 9000;
-            v.Population = 9000;
             v.CalculLogements();
-            Assert.LessOrEqual(Recensement.Echantillon(v).Count, Recensement.Maximum + 3);
+            v.PopulationOuvriere = v.CapaciteLogementOuvriere;
+            v.Population = v.PopulationOuvriere;
+            Assert.Greater(v.Population, 5000);
+            Assert.AreEqual(v.Population / 10f, Recensement.Echantillon(v).Count, 3f);
         }
     }
 }

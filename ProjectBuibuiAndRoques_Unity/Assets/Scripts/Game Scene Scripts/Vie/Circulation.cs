@@ -107,30 +107,15 @@ public class Circulation : MonoBehaviour
         return Reseau.EstRoute(ville.Map, x, y);
     }
 
-    /// <summary>Cases de route qui bordent un bâtiment relié : ce sont les départs et arrivées possibles.</summary>
+    /// <summary>Case de route devant l'entrée de chaque bâtiment relié : ce sont les départs et arrivées possibles.</summary>
     void RecenserLesPortes(Ville ville)
     {
         portes.Clear();
         foreach (Amenagement a in ville.Amenagements)
         {
             if (a is Route || !a.EstConnecte) continue;
-            bool trouve = false;
-            for (int i = 0; i < a.Taille && !trouve; i++)
-            {
-                // On longe les quatre côtés du bâtiment à la recherche d'une case de route.
-                Vector2Int[] bord =
-                {
-                    new Vector2Int(a.PosX + i, a.PosY - 1), new Vector2Int(a.PosX + i, a.PosY + a.Taille),
-                    new Vector2Int(a.PosX - 1, a.PosY + i), new Vector2Int(a.PosX + a.Taille, a.PosY + i),
-                };
-                foreach (Vector2Int c in bord)
-                {
-                    if (!EstRoute(ville, c.x, c.y)) continue;
-                    portes.Add(c);
-                    trouve = true;
-                    break;
-                }
-            }
+            int[] porte = ville.PorteSurLaRue(a);
+            if (porte != null) portes.Add(new Vector2Int(porte[0], porte[1]));
         }
     }
 

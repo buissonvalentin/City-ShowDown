@@ -141,7 +141,8 @@ namespace CityShowdown.Tests
             v.Defis[0].TourRemporte = 7;
             Primaire ferme = (Primaire)v.Map.RecupererAmenagement(Outils.YRue - 1, 7);
             ferme.NourritureProduite = 123;
-            ferme.Rotation = new Vector3(0, 90, 0);
+            // Au-dessus de la rue, la ferme s'est tournée vers elle : son entrée est au nord.
+            Assert.AreEqual(180f, ferme.Rotation.y);
 
             Ville r = EtatPartie.Capturer(v).Restaurer();
 
@@ -167,7 +168,7 @@ namespace CityShowdown.Tests
 
             Primaire fermeRestauree = (Primaire)r.Map.RecupererAmenagement(Outils.YRue - 1, 7);
             Assert.AreEqual(123, fermeRestauree.NourritureProduite);
-            Assert.AreEqual(90f, fermeRestauree.Rotation.y);
+            Assert.AreEqual(180f, fermeRestauree.Rotation.y);
             Assert.IsTrue(fermeRestauree.EstConnecte);
             Bureau bureauRestaure = (Bureau)r.Map.RecupererAmenagement(Outils.YRue - 1, 20);
             Assert.AreEqual(bureau.PlacesOccupees, bureauRestaure.PlacesOccupees);

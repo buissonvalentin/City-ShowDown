@@ -275,6 +275,11 @@ namespace ProjectRoquesAndBuiBui
                         map.Carte[i, j] = a;
             }
             map.RecalculerConnexions(amenagements);
+            // Une sauvegarde d'avant les entrées : les bâtiments qui ne sont plus raccordés se tournent vers leur rue.
+            bool tournes = false;
+            foreach (Amenagement a in amenagements)
+                if (!(a is Route) && !a.EstConnecte && OrienterVersLaRoute(a)) tournes = true;
+            if (tournes) map.RecalculerConnexions(amenagements);
             CalculLogements();
         }
 

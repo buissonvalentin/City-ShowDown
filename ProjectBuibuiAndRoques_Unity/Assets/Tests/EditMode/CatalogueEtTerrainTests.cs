@@ -155,10 +155,77 @@ namespace CityShowdown.Tests
         {
             Ville v = Outils.VilleVide();
             Amenagement ferme = Catalogue.Creer("Ferme Bio", 5, Outils.YRue - 4);
+            // Son entrée regarde vers le nord, là où passera la rue.
+            ferme.Rotation = new UnityEngine.Vector3(0, 180, 0);
             v.PlacerUnAmenagement(ferme);
             Assert.IsFalse(ferme.EstConnecte);
             Outils.Rue(v, 5);
+            Assert.IsFalse(ferme.EstConnecte, "la rue longe la ferme mais n'arrive pas encore devant son entrée");
+            Outils.Rue(v, 7);
             Assert.IsTrue(ferme.EstConnecte);
+        }
+
+        [Test]
+        public void LEntreeDoitDonnerSurLaRoute()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 12);
+            // Une usine de trois cases de large, au-dessus de la rue, qui lui tourne le dos.
+            Amenagement usine = Catalogue.Creer("Usine De recyclage", 4, Outils.YRue - 3);
+            Assert.IsTrue(v.PlacerUnAmenagement(usine));
+            Assert.IsFalse(usine.EstConnecte, "son entrée est au sud, la rue est au nord");
+
+            // Un quart de tour à la fois : elle n'est reliée que lorsque l'entrée regarde la rue.
+            int reliee = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                v.Tourner(usine);
+                if (usine.EstConnecte)
+                {
+                    reliee++;
+                    Assert.AreEqual(Cote.Nord, usine.CoteSurLaCarte(usine.Entrees[0]));
+                }
+            }
+            Assert.AreEqual(1, reliee);
+
+            // Se tourner toute seule vers la rue donne le même résultat.
+            usine.Rotation = UnityEngine.Vector3.zero;
+            Assert.IsTrue(v.OrienterVersLaRoute(usine));
+            Assert.AreEqual(Cote.Nord, usine.CoteSurLaCarte(usine.Entrees[0]));
+            Assert.AreEqual(1, usine.CasesDevant(usine.Entrees[0]).Count, "largeur impaire : une seule case devant la porte");
+            Assert.AreEqual(5, usine.CasesDevant(usine.Entrees[0])[0][0], "la case du milieu de la façade");
+        }
+
+        [Test]
+        public void DeuxEntreesDoiventEtreDesserviesToutesLesDeux()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 12);
+            Amenagement ferme = Catalogue.Creer("Ferme Bio", 4, Outils.YRue + 1);   // l'entrée sud donne sur la rue, l'entrée nord sur rien
+            ferme.Entrees = new[] { Cote.Sud, Cote.Nord };
+            Assert.IsTrue(v.PlacerUnAmenagement(ferme));
+            Assert.IsFalse(ferme.EstConnecte, "une seule des deux entrées donne sur la rue");
+            Assert.AreEqual(2, ferme.CasesDevant(Cote.Sud).Count, "largeur paire : les deux cases du milieu");
+
+            // Une seconde rue derrière, reliée à la première par le côté.
+            for (int y = Outils.YRue + 1; y <= Outils.YRue + 5; y++) v.PlacerUnAmenagement(Catalogue.Creer("Route", 9, y));
+            for (int x = 5; x <= 8; x++) v.PlacerUnAmenagement(Catalogue.Creer("Route", x, Outils.YRue + 5));
+            Assert.IsTrue(ferme.EstConnecte);
+        }
+
+        [Test]
+        public void AUnCarrefourLeBatimentChoisitUneDesRues()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 12);
+            for (int y = Outils.YRue + 1; y <= Outils.YRue + 4; y++) v.PlacerUnAmenagement(Catalogue.Creer("Route", 6, y));
+            // Un café d'une case, dans l'angle : la rue au sud (y plus petit), la traverse à l'est.
+            Amenagement cafe = Catalogue.Creer("Caffe", 5, Outils.YRue + 1);
+            Assert.IsTrue(v.OrienterALaPose(cafe));
+            Cote cote = cafe.CoteSurLaCarte(cafe.Entrees[0]);
+            Assert.IsTrue(cote == Cote.Sud || cote == Cote.Est);
+            Assert.IsTrue(v.PlacerUnAmenagement(cafe));
+            Assert.IsTrue(cafe.EstConnecte);
         }
 
         [Test]
@@ -200,6 +267,7 @@ namespace CityShowdown.Tests
                 if (v.Map.RecupererAmenagement(y, 119) == null)
                     v.PlacerUnAmenagement(Catalogue.Creer("Route", 119, y));
             Amenagement bout = Catalogue.Creer("Petit parc", 118, 0);
+            v.OrienterVersLaRoute(bout);
             v.PlacerUnAmenagement(bout);
             Assert.IsTrue(bout.EstConnecte);
         }

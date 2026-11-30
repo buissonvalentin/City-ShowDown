@@ -199,6 +199,7 @@ public class MouseRayCast : MonoBehaviour {
         materiauxApercu.Restaurer();
         dalleEmprise.gameObject.SetActive(false);
         CacherLesZones();
+        MontrerLesEntrees(null);
         ArreterTrace();
         LibererCibleDemolition();
         CacherLesAmeliorables();
@@ -220,20 +221,57 @@ public class MouseRayCast : MonoBehaviour {
         materiauxApercu.Restaurer();
     }
 
+    readonly List<DalleAuSol> dallesEntrees = new List<DalleAuSol>();
+    static readonly Color CouleurEntreeDesservie = new Color(0.20f, 0.75f, 0.35f, 0.85f);
+    static readonly Color CouleurEntreeSansRoute = new Color(1.00f, 0.62f, 0.10f, 0.85f);
+    Vector2Int caseDeLOrientation = new Vector2Int(-999, -999);
+
+    /// <summary>
+    /// Marque au sol les cases situées devant chaque entrée d'un bâtiment : vertes si une route y passe,
+    /// orange sinon. C'est là que la route doit arriver pour qu'il fonctionne.
+    /// </summary>
+    void MontrerLesEntrees(Amenagement a)
+    {
+        int n = 0;
+        if (a != null && !(a is Route))
+        {
+            foreach (Cote entree in a.Entrees)
+                foreach (int[] c in a.CasesDevant(entree))
+                {
+                    if (n >= dallesEntrees.Count) dallesEntrees.Add(Placement.CreerDalle(aides, "Entree"));
+                    DalleAuSol dalle = dallesEntrees[n++];
+                    dalle.gameObject.SetActive(true);
+                    dalle.Couvrir(c[0], c[1], 1, HauteurDalles + 0.04f, 2.6f);
+                    dalle.Couleur(Reseau.EstRoute(ville.Map, c[0], c[1]) ? CouleurEntreeDesservie : CouleurEntreeSansRoute);
+                }
+        }
+        for (int i = n; i < dallesEntrees.Count; i++) dallesEntrees[i].gameObject.SetActive(false);
+    }
+
     void GererPose()
     {
         if (apercu == null || amenagementApercu == null) return;
-        if (Input.GetKeyDown(settings.shortcutKeyRotate)) rotation += new Vector3(0f, 90f, 0f);
+        bool tourneALaMain = Input.GetKeyDown(settings.shortcutKeyRotate);
+        if (tourneALaMain) rotation += new Vector3(0f, 90f, 0f);
 
         apercu.SetActive(sourisSurCarte);
         dalleEmprise.gameObject.SetActive(sourisSurCarte);
-        if (!sourisSurCarte) { CacherLesZones(); return; }
+        if (!sourisSurCarte) { CacherLesZones(); MontrerLesEntrees(null); return; }
 
         // Le bâtiment est centré sur la souris, quelle que soit sa taille.
         int demi = (amenagementApercu.Taille - 1) / 2;
         amenagementApercu.PosX = caseSouris.x - demi;
         amenagementApercu.PosY = caseSouris.y - demi;
         amenagementApercu.Rotation = rotation;
+        // En arrivant sur une case, le bâtiment se tourne de lui-même vers la route (au hasard à un carrefour).
+        // La touche de rotation reprend la main tant qu'on reste sur la case.
+        if (caseSouris != caseDeLOrientation && !tourneALaMain)
+        {
+            caseDeLOrientation = caseSouris;
+            ville.OrienterALaPose(amenagementApercu);
+            rotation = amenagementApercu.Rotation;
+        }
+        MontrerLesEntrees(amenagementApercu);
         string refus = ville.RaisonDuRefus(amenagementApercu);
         placeLibre = refus == null;
 
@@ -266,7 +304,8 @@ public class MouseRayCast : MonoBehaviour {
         Memoriser(new List<Amenagement> { amenagementPose });
         if (amenagementSpawner != null) amenagementSpawner.GetComponent<AmenagementSpawner>().Spawn(pose.transform);
         if (!amenagementPose.EstConnecte)
-            gameManager.Notifier("« " + amenagementPose.Nom + " » n'est pas relié : il doit toucher une route qui mène à la sortie de la ville.");
+            gameManager.Notifier("« " + amenagementPose.Nom.Trim() + " » n'est pas relié : une route qui mène à la sortie doit passer devant " + (amenagementPose.Entrees.Length > 1 ? "chacune de ses entrées" : "son entrée") + " (cases marquées au sol).");
+        caseDeLOrientation = new Vector2Int(-999, -999);
         CreerApercu();
     }
 
@@ -517,6 +556,7 @@ public class MouseRayCast : MonoBehaviour {
     {
         selection = null;
         dalleSelection.gameObject.SetActive(false);
+        if (outil == Outil.Aucun) MontrerLesEntrees(null);
         if (menu != null) menu.CacherInfoAmenagement();
     }
 
@@ -755,6 +795,27 @@ public class MouseRayCast : MonoBehaviour {
         Amenagement a = selection.Amenagement;
         dalleSelection.gameObject.SetActive(true);
         dalleSelection.Couvrir(a.PosX, a.PosY, a.Taille, HauteurDalles, 0.2f);
+        // Un bâtiment sélectionné montre ses entrées, et la touche de rotation le fait pivoter sur place.
+        if (outil == Outil.Aucun)
+        {
+            if (Input.GetKeyDown(settings.shortcutKeyRotate)) TournerSelection();
+            MontrerLesEntrees(a);
+        }
+    }
+
+    /// <summary>Fait pivoter d'un quart de tour le bâtiment sélectionné : ses entrées changent de côté.</summary>
+    public void TournerSelection()
+    {
+        if (selection == null) return;
+        if (!gameManager.PeutConstruire)
+        {
+            gameManager.Notifier("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour tourner un bâtiment.");
+            return;
+        }
+        Amenagement a = selection.Amenagement;
+        ville.Tourner(a);
+        Placement.Poser(selection.gameObject, a);
+        if (!a.EstConnecte) gameManager.Notifier("« " + a.Nom.Trim() + " » n'est plus relié : son entrée ne donne plus sur une route.");
     }
 
     #endregion

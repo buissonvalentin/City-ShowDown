@@ -7,8 +7,61 @@ using UnityEngine;
 
 namespace ProjectRoquesAndBuiBui
 {
+    /// <summary>
+    /// Côté d'un bâtiment. Sud est vers les y décroissants (l'avant du modèle 3D quand il n'est pas tourné) ;
+    /// l'ordre est celui d'un quart de tour : un bâtiment tourné de 90° a son côté sud à l'ouest.
+    /// </summary>
+    public enum Cote { Sud = 0, Ouest = 1, Nord = 2, Est = 3 }
+
     public class Amenagement
     {
+        static readonly Cote[] entreeParDefaut = { Cote.Sud };
+        Cote[] entrees = entreeParDefaut;
+
+        /// <summary>
+        /// Côtés du modèle (non tourné) où se trouvent ses entrées. Fixé par le catalogue ; un bâtiment ne
+        /// fonctionne que si chacune de ses entrées donne sur une route reliée à la sortie de la ville.
+        /// </summary>
+        public Cote[] Entrees
+        {
+            get { return entrees; }
+            set { entrees = value ?? entreeParDefaut; }
+        }
+
+        /// <summary>Nombre de quarts de tour de la rotation actuelle (0 à 3).</summary>
+        public int QuartsDeTour
+        {
+            get { return (((int)Math.Round(rotation.y / 90f)) % 4 + 4) % 4; }
+        }
+
+        /// <summary>Côté de la carte où se trouve une entrée, compte tenu de la rotation.</summary>
+        public Cote CoteSurLaCarte(Cote entree)
+        {
+            return (Cote)(((int)entree + QuartsDeTour) % 4);
+        }
+
+        /// <summary>
+        /// Cases de la carte situées juste devant une entrée : la case du milieu de la façade,
+        /// ou les deux cases du milieu quand la façade a une largeur paire. Chaque case est donnée par (x, y).
+        /// </summary>
+        public List<int[]> CasesDevant(Cote entree)
+        {
+            List<int[]> cases = new List<int[]>();
+            int milieu = taille / 2;
+            int[] decalages = taille % 2 == 1 ? new[] { milieu } : new[] { milieu - 1, milieu };
+            foreach (int d in decalages)
+            {
+                switch (CoteSurLaCarte(entree))
+                {
+                    case Cote.Sud: cases.Add(new[] { posX + d, posY - 1 }); break;
+                    case Cote.Nord: cases.Add(new[] { posX + d, posY + taille }); break;
+                    case Cote.Ouest: cases.Add(new[] { posX - 1, posY + d }); break;
+                    default: cases.Add(new[] { posX + taille, posY + d }); break;
+                }
+            }
+            return cases;
+        }
+
         string type;
         string nom;
         int idAmenagement;

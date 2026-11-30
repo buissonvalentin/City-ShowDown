@@ -27,7 +27,7 @@ public static class Fiche
     {
         switch (famille)
         {
-            case "Routes": return "<b>Routes</b>\nCliquez puis glissez pour tracer. Un bâtiment ne fonctionne que s'il touche une route reliée à la sortie de la ville.";
+            case "Routes": return "<b>Routes</b>\nCliquez puis glissez pour tracer. Un bâtiment ne fonctionne que si une route reliée à la sortie de la ville passe devant son entrée.";
             case "Logements": return "<b>Logements</b>\nLes habitants s'installent s'il y a de la place et si la ville est heureuse. Trois classes : ouvrière, moyenne, aisée.";
             case "Ressources": return "<b>Ressources</b>\nEau, électricité et nourriture, pour les habitants mais aussi pour les fermes, les usines et les bureaux. Une pénurie fait chuter le bonheur ; ce qui produit beaucoup pour pas cher pollue.";
             case "Emplois": return "<b>Emplois</b>\nUsines, commerces et bureaux donnent du travail et rapportent des impôts. Ils consomment de l'électricité ; les usines consomment aussi de l'eau et polluent.";
@@ -162,6 +162,7 @@ public static class Fiche
         else if (Ville.EstUnique(a)) sb.Append("\nUn seul par ville. Sans route, il ne sert à rien.");
         string zone = Zone(a);
         if (zone != "") sb.Append("\n").Append(zone);
+        if (!(a is Route)) sb.Append(a.Entrees.Length > 1 ? "\n" + a.Entrees.Length + " entrées : une route doit passer devant chacune." : "\nIl se tourne vers la route à la pose ; la route doit passer devant son entrée.");
         return sb.ToString();
     }
 
@@ -171,7 +172,7 @@ public static class Fiche
         StringBuilder sb = new StringBuilder();
         Batiment bat = a as Batiment;
         if (!a.EstConnecte)
-            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>Non relié.</b> Il doit toucher une route qui mène à la sortie de la ville.</color>\n");
+            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>Non relié.</b> Une route qui mène à la sortie doit passer devant ").Append(a.Entrees.Length > 1 ? "chacune de ses " + a.Entrees.Length + " entrées" : "son entrée").Append(" (cases marquées au sol).</color>\n");
 
         Logement l = a as Logement;
         Primaire p = a as Primaire;

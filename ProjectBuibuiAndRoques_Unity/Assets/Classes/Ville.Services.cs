@@ -70,5 +70,72 @@ namespace ProjectRoquesAndBuiBui
             eauRecyclee = Math.Min(eauConsomme * Equilibrage.PartDEauRecyclee, stations * Equilibrage.EauRecycleeMaxParStation);
             eauConsomme -= eauRecyclee;
         }
+
+        /// <summary>
+        /// Tourne le bâtiment pour que ses entrées donnent sur une route. S'il y a plusieurs orientations
+        /// possibles (un carrefour), l'une d'elles est tirée au sort ; s'il n'y en a aucune, il garde la sienne.
+        /// </summary>
+        /// <returns>Vrai si toutes ses entrées donnent maintenant sur une route.</returns>
+        public bool OrienterVersLaRoute(Amenagement a)
+        {
+            if (a is Route) return false;
+            Vector3Simple origine = new Vector3Simple(a.Rotation.x, a.Rotation.y, a.Rotation.z);
+            int meilleur = 0;
+            System.Collections.Generic.List<int> candidats = new System.Collections.Generic.List<int>();
+            for (int quart = 0; quart < 4; quart++)
+            {
+                a.Rotation = new UnityEngine.Vector3(origine.X, quart * 90f, origine.Z);
+                int n = map.EntreesSurUneRoute(a);
+                if (n > meilleur) { meilleur = n; candidats.Clear(); }
+                if (n == meilleur && n > 0) candidats.Add(quart);
+            }
+            if (candidats.Count == 0)
+            {
+                a.Rotation = new UnityEngine.Vector3(origine.X, origine.Y, origine.Z);
+                return false;
+            }
+            // Tirage reproductible : il ne dépend que de l'emplacement.
+            int choix = candidats[new Random(a.PosX * 7919 + a.PosY * 104729 + a.Taille).Next(candidats.Count)];
+            // Si l'orientation d'origine convient aussi bien, on la garde : le joueur l'a peut-être choisie.
+            int quartDOrigine = (((int)Math.Round(origine.Y / 90f)) % 4 + 4) % 4;
+            if (candidats.Contains(quartDOrigine) && !orientationLibre) choix = quartDOrigine;
+            a.Rotation = new UnityEngine.Vector3(origine.X, choix * 90f, origine.Z);
+            return meilleur == a.Entrees.Length;
+        }
+
+        /// <summary>Quand vrai, <see cref="OrienterVersLaRoute"/> tire au sort même si l'orientation actuelle convient.</summary>
+        bool orientationLibre;
+
+        /// <summary>Comme <see cref="OrienterVersLaRoute"/>, pour un bâtiment qu'on s'apprête à poser : à un carrefour, le sort décide.</summary>
+        public bool OrienterALaPose(Amenagement a)
+        {
+            orientationLibre = true;
+            try { return OrienterVersLaRoute(a); }
+            finally { orientationLibre = false; }
+        }
+
+        /// <summary>Fait pivoter d'un quart de tour un bâtiment posé (ses entrées changent de côté) et refait les raccordements.</summary>
+        public void Tourner(Amenagement a)
+        {
+            if (a == null || a is Route || !amenagements.Contains(a)) return;
+            a.Rotation = new UnityEngine.Vector3(a.Rotation.x, ((a.QuartsDeTour + 1) % 4) * 90f, a.Rotation.z);
+            map.RecalculerConnexions(amenagements);
+            CalculLogements();
+        }
+
+        /// <summary>Première case de route devant une entrée du bâtiment (sa porte sur la rue), ou null.</summary>
+        public int[] PorteSurLaRue(Amenagement a)
+        {
+            foreach (Cote entree in a.Entrees)
+                foreach (int[] c in a.CasesDevant(entree))
+                    if (Reseau.EstRoute(map, c[0], c[1])) return c;
+            return null;
+        }
+
+        struct Vector3Simple
+        {
+            public readonly float X, Y, Z;
+            public Vector3Simple(float x, float y, float z) { X = x; Y = y; Z = z; }
+        }
     }
 }

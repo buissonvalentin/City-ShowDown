@@ -32,6 +32,9 @@ namespace CityShowdown.Tests
             Amenagement a = Catalogue.Creer(nom);
             a.PosX = x;
             a.PosY = YRue - a.Taille;
+            // Ces villes de test n'ont qu'une rue : on ne garde que l'entrée principale (la règle des deux entrées a ses propres tests).
+            if (a.Entrees.Length > 1) a.Entrees = new[] { a.Entrees[0] };
+            v.OrienterVersLaRoute(a);
             Assert.IsTrue(v.PlacerUnAmenagement(a), "pose de « " + nom + " » en " + x);
             return a;
         }
@@ -40,6 +43,9 @@ namespace CityShowdown.Tests
         public static Amenagement EnDessous(Ville v, string nom, int x)
         {
             Amenagement a = Catalogue.Creer(nom, x, YRue + 1);
+            // Ces villes de test n'ont qu'une rue : on ne garde que l'entrée principale (la règle des deux entrées a ses propres tests).
+            if (a.Entrees.Length > 1) a.Entrees = new[] { a.Entrees[0] };
+            v.OrienterVersLaRoute(a);
             Assert.IsTrue(v.PlacerUnAmenagement(a), "pose de « " + nom + " » en " + x);
             return a;
         }

@@ -131,6 +131,16 @@ namespace ProjectRoquesAndBuiBui
             Pollution("Foret", -6);
             Pollution("Station d'épuration", -15);
 
+            // ----- Entrées : côté du modèle (non tourné) où se trouve sa porte, relevé sur les modèles 3D.
+            // Sans mention, l'entrée est au sud, l'avant du modèle. Une route reliée doit passer devant chaque entrée.
+            Entrees("maison d'ouvrier", Cote.Nord);          // le perron est derrière
+            Entrees("Ecole", Cote.Nord);                     // la cour et le porche
+            Entrees("Eglise", Cote.Nord);                    // le portail
+            Entrees("Parking", Cote.Est);                    // la barrière
+            Entrees("Station Essence", Cote.Est);            // on la traverse d'est en ouest
+            Entrees("Chat Haut", Cote.Est);                  // le pont-levis
+            Entrees("Ferme Eau Jé Aime", Cote.Sud, Cote.Nord);   // le chemin de terre la traverse de part en part
+
             // ----- Paliers : population à atteindre pour débloquer un aménagement -----
             Palier("Avenue", 500);
             Palier("Résidence Ouvrière", 100);
@@ -188,6 +198,18 @@ namespace ProjectRoquesAndBuiBui
         }
 
         static readonly Dictionary<string, string> ameliorations = new Dictionary<string, string>();
+
+        /// <summary>Déclare les côtés où se trouvent les entrées d'un aménagement déjà ajouté.</summary>
+        static void Entrees(string nom, params Cote[] cotes)
+        {
+            Func<Amenagement> fabrique = fabriques[nom];
+            fabriques[nom] = () =>
+            {
+                Amenagement a = fabrique();
+                a.Entrees = cotes;
+                return a;
+            };
+        }
 
         /// <summary>Déclare la population à atteindre pour débloquer un aménagement déjà ajouté.</summary>
         static void Palier(string nom, int population)

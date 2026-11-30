@@ -22,9 +22,8 @@ namespace ProjectRoquesAndBuiBui
     /// </summary>
     public static class Recensement
     {
-        /// <summary>Un habitant suivi pour autant d'habitants réels (davantage dans une grande ville, pour ne pas dépasser le maximum).</summary>
+        /// <summary>Une personne suivie pour autant d'habitants réels, quelle que soit la taille de la ville.</summary>
         public const int HabitantsParPersonne = 10;
-        public const int Maximum = 240;
 
         static readonly string[] prenoms =
         {
@@ -35,7 +34,7 @@ namespace ProjectRoquesAndBuiBui
 
         public static float Ratio(Ville v)
         {
-            return Math.Max(HabitantsParPersonne, v.Population / (float)Maximum);
+            return HabitantsParPersonne;
         }
 
         public static List<Habitant> Echantillon(Ville v)

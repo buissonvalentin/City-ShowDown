@@ -17,6 +17,7 @@ public class CapturesAuto : MonoBehaviour
 {
     string dossier;
     bool catalogue;
+    bool portes;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Demarrer()
@@ -29,6 +30,7 @@ public class CapturesAuto : MonoBehaviour
         CapturesAuto c = go.AddComponent<CapturesAuto>();
         c.dossier = args[i + 1];
         c.catalogue = Array.IndexOf(args, "-catalogue") >= 0;
+        c.portes = Array.IndexOf(args, "-portes") >= 0;
     }
 
     IEnumerator Capturer(string nom)
@@ -58,7 +60,8 @@ public class CapturesAuto : MonoBehaviour
                 File.AppendAllText(Path.Combine(dossier, "erreurs.txt"), type + " : " + message + "\n" + pile + "\n");
         };
         yield return new WaitForSecondsRealtime(2f);
-        if (catalogue) yield return Catalogue3D();
+        if (portes) yield return Portes();
+        else if (catalogue) yield return Catalogue3D();
         else yield return Parcours();
         File.WriteAllText(Path.Combine(dossier, "termine.txt"), "ok");
         Application.Quit();
@@ -179,6 +182,31 @@ public class CapturesAuto : MonoBehaviour
                 yield return Capturer("08e-passants-dans-la-rue");
             }
         }
+        // Quelqu'un au travail dans un lieu de plein air (la ferme de la ville de démonstration), puis une vue des lanternes.
+        Ambiance.AllerA(0.30f);
+        Transform auTravail = null;
+        for (int essai = 0; essai < 12 && auTravail == null; essai++)
+        {
+            yield return new WaitForSecondsRealtime(1f);
+            if (pietons != null) auTravail = pietons.SuivreUnPassant(true);
+        }
+        if (auTravail == null && pietons != null)
+        {
+            auTravail = pietons.EssaiDeTravailDehors(gm.ville);
+            yield return new WaitForSecondsRealtime(4f);
+        }
+        if (auTravail != null)
+        {
+            Vector3 oeil = auTravail.position + new Vector3(10f, 9f, -14f);
+            Viser(oeil, Quaternion.LookRotation(auTravail.position + Vector3.up * 1.5f - oeil).eulerAngles);
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capturer("08f-au-travail-dehors");
+        }
+        Viser(new Vector3(150f, 46f, 330f), new Vector3(32f, 12f, 0f));
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("08g-lanternes");
+        if (pietons != null)
+            File.WriteAllText(Path.Combine(dossier, "passants-details.txt"), pietons.NombreSurPlace + " personnes à vue sur leur lieu, " + pietons.LanternesAllumees + " lanternes allumées");
         File.WriteAllText(Path.Combine(dossier, "passants.txt"), pietons == null ? "pas de passants" : pietons.NombreVisibles + " dans la rue sur " + pietons.NombreRecenses + " personnes suivies, pour " + gm.ville.Population + " habitants");
         if (pietons != null) pietons.Cacher();
         Viser(new Vector3(380f, 150f, 415f), new Vector3(48f, 270f, 0f));
@@ -284,6 +312,7 @@ public class CapturesAuto : MonoBehaviour
             Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom);
             a.PosX = curseur;
             a.PosY = y - a.Taille;
+            v.OrienterVersLaRoute(a);
             if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
         }
         string[] enDessous = { "Immeuble d'Ouvriers", "Immeuble d'Ouvriers", "Immeuble Moyenne", "Immeuble Moyenne", "Résidence Moyenne", "Maison Aisée" };
@@ -292,6 +321,7 @@ public class CapturesAuto : MonoBehaviour
         {
             Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom, curseur, y + 1);
             if (a.PosX <= 12 && a.PosX + a.Taille > 12) { curseur = 13; a.PosX = 13; }
+            v.OrienterVersLaRoute(a);
             if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
         }
         string[] pate = { "Immeuble de Luxe", "Draugueux", "Gym", "Petit parc", "maison d'ouvrier", "Résidence Ouvrière" };
@@ -302,8 +332,86 @@ public class CapturesAuto : MonoBehaviour
             a.PosX = curseur;
             a.PosY = y + 12 - a.Taille;
             if (a.PosX + a.Taille > 24) break;
+            v.OrienterVersLaRoute(a);
             if (v.PlacerUnAmenagement(a)) curseur += a.Taille;
         }
+    }
+
+    /// <summary>
+    /// Planches de repérage des entrées : chaque bâtiment est photographié sous ses quatre faces, sans rotation,
+    /// dans l'ordre sud, est, nord, ouest (une ligne par bâtiment, quatre bâtiments par planche).
+    /// Elles servent à dire au catalogue de quel côté du modèle se trouve la porte.
+    /// </summary>
+    IEnumerator Portes()
+    {
+        FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.BacASable));
+        yield return new WaitForSecondsRealtime(2f);
+        const int L = 400, H = 300, ParPlanche = 4, Calque = 30;
+        GameObject go = new GameObject("StudioPortes");
+        Camera cam = go.AddComponent<Camera>();
+        cam.enabled = false;
+        cam.fieldOfView = 20f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.white;
+        cam.cullingMask = 1 << Calque;
+        RenderTexture cible = new RenderTexture(L, H, 24);
+        cam.targetTexture = cible;
+        Vector3 studio = new Vector3(0f, -4000f, 0f);
+        Vector3[] regards = { new Vector3(0, -0.5f, 1), new Vector3(-1, -0.5f, 0), new Vector3(0, -0.5f, -1), new Vector3(1, -0.5f, 0) };
+
+        System.Text.StringBuilder liste = new System.Text.StringBuilder();
+        Texture2D planche = null;
+        int rang = 0, numero = 1;
+        foreach (BanqueInterface.Batiment entree in BanqueInterface.Instance.batiments)
+        {
+            AmenagementPrefab lien = entree != null && entree.prefab != null ? entree.prefab.GetComponent<AmenagementPrefab>() : null;
+            if (lien == null || lien.nom == "Route") continue;
+            if (planche == null)
+            {
+                planche = new Texture2D(L * 4, H * ParPlanche, TextureFormat.RGB24, false);
+                liste.AppendLine("portes-" + numero.ToString("00") + " (de haut en bas ; colonnes : sud, est, nord, ouest)");
+            }
+            GameObject modele = Instantiate(entree.prefab, studio, Quaternion.identity);
+            foreach (MonoBehaviour script in modele.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(script);
+            foreach (Transform t in modele.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Calque;
+            Bounds volume;
+            if (Placement.Volume(modele, out volume))
+            {
+                float demi = Mathf.Max(volume.extents.y, Mathf.Max(volume.extents.x, volume.extents.z)) * 1.15f;
+                float distance = demi / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector3 regard = regards[k].normalized;
+                    cam.transform.rotation = Quaternion.LookRotation(regard);
+                    cam.transform.position = volume.center - regard * distance;
+                    cam.nearClipPlane = Mathf.Max(0.5f, distance - volume.extents.magnitude * 1.6f);
+                    cam.farClipPlane = distance + volume.extents.magnitude * 1.6f;
+                    cam.Render();
+                    RenderTexture avant = RenderTexture.active;
+                    RenderTexture.active = cible;
+                    planche.ReadPixels(new Rect(0, 0, L, H), k * L, (ParPlanche - 1 - rang) * H);
+                    RenderTexture.active = avant;
+                }
+            }
+            liste.AppendLine("  " + (rang + 1) + ". " + lien.nom.Trim() + " (" + lien.taille + ")");
+            DestroyImmediate(modele);
+            rang++;
+            if (rang == ParPlanche)
+            {
+                planche.Apply();
+                File.WriteAllBytes(Path.Combine(dossier, "portes-" + numero.ToString("00") + ".png"), planche.EncodeToPNG());
+                planche = null;
+                rang = 0;
+                numero++;
+                yield return null;
+            }
+        }
+        if (planche != null)
+        {
+            planche.Apply();
+            File.WriteAllBytes(Path.Combine(dossier, "portes-" + numero.ToString("00") + ".png"), planche.EncodeToPNG());
+        }
+        File.WriteAllText(Path.Combine(dossier, "portes.txt"), liste.ToString());
     }
 
     /// <summary>Pose un exemplaire de chaque bâtiment du catalogue, par rangées, et photographie le résultat.</summary>

@@ -11,14 +11,16 @@ public class Passant : MonoBehaviour
 }
 
 /// <summary>
-/// Les habitants dans la rue. Chacun est une personne tirée du <see cref="Recensement"/> : elle a un logement,
-/// une classe et un emploi (ou pas). Le matin elle marche jusqu'à son travail en suivant les rues, le soir elle
-/// rentre ; si c'est trop loin elle prend sa voiture et on ne la voit pas à pied. Une personne sans emploi
-/// sort se promener vers un parc, un commerce ou un lieu de culture. Un clic sur un passant dit qui il est.
+/// Les habitants dans la ville. Chacun est une personne tirée du <see cref="Recensement"/> : elle a un logement,
+/// une classe et un emploi (ou pas). Le matin elle sort par la porte de chez elle, marche jusqu'à son travail en
+/// suivant les rues et y entre par la porte ; le soir elle rentre. Si c'est trop loin elle prend sa voiture et on
+/// ne la voit pas à pied. Une personne sans emploi sort se promener vers un parc, un commerce ou un lieu de culture.
+/// Dans un lieu de plein air (ferme, marché, parc, station...) on la voit s'activer sur place ; dans un bâtiment
+/// fermé, la lanterne de l'entrée s'allume tant qu'il y a quelqu'un. Un clic sur une personne dit qui elle est.
 /// </summary>
 public class Pietons : MonoBehaviour
 {
-    const int MaxVisibles = 160;
+    const int MaxVisibles = 220;
     /// <summary>Au-delà de ce nombre de cases de trajet, on ne va plus au travail à pied.</summary>
     public const int MarcheMax = 40;
     const int PromenadeMax = 28;
@@ -44,22 +46,56 @@ public class Pietons : MonoBehaviour
         public int prochain;
         public float vitesse, phase, age;
         public float ecart;               // chacun sa ligne sur le trottoir, pour ne pas marcher les uns dans les autres
+        public bool surPlace;             // visible à l'intérieur d'un lieu de plein air
+        public Amenagement ou;            // lieu où elle s'active à vue
+        public Vector3 but;               // point visé sur place
+        public float geste;               // secondes restantes du geste en cours (travail, pause)
+    }
+
+    class Lanterne
+    {
+        public Transform t;
+        public MeshRenderer lampe;
+        public bool allumee;
     }
 
     public static Pietons Instance { get; private set; }
 
     readonly Dictionary<string, Personne> personnes = new Dictionary<string, Personne>();
     readonly List<Personne> liste = new List<Personne>();
-    Transform racine;
+    readonly Dictionary<Amenagement, Lanterne> lanternes = new Dictionary<Amenagement, Lanterne>();
+    readonly Dictionary<Amenagement, int> presents = new Dictionary<Amenagement, int>();
+    Transform racine, racineLanternes;
     int dernierTour = -1, derniersAmenagements = -1;
     int visibles;
+    float prochainEclairage;
     Personne suivie;
     RectTransform panneau;
     Text textePanneau;
     Transform repere;
+    Material lampeAllumee, lampeEteinte, poteau;
 
     public int NombreRecenses { get { return liste.Count; } }
     public int NombreVisibles { get { return visibles; } }
+    /// <summary>Personnes que l'on voit s'activer à l'intérieur d'un lieu de plein air.</summary>
+    public int NombreSurPlace
+    {
+        get
+        {
+            int n = 0;
+            foreach (Personne p in liste) if (p.surPlace) n++;
+            return n;
+        }
+    }
+    public int LanternesAllumees
+    {
+        get
+        {
+            int n = 0;
+            foreach (Lanterne l in lanternes.Values) if (l.allumee) n++;
+            return n;
+        }
+    }
 
     void Awake()
     {
@@ -70,6 +106,8 @@ public class Pietons : MonoBehaviour
     {
         racine = new GameObject("Passants").transform;
         racine.SetParent(transform.parent, false);
+        racineLanternes = new GameObject("Lanternes").transform;
+        racineLanternes.SetParent(transform.parent, false);
     }
 
     void Update()
@@ -90,9 +128,15 @@ public class Pietons : MonoBehaviour
             float heure = Ambiance.Heure;
             foreach (Personne p in liste)
             {
-                if (p.t != null) Marcher(p, ville, dt);
+                if (p.surPlace) SActiver(p, ville, heure, dt);
+                else if (p.t != null) Marcher(p, ville, dt);
                 else Decider(p, ville, heure, dt);
             }
+        }
+        if (Time.unscaledTime >= prochainEclairage)
+        {
+            prochainEclairage = Time.unscaledTime + 0.5f;
+            Eclairer(ville);
         }
         RafraichirLePanneau(ville);
     }
@@ -126,16 +170,30 @@ public class Pietons : MonoBehaviour
             p.etat = h.Emploi != null && heure >= p.depart && heure < p.retour ? Etat.AuTravail : Etat.ALaMaison;
             personnes[h.Cle] = p;
             liste.Add(p);
+            if (p.etat == Etat.AuTravail) SInstaller(p, ville, h.Emploi);
         }
         for (int i = liste.Count - 1; i >= 0; i--)
         {
             Personne p = liste[i];
-            if (presentes.Contains(p.h.Cle)) continue;
+            // Partie de la ville, ou son lieu de travail à vue a disparu.
+            if (presentes.Contains(p.h.Cle))
+            {
+                if (p.surPlace && !ville.Amenagements.Contains(p.ou)) Retirer(p);
+                continue;
+            }
             Retirer(p);
             personnes.Remove(p.h.Cle);
             liste.RemoveAt(i);
             if (suivie == p) Cacher();
         }
+    }
+
+    /// <summary>Lieux où l'on voit les gens : champs, marché, parc, installations à ciel ouvert.</summary>
+    public static bool EstDePleinAir(Amenagement a)
+    {
+        if (a == null) return false;
+        if (a is Primaire || a is FermeSolaire || a is StationEpuration || a is MarcheCouvert || a is GareRoutiere) return true;
+        return a is Tourisme && (a.Nom == "Petit parc" || a.Nom == "Foret");
     }
 
     /// <summary>Une personne qui n'est pas dans la rue décide si elle sort, selon l'heure et sa situation.</summary>
@@ -154,7 +212,11 @@ public class Pietons : MonoBehaviour
             if (heureDeTravail && p.etat == Etat.ALaMaison)
             {
                 // Trop loin, pas de rue, ou rue déjà pleine de monde : le trajet se fait sans qu'on le voie.
-                if (!Partir(p, ville, p.h.Logement, p.h.Emploi, Etat.VersLeTravail, MarcheMax)) p.etat = Etat.AuTravail;
+                if (!Partir(p, ville, p.h.Logement, p.h.Emploi, Etat.VersLeTravail, MarcheMax))
+                {
+                    p.etat = Etat.AuTravail;
+                    SInstaller(p, ville, p.h.Emploi);
+                }
             }
             else if (!heureDeTravail && p.etat == Etat.AuTravail)
             {
@@ -183,25 +245,17 @@ public class Pietons : MonoBehaviour
         return proches.Count > 0 ? proches[Random.Range(0, proches.Count)] : null;
     }
 
-    /// <summary>Case de route qui borde un bâtiment : sa porte sur la rue.</summary>
+    /// <summary>Case de route devant l'entrée d'un bâtiment : sa porte sur la rue.</summary>
     static bool Porte(Ville ville, Amenagement a, out Vector2Int porte)
     {
         porte = default(Vector2Int);
-        if (a == null) return false;
-        for (int i = 0; i < a.Taille; i++)
-        {
-            Vector2Int[] bord =
-            {
-                new Vector2Int(a.PosX + i, a.PosY - 1), new Vector2Int(a.PosX + i, a.PosY + a.Taille),
-                new Vector2Int(a.PosX - 1, a.PosY + i), new Vector2Int(a.PosX + a.Taille, a.PosY + i),
-            };
-            foreach (Vector2Int c in bord)
-                if (Reseau.EstRoute(ville.Map, c.x, c.y)) { porte = c; return true; }
-        }
-        return false;
+        int[] c = a != null ? ville.PorteSurLaRue(a) : null;
+        if (c == null) return false;
+        porte = new Vector2Int(c[0], c[1]);
+        return true;
     }
 
-    /// <summary>Met la personne dans la rue, d'un bâtiment à un autre. Faux si le trajet ne se fait pas à pied.</summary>
+    /// <summary>Met la personne dans la rue, de la porte d'un bâtiment à celle d'un autre. Faux si le trajet ne se fait pas à pied.</summary>
     bool Partir(Personne p, Ville ville, Amenagement de, Amenagement vers, Etat etat, int marcheMax)
     {
         p.enVoiture = false;
@@ -215,12 +269,28 @@ public class Pietons : MonoBehaviour
             p.enVoiture = true;
             return false;
         }
-        if (visibles >= MaxVisibles) return false;
+        if (p.t == null && visibles >= MaxVisibles) return false;
 
-        p.points = Trajet(chemin, Seuil(de, depart), Seuil(vers, arrivee), Trottoir + p.ecart);
+        p.points = Trajet(chemin, de, depart, vers, arrivee, Trottoir + p.ecart);
         p.prochain = 1;
         p.etat = etat;
-        p.age = 0f;
+        p.surPlace = false;
+        if (p.t == null)
+        {
+            Apparaitre(p);
+            p.t.position = p.points[0];
+            p.t.rotation = Quaternion.LookRotation(Horizontal(p.points[1] - p.points[0]));
+        }
+        else
+        {
+            // Elle était à vue sur place : elle rejoint la porte à pied avant de prendre la rue.
+            p.points.Insert(0, p.t.position);
+        }
+        return true;
+    }
+
+    void Apparaitre(Personne p)
+    {
         GameObject go = Silhouette.Creer(p.h, racine);
         go.AddComponent<Passant>().habitant = p.h;
         p.t = go.transform;
@@ -228,11 +298,9 @@ public class Pietons : MonoBehaviour
         p.jambeD = p.t.Find("JambeD");
         p.brasG = p.t.Find("BrasG");
         p.brasD = p.t.Find("BrasD");
-        p.t.position = p.points[0];
-        p.t.rotation = Quaternion.LookRotation(Horizontal(p.points[1] - p.points[0]));
         p.t.localScale = Vector3.zero;
+        p.age = 0f;
         visibles++;
-        return true;
     }
 
     static Vector3 Horizontal(Vector3 v)
@@ -246,20 +314,26 @@ public class Pietons : MonoBehaviour
         return new Vector3(c.x * Placement.TailleCase + Placement.TailleCase / 2f, Hauteur, c.y * Placement.TailleCase + Placement.TailleCase / 2f);
     }
 
-    /// <summary>Point du bord de la rue devant un bâtiment : là où l'on sort, là où l'on entre.</summary>
-    static Vector3 Seuil(Amenagement a, Vector2Int porte)
+    /// <summary>
+    /// Les deux points de la porte d'un bâtiment : le bord de la rue devant elle, et un point juste à l'intérieur
+    /// de la parcelle, où l'on disparaît en entrant et d'où l'on sort.
+    /// </summary>
+    public static void Seuil(Amenagement a, Vector2Int porte, out Vector3 bordDeRue, out Vector3 interieur)
     {
         Vector3 centre = Centre(porte);
-        Vector3 versLeBatiment = Horizontal(Placement.CentreEmprise(a, Hauteur) - centre);
-        // Le bâtiment est d'un des quatre côtés de la case : on se cale sur l'axe dominant.
-        Vector3 axe = Mathf.Abs(versLeBatiment.x) > Mathf.Abs(versLeBatiment.z) ? new Vector3(Mathf.Sign(versLeBatiment.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(versLeBatiment.z));
-        return centre + axe * (Placement.TailleCase / 2f - 0.4f);
+        float t = Placement.TailleCase;
+        Vector3 auPlusPres = new Vector3(Mathf.Clamp(centre.x, a.PosX * t, (a.PosX + a.Taille) * t), Hauteur, Mathf.Clamp(centre.z, a.PosY * t, (a.PosY + a.Taille) * t));
+        Vector3 axe = Horizontal(auPlusPres - centre).normalized;
+        bordDeRue = centre + axe * (t / 2f - 0.5f);
+        interieur = auPlusPres + axe * 2.2f;
     }
 
-    /// <summary>Du seuil de départ au seuil d'arrivée, en longeant le trottoir de droite de chaque rue.</summary>
-    static List<Vector3> Trajet(List<Vector2Int> chemin, Vector3 seuilDepart, Vector3 seuilArrivee, float trottoir)
+    /// <summary>De la porte de départ à la porte d'arrivée, en longeant le trottoir de droite de chaque rue.</summary>
+    static List<Vector3> Trajet(List<Vector2Int> chemin, Amenagement de, Vector2Int porteDepart, Amenagement vers, Vector2Int porteArrivee, float trottoir)
     {
-        List<Vector3> points = new List<Vector3> { seuilDepart };
+        Vector3 bord, dedans;
+        Seuil(de, porteDepart, out bord, out dedans);
+        List<Vector3> points = new List<Vector3> { dedans, bord };
         for (int i = 0; i < chemin.Count; i++)
         {
             Vector3 centre = Centre(chemin[i]);
@@ -267,76 +341,171 @@ public class Pietons : MonoBehaviour
             Vector3 apres = i < chemin.Count - 1 ? (Centre(chemin[i + 1]) - centre).normalized : Vector3.zero;
             if (avant == Vector3.zero) avant = apres;
             if (apres == Vector3.zero) apres = avant;
-            if (avant == Vector3.zero) continue;   // une seule case : on va droit d'un seuil à l'autre
+            if (avant == Vector3.zero) continue;   // une seule case : on va droit d'une porte à l'autre
             Vector3 decalage = Vector3.Cross(Vector3.up, avant).normalized * trottoir;
             if (Vector3.Dot(avant, apres) < 0.9f) decalage += Vector3.Cross(Vector3.up, apres).normalized * trottoir;
             points.Add(centre + decalage);
         }
-        points.Add(seuilArrivee);
+        Seuil(vers, porteArrivee, out bord, out dedans);
+        points.Add(bord);
+        points.Add(dedans);
         return points;
     }
 
     void Marcher(Personne p, Ville ville, float dt)
     {
         p.age += dt;
-        p.t.localScale = Vector3.one * Taille * Mathf.Clamp01(p.age / 0.35f);
+        // On grandit en sortant d'une porte, on rapetisse en y entrant : la personne passe le seuil.
+        float entree = p.prochain >= p.points.Count - 1 ? Mathf.Clamp01(Vector3.Distance(p.t.position, p.points[p.points.Count - 1]) / 1.6f) : 1f;
+        p.t.localScale = Vector3.one * Taille * Mathf.Min(Mathf.Clamp01(p.age / 0.35f), Mathf.Max(0.15f, entree));
 
-        // La rue a pu être démolie sous ses pas.
-        Vector2Int ici = Placement.Case(p.points[Mathf.Min(p.prochain, p.points.Count - 1)]);
-        if (p.prochain < p.points.Count - 1 && !Reseau.EstRoute(ville.Map, ici.x, ici.y))
+        // La rue a pu être démolie sous ses pas (les points des portes, eux, sont sur les parcelles).
+        if (p.prochain >= 2 && p.prochain < p.points.Count - 2)
         {
-            Arriver(p);
-            return;
-        }
-
-        float reste = p.vitesse * dt;
-        while (reste > 0f)
-        {
-            Vector3 versPoint = p.points[p.prochain] - p.t.position;
-            float distance = versPoint.magnitude;
-            if (distance > reste)
+            Vector2Int ici = Placement.Case(p.points[p.prochain]);
+            if (!Reseau.EstRoute(ville.Map, ici.x, ici.y))
             {
-                p.t.position += versPoint / distance * reste;
-                break;
-            }
-            p.t.position = p.points[p.prochain];
-            reste -= distance;
-            p.prochain++;
-            if (p.prochain >= p.points.Count)
-            {
-                Arriver(p);
+                Arriver(p, ville);
                 return;
             }
         }
 
-        Vector3 direction = Horizontal(p.points[p.prochain] - p.t.position);
-        p.t.rotation = Quaternion.RotateTowards(p.t.rotation, Quaternion.LookRotation(direction), 420f * dt);
-
-        // La marche : jambes et bras se balancent en opposition.
-        p.phase += p.vitesse * dt * 1.7f;
-        float balance = Mathf.Sin(p.phase);
-        if (p.jambeG != null) p.jambeG.localRotation = Quaternion.Euler(balance * 34f, 0, 0);
-        if (p.jambeD != null) p.jambeD.localRotation = Quaternion.Euler(-balance * 34f, 0, 0);
-        if (p.brasG != null) p.brasG.localRotation = Quaternion.Euler(-balance * 26f, 0, 0);
-        if (p.brasD != null) p.brasD.localRotation = Quaternion.Euler(balance * 26f, 0, 0);
+        if (Avancer(p, p.points[p.prochain], dt))
+        {
+            p.prochain++;
+            if (p.prochain >= p.points.Count) Arriver(p, ville);
+        }
     }
 
-    void Arriver(Personne p)
+    /// <summary>Un pas vers un point, avec le balancement de la marche. Vrai quand le point est atteint.</summary>
+    bool Avancer(Personne p, Vector3 point, float dt)
     {
-        Retirer(p);
+        Vector3 versPoint = point - p.t.position;
+        float distance = versPoint.magnitude;
+        float pas = p.vitesse * dt;
+        bool atteint = distance <= pas;
+        p.t.position = atteint ? point : p.t.position + versPoint / distance * pas;
+        if (distance > 0.05f)
+            p.t.rotation = Quaternion.RotateTowards(p.t.rotation, Quaternion.LookRotation(Horizontal(versPoint)), 420f * dt);
+
+        p.phase += p.vitesse * dt * 1.7f;
+        float balance = Mathf.Sin(p.phase);
+        Poser(p, balance * 34f, -balance * 34f, -balance * 26f, balance * 26f);
+        return atteint;
+    }
+
+    static void Poser(Personne p, float jambeG, float jambeD, float brasG, float brasD)
+    {
+        if (p.jambeG != null) p.jambeG.localRotation = Quaternion.Euler(jambeG, 0, 0);
+        if (p.jambeD != null) p.jambeD.localRotation = Quaternion.Euler(jambeD, 0, 0);
+        if (p.brasG != null) p.brasG.localRotation = Quaternion.Euler(brasG, 0, 0);
+        if (p.brasD != null) p.brasD.localRotation = Quaternion.Euler(brasD, 0, 0);
+    }
+
+    void Arriver(Personne p, Ville ville)
+    {
         switch (p.etat)
         {
-            case Etat.VersLeTravail: p.etat = Etat.AuTravail; break;
+            case Etat.VersLeTravail:
+                p.etat = Etat.AuTravail;
+                if (!Rester(p, p.h.Emploi)) Retirer(p);
+                break;
             case Etat.VersLaPromenade:
                 p.etat = Etat.EnPromenade;
-                p.pause = Random.Range(8f, 20f);
+                p.pause = Random.Range(10f, 24f);
+                if (!Rester(p, p.lieu)) Retirer(p);
                 break;
-            default: p.etat = Etat.ALaMaison; break;
+            default:
+                p.etat = Etat.ALaMaison;
+                Retirer(p);
+                break;
         }
+    }
+
+    /// <summary>Garde à vue une personne qui vient d'entrer dans un lieu de plein air. Faux si le lieu est fermé.</summary>
+    bool Rester(Personne p, Amenagement lieu)
+    {
+        if (!EstDePleinAir(lieu) || p.t == null) return false;
+        p.surPlace = true;
+        p.ou = lieu;
+        p.but = PointDans(lieu);
+        p.geste = 0f;
+        p.t.localScale = Vector3.one * Taille;
+        return true;
+    }
+
+    /// <summary>Fait apparaître directement sur place une personne arrivée sans qu'on la voie (en voiture, ou déjà là).</summary>
+    void SInstaller(Personne p, Ville ville, Amenagement lieu)
+    {
+        if (p.t != null || !EstDePleinAir(lieu) || !lieu.EstConnecte || visibles >= MaxVisibles) return;
+        Apparaitre(p);
+        p.t.position = PointDans(lieu);
+        p.t.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        Rester(p, lieu);
+    }
+
+    static Vector3 PointDans(Amenagement a)
+    {
+        float t = Placement.TailleCase, marge = 1.6f;
+        return new Vector3(Random.Range(a.PosX * t + marge, (a.PosX + a.Taille) * t - marge), Hauteur + 0.1f, Random.Range(a.PosY * t + marge, (a.PosY + a.Taille) * t - marge));
+    }
+
+    /// <summary>Sur place, à vue : on va d'un point à un autre et on s'y affaire un moment (ou on y flâne, dans un parc).</summary>
+    void SActiver(Personne p, Ville ville, float heure, float dt)
+    {
+        if (p.t == null || !ville.Amenagements.Contains(p.ou)) { Retirer(p); return; }
+        p.age += dt;
+        p.t.localScale = Vector3.one * Taille * Mathf.Clamp01(p.age / 0.35f);
+
+        // L'heure de partir : fin de la journée de travail, ou fin de la promenade.
+        if (p.etat == Etat.AuTravail)
+        {
+            bool heureDeTravail = p.h.Emploi != null && heure >= p.depart && heure < p.retour;
+            if (!heureDeTravail)
+            {
+                if (p.enVoiture || p.h.Emploi == null || !Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax))
+                {
+                    p.etat = Etat.ALaMaison;
+                    Retirer(p);
+                }
+                return;
+            }
+        }
+        else if (p.etat == Etat.EnPromenade)
+        {
+            p.pause -= dt;
+            if (p.pause <= 0f)
+            {
+                if (!Partir(p, ville, p.ou, p.h.Logement, Etat.RetourDePromenade, PromenadeMax + 10))
+                {
+                    p.etat = Etat.ALaMaison;
+                    Retirer(p);
+                }
+                return;
+            }
+        }
+        else { Retirer(p); return; }
+
+        if (p.geste > 0f)
+        {
+            p.geste -= dt;
+            p.phase += dt * 5f;
+            if (p.etat == Etat.AuTravail)
+            {
+                // Au travail : penché sur l'ouvrage, les bras qui vont et viennent.
+                float va = Mathf.Sin(p.phase);
+                Poser(p, 0f, 0f, -62f + va * 26f, -62f - va * 26f);
+            }
+            else Poser(p, 0f, 0f, 0f, 0f);
+            if (p.geste <= 0f) p.but = PointDans(p.ou);
+        }
+        else if (Avancer(p, p.but, dt)) p.geste = Random.Range(3f, 7f);
     }
 
     void Retirer(Personne p)
     {
+        p.surPlace = false;
+        p.ou = null;
         if (p.t == null) return;
         Destroy(p.t.gameObject);
         p.t = null;
@@ -345,7 +514,106 @@ public class Pietons : MonoBehaviour
 
     #endregion
 
-    #region Fiche d'un passant
+    #region Lanternes d'entrée
+
+    /// <summary>Bâtiment où se trouve une personne que l'on ne voit pas, ou null.</summary>
+    static Amenagement Abri(Personne p)
+    {
+        if (p.t != null) return null;
+        switch (p.etat)
+        {
+            case Etat.ALaMaison: return p.h.Logement;
+            case Etat.AuTravail: return p.h.Emploi;
+            case Etat.EnPromenade: return p.lieu;
+            default: return null;
+        }
+    }
+
+    /// <summary>
+    /// Une lanterne marque l'entrée de chaque bâtiment relié ; elle est allumée tant qu'une personne suivie
+    /// se trouve à l'intérieur : on voit d'un coup d'œil où sont les gens que l'on ne voit pas.
+    /// </summary>
+    void Eclairer(Ville ville)
+    {
+        if (lampeAllumee == null)
+        {
+            lampeAllumee = new Material(Shader.Find("Sprites/Default"));
+            lampeAllumee.color = new Color(1f, 0.86f, 0.38f);
+            lampeEteinte = Silhouette.Materiau(new Color(0.34f, 0.34f, 0.36f));
+            poteau = Silhouette.Materiau(new Color(0.20f, 0.20f, 0.23f));
+        }
+
+        presents.Clear();
+        foreach (Personne p in liste)
+        {
+            Amenagement abri = Abri(p);
+            if (abri == null) continue;
+            int n;
+            presents.TryGetValue(abri, out n);
+            presents[abri] = n + 1;
+        }
+
+        HashSet<Amenagement> vus = new HashSet<Amenagement>();
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            if (a is Route) continue;
+            int[] porte = ville.PorteSurLaRue(a);
+            if (porte == null) continue;
+            vus.Add(a);
+            Lanterne l;
+            if (!lanternes.TryGetValue(a, out l))
+            {
+                l = new Lanterne();
+                l.t = new GameObject("Lanterne").transform;
+                l.t.SetParent(racineLanternes, false);
+                Bloc(l.t, new Vector3(0, 1.9f, 0), new Vector3(0.22f, 3.8f, 0.22f), poteau);
+                l.lampe = Bloc(l.t, new Vector3(0, 4.25f, 0), new Vector3(0.95f, 0.9f, 0.95f), lampeEteinte);
+                Bloc(l.t, new Vector3(0, 4.8f, 0), new Vector3(1.25f, 0.2f, 1.25f), poteau);
+                lanternes[a] = l;
+            }
+            // À droite de la porte en entrant, au ras de la parcelle : elle suit le bâtiment s'il est tourné.
+            Vector3 bord, dedans;
+            Seuil(a, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
+            Vector3 versLInterieur = (dedans - bord).normalized;
+            l.t.position = bord + versLInterieur * 0.9f + Vector3.Cross(Vector3.up, versLInterieur) * 1.7f;
+
+            bool allumee = a.EstConnecte && presents.ContainsKey(a);
+            if (allumee != l.allumee || l.lampe.sharedMaterial == null)
+            {
+                l.allumee = allumee;
+                l.lampe.sharedMaterial = allumee ? lampeAllumee : lampeEteinte;
+            }
+        }
+
+        // Bâtiments démolis ou qui n'ont plus de porte sur la rue : leur lanterne s'en va.
+        List<Amenagement> partis = null;
+        foreach (Amenagement a in lanternes.Keys)
+            if (!vus.Contains(a)) (partis ?? (partis = new List<Amenagement>())).Add(a);
+        if (partis != null)
+            foreach (Amenagement a in partis)
+            {
+                Destroy(lanternes[a].t.gameObject);
+                lanternes.Remove(a);
+            }
+    }
+
+    static MeshRenderer Bloc(Transform parent, Vector3 centre, Vector3 taille, Material materiau)
+    {
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(go.GetComponent<Collider>());
+        go.layer = 2;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = centre;
+        go.transform.localScale = taille;
+        MeshRenderer rendu = go.GetComponent<MeshRenderer>();
+        rendu.sharedMaterial = materiau;
+        rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return rendu;
+    }
+
+    #endregion
+
+    #region Fiche d'une personne
 
     /// <summary>Passant sous la souris, ou null.</summary>
     public static Passant SousLaSouris()
@@ -389,14 +657,17 @@ public class Pietons : MonoBehaviour
         if (repere != null) repere.gameObject.SetActive(false);
     }
 
-    /// <summary>Suit la première personne visible dans la rue (captures automatiques) et rend sa position.</summary>
-    public Transform SuivreUnPassant()
+    /// <summary>
+    /// Suit une personne visible (captures automatiques) : de préférence une qui s'active sur place si on le
+    /// demande, sinon celle qui a le plus de chemin devant elle.
+    /// </summary>
+    public Transform SuivreUnPassant(bool surPlace = false)
     {
         Personne choisie = null;
         foreach (Personne p in liste)
         {
-            if (p.t == null || p.age < 2f) continue;
-            // De préférence quelqu'un qui a encore du chemin devant lui.
+            if (p.t == null || p.age < 2f || p.surPlace != surPlace) continue;
+            if (surPlace) { choisie = p; break; }
             if (choisie == null || p.points.Count - p.prochain > choisie.points.Count - choisie.prochain) choisie = p;
         }
         if (choisie == null) return null;
@@ -404,15 +675,42 @@ public class Pietons : MonoBehaviour
         return choisie.t;
     }
 
+    /// <summary>
+    /// Pour les captures automatiques : envoie une personne travailler dans le premier lieu de plein air de la
+    /// ville (le temps d'un mois, jusqu'au prochain recensement) et la suit. Null s'il n'y a ni lieu ni personne.
+    /// </summary>
+    public Transform EssaiDeTravailDehors(Ville ville)
+    {
+        Amenagement lieu = null;
+        foreach (Amenagement a in ville.Amenagements)
+            if (a.EstConnecte && a is Primaire) { lieu = a; break; }
+        if (lieu == null) return null;
+        foreach (Personne p in liste)
+        {
+            if (p.t != null) continue;
+            p.h.Emploi = lieu;
+            p.etat = Etat.AuTravail;
+            p.enVoiture = false;
+            SInstaller(p, ville, lieu);
+            if (p.t == null) return null;
+            p.age = 2f;
+            Montrer(p.h);
+            return p.t;
+        }
+        return null;
+    }
+
     static string EnCeMoment(Personne p)
     {
         switch (p.etat)
         {
             case Etat.VersLeTravail: return "va au travail à pied (" + p.casesDuTrajet + " cases)";
-            case Etat.AuTravail: return p.enVoiture ? "au travail, en voiture ce matin : " + p.casesDuTrajet + " cases, trop loin à pied" : "au travail";
+            case Etat.AuTravail:
+                if (p.surPlace) return "au travail, on la voit sur place";
+                return p.enVoiture ? "au travail, en voiture ce matin : " + p.casesDuTrajet + " cases, trop loin à pied" : "au travail, à l'intérieur";
             case Etat.VersLaMaison: return "rentre à la maison à pied";
             case Etat.VersLaPromenade: return "sort se promener vers « " + p.lieu.Nom.Trim() + " »";
-            case Etat.EnPromenade: return "se détend à « " + p.lieu.Nom.Trim() + " »";
+            case Etat.EnPromenade: return (p.surPlace ? "flâne à « " : "se détend à « ") + p.lieu.Nom.Trim() + " »";
             case Etat.RetourDePromenade: return "rentre de promenade";
             default: return "à la maison";
         }
@@ -434,9 +732,9 @@ public class Pietons : MonoBehaviour
             + "Moral de sa classe : <color=" + UiRuntime.Hex(teinte) + ">" + Texte.Pourcent(bonheur) + "</color>   ·   son quartier : " + (agrement >= 0 ? "+" : "") + agrement.ToString("0") + " (" + Fiche.NomAgrement(agrement) + ")";
         panneau.gameObject.SetActive(true);
 
-        bool dansLaRue = suivie.t != null;
-        repere.gameObject.SetActive(dansLaRue);
-        if (dansLaRue)
+        bool visible = suivie.t != null;
+        repere.gameObject.SetActive(visible);
+        if (visible)
         {
             repere.position = suivie.t.position + Vector3.up * (4.4f + 0.3f * Mathf.Sin(Time.unscaledTime * 3f));
             repere.rotation = Quaternion.Euler(45f, Time.unscaledTime * 90f, 45f);

@@ -339,6 +339,7 @@ namespace CityShowdown.Tests.Banc
                 ConstruireRue(r);
                 a.PosX = curseur;
                 a.PosY = haut ? r.Y - a.Taille : r.Y + 1;
+                v.OrienterVersLaRoute(a);
                 if (!v.PlacerUnAmenagement(a)) return false;
                 if (haut) r.CurseurHaut += a.Taille; else r.CurseurBas += a.Taille;
                 clicsRestants--;

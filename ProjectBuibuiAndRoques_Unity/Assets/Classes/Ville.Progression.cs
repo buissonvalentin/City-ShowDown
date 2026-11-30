@@ -363,6 +363,8 @@ namespace ProjectRoquesAndBuiBui
             if (ancien != null && nouveau != null) nouveau.PlacesOccupees = Math.Min(nouveau.MaxPlacesDisponible, ancien.PlacesOccupees);
             int index = amenagements.IndexOf(a);
             map.SupprimerBatiment(a);
+            // Le nouveau bâtiment n'a pas forcément la même emprise : il se retourne vers sa rue.
+            OrienterVersLaRoute(suivant);
             amenagements[index] = suivant;
             map.PlacerUnBatiment(suivant, this);
             return suivant;

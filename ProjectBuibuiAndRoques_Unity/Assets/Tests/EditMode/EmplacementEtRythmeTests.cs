@@ -60,8 +60,8 @@ namespace CityShowdown.Tests
             // La même ville, avec une centrale collée à ses logements (sous la rue).
             Amenagement centrale = Catalogue.Creer("Centrale à Charbon", 6, Outils.YRue + 4);
             Assert.IsTrue(polluee.PlacerUnAmenagement(centrale));
-            for (int y = Outils.YRue + 1; y <= Outils.YRue + 3; y++) polluee.PlacerUnAmenagement(Catalogue.Creer("Route", 10, y));
-            polluee.PlacerUnAmenagement(Catalogue.Creer("Route", 10, Outils.YRue + 4));
+            for (int y = Outils.YRue + 1; y <= Outils.YRue + 6; y++) polluee.PlacerUnAmenagement(Catalogue.Creer("Route", 10, y));
+            Assert.IsTrue(polluee.OrienterVersLaRoute(centrale), "la centrale se tourne vers la rue qui la longe");
             Outils.Tours(polluee, 10);
             Assert.IsTrue(centrale.EstConnecte);
             Assert.Less(polluee.AgrementDeClasse(ClasseSocial.ouvriere), v.AgrementDeClasse(ClasseSocial.ouvriere));

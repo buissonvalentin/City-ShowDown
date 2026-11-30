@@ -420,6 +420,9 @@ public partial class InterfaceJeu
         UiRuntime.Hauteur(boutonAmeliorer, 36);
         Infobulle.Ajouter(boutonAmeliorer, () => amenagementFiche != null ? (V.RaisonDuRefusDAmelioration(amenagementFiche) ?? "Remplace le bâtiment par sa version supérieure, au même endroit. Les habitants restent.") : "");
 
+        Button tourner = UiRuntime.CreerBouton(fiche, "Tourner", "Tourner d'un quart de tour", 15, () => souris.TournerSelection());
+        UiRuntime.Hauteur(tourner, 32);
+        Infobulle.Ajouter(tourner, () => "Fait pivoter le bâtiment sur place : son entrée change de côté (touche " + FindObjectOfType<Manager>().Settings.shortcutKeyRotate + "). Les cases marquées au sol sont celles où la route doit passer.");
         Button demolir = UiRuntime.CreerBouton(fiche, "Demolir", "Démolir", 18, () => souris.DemolirSelection(), new Color(0.86f, 0.62f, 0.56f));
         texteDemolir = demolir.GetComponentInChildren<Text>();
         UiRuntime.Hauteur(demolir, 36);

@@ -230,19 +230,27 @@ namespace ProjectRoquesAndBuiBui
             return y >= 0 && y < taille && x >= 0 && x < taille;
         }
 
+        /// <summary>Vrai si chaque entrée du bâtiment a, juste devant elle, une route reliée à la sortie.</summary>
         bool ToucheUneRouteReliee(Amenagement a, bool[,] routeReliee)
         {
-            for (int i = a.PosY; i < a.PosY + a.Taille; i++)
+            foreach (Cote entree in a.Entrees)
             {
-                if (DansLaCarte(i, a.PosX - 1) && routeReliee[i, a.PosX - 1]) return true;
-                if (DansLaCarte(i, a.PosX + a.Taille) && routeReliee[i, a.PosX + a.Taille]) return true;
+                bool desservie = false;
+                foreach (int[] c in a.CasesDevant(entree))
+                    if (DansLaCarte(c[1], c[0]) && routeReliee[c[1], c[0]]) { desservie = true; break; }
+                if (!desservie) return false;
             }
-            for (int j = a.PosX; j < a.PosX + a.Taille; j++)
-            {
-                if (DansLaCarte(a.PosY - 1, j) && routeReliee[a.PosY - 1, j]) return true;
-                if (DansLaCarte(a.PosY + a.Taille, j) && routeReliee[a.PosY + a.Taille, j]) return true;
-            }
-            return false;
+            return a.Entrees.Length > 0;
+        }
+
+        /// <summary>Nombre d'entrées du bâtiment qui ont une route (reliée ou non) juste devant elles.</summary>
+        public int EntreesSurUneRoute(Amenagement a)
+        {
+            int n = 0;
+            foreach (Cote entree in a.Entrees)
+                foreach (int[] c in a.CasesDevant(entree))
+                    if (DansLaCarte(c[1], c[0]) && carte[c[1], c[0]] is Route) { n++; break; }
+            return n;
         }
     }
 }

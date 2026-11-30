@@ -249,17 +249,13 @@ namespace ProjectRoquesAndBuiBui
             embouteillage = total > 0f ? 100f * bloque / total : 0f;
         }
 
-        /// <summary>Case de route reliée qui borde le bâtiment et se trouve le plus près de la sortie ; -1 s'il n'y en a pas.</summary>
+        /// <summary>Case de route devant une entrée du bâtiment, la plus proche de la sortie ; -1 s'il n'y en a pas.</summary>
         int RouteLaPlusProcheDeLaSortie(Amenagement a, int taille)
         {
             int meilleure = -1;
-            for (int i = 0; i < a.Taille; i++)
-            {
-                Essayer(a.PosX + i, a.PosY - 1, taille, ref meilleure);
-                Essayer(a.PosX + i, a.PosY + a.Taille, taille, ref meilleure);
-                Essayer(a.PosX - 1, a.PosY + i, taille, ref meilleure);
-                Essayer(a.PosX + a.Taille, a.PosY + i, taille, ref meilleure);
-            }
+            foreach (Cote entree in a.Entrees)
+                foreach (int[] c in a.CasesDevant(entree))
+                    Essayer(c[0], c[1], taille, ref meilleure);
             return meilleure;
         }
 
