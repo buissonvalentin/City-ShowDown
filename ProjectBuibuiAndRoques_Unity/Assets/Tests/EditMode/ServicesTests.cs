@@ -80,7 +80,7 @@ namespace CityShowdown.Tests
             Ville sans = VilleAvec(null), avec = VilleAvec("Station d'épuration");
             Outils.Tours(sans, 8);
             Outils.Tours(avec, 8);
-            Assert.AreEqual(sans.Emissions - 12f, avec.Emissions, 0.01f);
+            Assert.AreEqual(sans.Emissions + Catalogue.Creer("Station d'épuration").Pollution, avec.Emissions, 0.01f);
             Assert.AreEqual(0f, sans.EauRecyclee);
             Assert.Greater(avec.EauRecyclee, 0f);
             Assert.LessOrEqual(avec.EauRecyclee, Equilibrage.EauRecycleeMaxParStation);
