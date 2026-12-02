@@ -185,5 +185,34 @@ namespace CityShowdown.Tests
             Ville h = VilleAvec("Hôtel");
             Assert.IsNull(h.RaisonDuRefus(Catalogue.Creer("Hôtel", 20, Outils.YRue - 4)), "on peut avoir plusieurs hôtels");
         }
-    }
+    
+        [Test]
+        public void SansCamionUnCommerceFinitParSArreterEtUneLivraisonLeRelance()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 40);
+            Outils.AuDessus(v, "Tous Allo", 1);
+            Outils.AuDessus(v, "Parc Eolienne", 5);
+            Outils.AuDessus(v, "Ferme Bio", 7);
+            for (int i = 0; i < 6; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);
+            Amenagement commerce = Outils.AuDessus(v, "Caffe", 12);
+            for (int i = 0; i < 20; i++) v.Tour();
+            Assert.AreEqual(0, v.BatimentsALArret, "sans affichage, l'approvisionnement est tenu pour acquis");
+            float avec = v.Revenu;
+
+            v.LivraisonsParLaRue = true;
+            Assert.IsFalse(v.AttendUnCamion(commerce), "un bâtiment neuf a de quoi tenir");
+            for (int i = 0; i < (int)Equilibrage.AutonomieALaPose - 1; i++) v.Tour();
+            Assert.IsTrue(v.AttendUnCamion(commerce));
+            Assert.IsFalse(v.ALArret(commerce));
+            v.Tour();
+            Assert.IsTrue(v.ALArret(commerce), "plus de stock : le commerce s'arrête");
+            Assert.Less(v.Revenu, avec, "à l'arrêt, il ne rapporte plus");
+
+            foreach (Amenagement a in v.Amenagements) if (Ville.TientUnStock(a)) v.Livrer(a);
+            v.Tour();
+            Assert.IsFalse(v.ALArret(commerce));
+            Assert.AreEqual(0, v.BatimentsALArret);
+        }
+}
 }

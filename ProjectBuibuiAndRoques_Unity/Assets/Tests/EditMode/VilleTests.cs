@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using ProjectRoquesAndBuiBui;
 
@@ -190,6 +191,86 @@ namespace CityShowdown.Tests
 
     public class RecensementTests
     {
+        static Ville VilleDuRegistre()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 40);
+            Outils.AuDessus(v, "Tous Allo", 1);
+            Outils.AuDessus(v, "Parc Eolienne", 5);
+            Outils.AuDessus(v, "Ferme Bio", 7);
+            for (int i = 0; i < 6; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);
+            for (int i = 0; i < 30; i++) v.Tour();
+            return v;
+        }
+
+        [Test]
+        public void LeRegistreGardeLesMemesPersonnesDUnMoisALAutre()
+        {
+            Ville v = VilleDuRegistre();
+            List<Habitant> avant = new List<Habitant>(v.Registre.MettreAJour(v));
+            Assert.Greater(avant.Count, 5);
+            Dictionary<string, Amenagement> logements = new Dictionary<string, Amenagement>(), emplois = new Dictionary<string, Amenagement>();
+            foreach (Habitant h in avant) { logements[h.Cle] = h.Logement; emplois[h.Cle] = h.Emploi; }
+            for (int i = 0; i < 12; i++)
+            {
+                v.Tour();
+                foreach (Habitant h in v.Registre.MettreAJour(v))
+                {
+                    if (!logements.ContainsKey(h.Cle)) continue;
+                    Assert.AreSame(logements[h.Cle], h.Logement, h.Nom + " n'a aucune raison de déménager");
+                    // Un emploi ne change jamais sans passer par le chômage, et la cause est écrite.
+                    if (emplois[h.Cle] != null && h.Emploi != emplois[h.Cle])
+                    {
+                        Assert.IsNull(h.Emploi, h.Nom + " ne change pas d'employeur du jour au lendemain");
+                        StringAssert.Contains("a perdu son emploi", h.Histoire);
+                    }
+                    emplois[h.Cle] = h.Emploi;
+                }
+            }
+        }
+
+        [Test]
+        public void LeRegistreSuitLesEffectifsDeLaSimulation()
+        {
+            Ville v = VilleDuRegistre();
+            List<Habitant> registre = v.Registre.MettreAJour(v);
+            Assert.AreEqual(v.Population / 10f, registre.Count, 1.5f, "une personne pour dix habitants");
+            int employes = 0;
+            foreach (Habitant h in registre) if (h.Emploi != null) employes++;
+            Assert.AreEqual((v.Population - v.PersonneChomage) / 10f, employes, 1.5f, "autant de personnes au travail que dans la simulation");
+        }
+
+        [Test]
+        public void LeRegistreNeFaitPasValserLesHabitants()
+        {
+            Ville v = VilleDuRegistre();
+            v.Registre.MettreAJour(v);
+            int arrivees = v.Registre.Arrivees, departs = v.Registre.Departs;
+            int population = v.Population;
+            for (int i = 0; i < 24; i++) { v.Tour(); v.Registre.MettreAJour(v); }
+            int mouvement = System.Math.Abs(v.Population - population) / 10 + 3;
+            Assert.LessOrEqual(v.Registre.Arrivees - arrivees, mouvement, "pas d'arrivées sans croissance");
+            Assert.LessOrEqual(v.Registre.Departs - departs, mouvement, "pas de départs sans baisse de population");
+        }
+
+        [Test]
+        public void UnLogementDemoliFaitDemenagerOuPartirAvecLaCauseEcrite()
+        {
+            Ville v = VilleDuRegistre();
+            List<Habitant> avant = new List<Habitant>(v.Registre.MettreAJour(v));
+            Amenagement demoli = avant[0].Logement;
+            List<Habitant> concernes = avant.FindAll(h => h.Logement == demoli);
+            v.Demolir(demoli);
+            List<Habitant> apres = v.Registre.MettreAJour(v);
+            foreach (Habitant h in concernes)
+            {
+                if (!apres.Contains(h)) continue;   // plus de place nulle part : la personne a quitté la ville
+                Assert.AreNotSame(demoli, h.Logement);
+                StringAssert.Contains("a été démoli", h.Histoire);
+            }
+            foreach (Habitant h in apres) Assert.AreNotSame(demoli, h.Logement, "personne n'habite un logement démoli");
+        }
+
         [Test]
         public void LEchantillonRessembleALaVille()
         {

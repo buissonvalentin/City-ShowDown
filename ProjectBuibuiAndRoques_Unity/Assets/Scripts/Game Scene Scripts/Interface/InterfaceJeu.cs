@@ -454,6 +454,15 @@ public partial class InterfaceJeu : MonoBehaviour
             if (freins.Count > 0)
                 liste.Add(new Alerte { texte = v.VariationPopulation < 0 ? "La ville se vide" : "La ville ne grandit plus", aide = "<b>Ce qui freine la croissance :</b>\n- " + string.Join("\n- ", freins.ToArray()), panneau = "Ville", couleur = v.VariationPopulation < 0 ? UiRuntime.Rouge : UiRuntime.Orange });
         }
+        int aLArret = v.BatimentsALArret;
+        if (aLArret > 0)
+            liste.Add(new Alerte { texte = aLArret + (aLArret > 1 ? " bâtiments à l'arrêt" : " bâtiment à l'arrêt"), aide = "<b>Livraisons en retard</b>\nCommerces, usines et fermes vivent de leurs camions, que l'on voit rouler entre la sortie de la ville et leur porte. Quand un camion n'arrive pas (bouchon, détour trop long), le bâtiment s'arrête et ne rapporte plus rien. Élargissez les rues saturées ou ouvrez un autre accès.", panneau = "Journal", couleur = UiRuntime.Rouge });
+        if (v.EvenementAnnonce != TypeEvenement.Aucun)
+        {
+            string annonce = v.NomDeLAnnonce;
+            annonce = char.ToUpper(annonce[0]) + annonce.Substring(1);
+            liste.Add(new Alerte { texte = annonce + " dans " + v.MoisAvantLEvenement + " mois", aide = "<b>" + annonce + " dans " + v.MoisAvantLEvenement + " mois</b>\n" + v.ConseilAvantLEvenement, panneau = "Journal", couleur = UiRuntime.Orange });
+        }
         if (v.EvenementEnCours != null)
             liste.Add(new Alerte { texte = v.EvenementEnCours.Nom + " (" + v.EvenementEnCours.ToursRestants + " mois)", aide = "<b>" + v.EvenementEnCours.Nom + "</b>\n" + v.EvenementEnCours.Description, panneau = "Journal", couleur = UiRuntime.Bleu });
         if (v.FinDeMandat)

@@ -165,6 +165,15 @@ namespace ProjectRoquesAndBuiBui
         // ----- Événements -----
         public const float EauPendantCanicule = 1.6f;
         public const float MoralPerduGreve = 4f;
+        /// <summary>Un événement est annoncé ce nombre de mois à l'avance (huit mois : deux minutes de jeu).</summary>
+        public const int PreavisEvenement = 8;
+
+        /// <summary>Mois qu'un commerce, une usine ou une ferme tient entre deux passages de camion.</summary>
+        public const float AutonomieDeStock = 30f;
+        /// <summary>En dessous de cette autonomie, le bâtiment commande un camion.</summary>
+        public const float SeuilDeCommande = 18f;
+        /// <summary>Autonomie d'un bâtiment neuf : il commande son premier camion deux mois après la pose.</summary>
+        public const float AutonomieALaPose = 20f;
         public const float MoralPerduIncendie = 5f;
         public const float DegatsIncendieFixes = 100000f;
         public const float DegatsIncendiePart = 0.04f;

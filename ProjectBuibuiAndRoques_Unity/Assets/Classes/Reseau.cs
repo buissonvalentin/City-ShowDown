@@ -43,6 +43,17 @@ namespace ProjectRoquesAndBuiBui
             return x >= 0 && y >= 0 && x < map.Taille && y < map.Taille && map.Carte[y, x] is Route;
         }
 
+        /// <summary>
+        /// Une avenue tient dans la même case qu'une route : ses quatre voies sont prises sur les trottoirs.
+        /// On peut donc élargir une rue sans toucher aux bâtiments qui la bordent.
+        /// </summary>
+        public static bool EstAvenue(Terrain map, int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= map.Taille || y >= map.Taille) return false;
+            Route route = map.Carte[y, x] as Route;
+            return route != null && route.Capacite >= Equilibrage.CapaciteAvenue;
+        }
+
         /// <summary>Plus court chemin par la route entre deux cases, extrémités comprises ; null s'il n'y en a pas.</summary>
         public static List<Vector2Int> PlusCourtChemin(Terrain map, Vector2Int depart, Vector2Int arrivee)
         {

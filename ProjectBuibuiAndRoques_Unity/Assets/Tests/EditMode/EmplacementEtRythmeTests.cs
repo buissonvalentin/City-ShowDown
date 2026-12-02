@@ -78,6 +78,33 @@ namespace CityShowdown.Tests
         }
 
         [Test]
+        public void UneAvenueTientDansLEmpriseDeLaRouteQuElleRemplace()
+        {
+            // Emprise fixe : route et avenue occupent la même case, on élargit sans toucher aux façades.
+            Assert.AreEqual(Catalogue.Creer("Route").Taille, Catalogue.Creer("Avenue").Taille);
+            Ville v = Outils.PetiteVille();
+            for (int i = 0; i < 5; i++) v.Tour();
+            List<Amenagement> batiments = v.Amenagements.FindAll(a => !(a is Route));
+            Dictionary<Amenagement, Vector2Int> places = new Dictionary<Amenagement, Vector2Int>();
+            foreach (Amenagement a in batiments) places[a] = new Vector2Int(a.PosX, a.PosY);
+            Assert.IsFalse(Reseau.EstAvenue(v.Map, 5, Outils.YRue));
+
+            DevisRoute devis = Reseau.Evaluer(v, Reseau.TraceEnEquerre(new Vector2Int(0, Outils.YRue), new Vector2Int(40, Outils.YRue)), "Avenue");
+            Assert.Greater(devis.ARemplacer.Count, 0);
+            Assert.AreEqual(0, devis.Nouvelles.Count, "aucune case nouvelle : l'avenue prend la place de la route");
+            Reseau.Construire(v, devis);
+            v.Tour();
+
+            Assert.IsTrue(Reseau.EstAvenue(v.Map, 5, Outils.YRue));
+            foreach (Amenagement a in batiments)
+            {
+                Assert.Contains(a, v.Amenagements, a.Nom + " est toujours là");
+                Assert.AreEqual(places[a], new Vector2Int(a.PosX, a.PosY), a.Nom + " n'a pas bougé");
+                Assert.IsTrue(a.EstConnecte, a.Nom + " reste relié");
+            }
+        }
+
+        [Test]
         public void UneRouteSatureeCreeDesEmbouteillagesUneAvenueLesResorbe()
         {
             Ville v = Outils.PetiteVille();
@@ -209,6 +236,40 @@ namespace CityShowdown.Tests
             }
             Assert.AreEqual(0, v.Objectifs.Count);
             Assert.IsFalse(v.FinDeMandat);
+        }
+
+        [Test]
+        public void UnEvenementEstAnnonceAvantDeSurvenir()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 40);
+            Outils.AuDessus(v, "Tous Allo", 1);
+            Outils.AuDessus(v, "Parc Eolienne", 5);
+            Outils.AuDessus(v, "Ferme Bio", 7);
+            for (int i = 0; i < 6; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);
+            v.AppliquerOptions(new OptionsPartie { Evenements = true, Graine = 3, NombreDeTours = 120 });
+            List<string> journal = new List<string>();
+            v.Actualite += journal.Add;
+            TypeEvenement annonce = TypeEvenement.Aucun;
+            int moisDAnnonce = 0;
+            // Le premier événement peut tomber sur une ville encore trop petite : on regarde le suivant.
+            for (int mois = 0; mois < 40 && v.EvenementEnCours == null; mois++) v.Tour();
+            for (int mois = 0; mois < 10 && v.EvenementEnCours != null; mois++) v.Tour();
+            for (int mois = 0; mois < 40 && v.EvenementEnCours == null; mois++)
+            {
+                if (v.EvenementAnnonce != TypeEvenement.Aucun)
+                {
+                    annonce = v.EvenementAnnonce;
+                    moisDAnnonce++;
+                    Assert.IsNotEmpty(v.ConseilAvantLEvenement);
+                }
+                v.Tour();
+            }
+            Assert.IsNotNull(v.EvenementEnCours, "un événement finit par survenir");
+            Assert.AreEqual(annonce, v.EvenementEnCours.Type, "c'est bien l'événement annoncé qui survient");
+            Assert.GreaterOrEqual(moisDAnnonce, 5, "annoncé plusieurs mois à l'avance");
+            Assert.IsTrue(journal.Exists(m => m.StartsWith("Alerte")), "le journal porte l'alerte");
+            Assert.AreEqual(TypeEvenement.Aucun, v.EvenementAnnonce, "plus d'annonce pendant l'événement");
         }
 
         [Test]

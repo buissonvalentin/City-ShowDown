@@ -69,20 +69,14 @@ public static class Placement
         }
     }
 
-    static MaterialPropertyBlock teinteAvenue;
-
-    /// <summary>Une avenue reprend le modèle de la route, en plus sombre, pour qu'on la distingue.</summary>
+    /// <summary>
+    /// Une avenue reprend la dalle de la route : c'est <see cref="RouteOrientationManager"/> qui trace par-dessus
+    /// sa chaussée élargie et ses quatre voies. La dalle elle-même garde ses couleurs.
+    /// </summary>
     public static void HabillerVoie(GameObject modele, Amenagement a)
     {
         Renderer rendu = modele.GetComponent<Renderer>();
-        if (rendu == null) return;
-        if (a.Nom != "Avenue") { rendu.SetPropertyBlock(null); return; }
-        if (teinteAvenue == null)
-        {
-            teinteAvenue = new MaterialPropertyBlock();
-            teinteAvenue.SetColor("_Color", new Color(0.55f, 0.53f, 0.62f));
-        }
-        rendu.SetPropertyBlock(teinteAvenue);
+        if (rendu != null) rendu.SetPropertyBlock(null);
     }
 
     /// <summary>Part de l'emprise qu'un modèle doit occuper au plus, et en dessous de laquelle il est agrandi.</summary>

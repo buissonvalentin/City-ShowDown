@@ -16,6 +16,12 @@ namespace ProjectRoquesAndBuiBui
     public class Amenagement
     {
         static readonly Cote[] entreeParDefaut = { Cote.Sud };
+
+        /// <summary>
+        /// Mois que le bâtiment peut encore tenir sans voir passer de camion (commerces, usines, fermes) : la
+        /// marchandise qui reste en rayon, ou la place qui reste à l'entrepôt. À zéro, il est à l'arrêt.
+        /// </summary>
+        public float Autonomie = Equilibrage.AutonomieALaPose;
         Cote[] entrees = entreeParDefaut;
 
         /// <summary>

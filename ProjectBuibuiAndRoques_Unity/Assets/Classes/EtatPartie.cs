@@ -15,6 +15,8 @@ namespace ProjectRoquesAndBuiBui
         public bool EstSortie;
         /// <summary>Réglages du joueur (production, prix, véhicules...), selon le type de bâtiment.</summary>
         public float[] Reglages;
+        /// <summary>Autonomie de stock (commerces, usines, fermes) ; négatif dans une ancienne sauvegarde.</summary>
+        public float Stock = -1f;
     }
 
     public class EtatBonus
@@ -116,6 +118,7 @@ namespace ProjectRoquesAndBuiBui
                 ea.RotZ = a.Rotation.z;
                 ea.EstSortie = a is Route && (a as Route).EstSortie;
                 ea.Reglages = LireReglages(a);
+                ea.Stock = a.Autonomie;
                 e.Amenagements.Add(ea);
             }
 
@@ -154,6 +157,7 @@ namespace ProjectRoquesAndBuiBui
                 if (!v.Map.VerifierPlace(a)) continue;
                 a.Rotation = new Vector3(ea.RotX, ea.RotY, ea.RotZ);
                 EcrireReglages(a, ea.Reglages);
+                if (ea.Stock >= 0f) a.Autonomie = ea.Stock;
                 v.Amenagements.Add(a);
                 // Pose sans passer par l'achat : la ville a déjà payé ce bâtiment.
                 v.Map.PlacerUnBatiment(a, v);

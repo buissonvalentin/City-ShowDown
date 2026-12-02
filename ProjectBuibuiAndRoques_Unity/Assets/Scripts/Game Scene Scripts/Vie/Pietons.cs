@@ -26,7 +26,13 @@ public class RapportEssai
     public int maxSuivis, maxVisibles, maxSurPlace, trajets, enVoiture, refusFauteDePlace;
     /// <summary>Véhicules mis en circulation, par usage et par genre ; trajets d'habitants vus en voiture.</summary>
     public readonly Dictionary<string, int> vehicules = new Dictionary<string, int>();
-    public int maxVoitures, trajetsEnVoiture, renoncementsEnVoiture;
+    public int maxVoitures, trajetsEnVoiture;
+    /// <summary>Déplacements faits sans trajet visible, par cause : l'objectif est qu'il n'y en ait aucun.</summary>
+    public readonly Dictionary<string, int> secours = new Dictionary<string, int>();
+    /// <summary>Attentes commencées faute de pouvoir partir, par cause.</summary>
+    public readonly Dictionary<string, int> attentes = new Dictionary<string, int>();
+    /// <summary>Véhicules sans habitant à bord retirés avant d'arriver, par cause.</summary>
+    public readonly Dictionary<string, int> vehiculesPerdus = new Dictionary<string, int>();
 
     public void Noter(string libelle, string exemple)
     {
@@ -66,10 +72,13 @@ public class Pietons : MonoBehaviour
     /// <summary>Une grève ne dure que trois mois : on ne rejoint à pied qu'un rassemblement proche.</summary>
     const int MarcheDeGreve = 16;
     const float Trottoir = 4.0f;
+    /// <summary>Le long d'une avenue le trottoir est plus étroit : on marche au ras des façades.</summary>
+    const float TrottoirDAvenue = 4.62f;
     const float Hauteur = 0.22f;
     const float Taille = 1.0f;
 
-    enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade, VersLeRassemblement, AuRassemblement, EnVoitureVersLeTravail, EnVoitureVersLaMaison }
+    enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade, VersLeRassemblement, AuRassemblement, EnVoitureVersLeTravail, EnVoitureVersLaMaison, VersSaVoiture }
+    enum Refus { Aucun, Loin, Plein, Impossible }
 
     class Personne
     {
@@ -101,8 +110,11 @@ public class Pietons : MonoBehaviour
         public bool devant;               // sur place, mais dehors : attroupée devant la porte du lieu
         public string motif;              // ce qui l'a fait sortir (festival, visite, canicule), pour sa fiche
         public float auVolant;            // secondes passées en voiture pendant le trajet en cours
-        public float prochainEssai;       // heure du jeu où elle retentera de sortir sa voiture
-        public int essaisDeVoiture;       // tentatives déjà faites : la chaussée était pleine
+        public float prochainEssai;       // heure du jeu où elle retentera de partir
+        public Amenagement dans;          // bâtiment où elle se trouve quand elle n'est ni dans la rue ni au volant
+        public Refus refus;               // pourquoi son dernier départ à pied n'a pas eu lieu
+        public string attend;             // ce qu'elle attend pour partir, pour sa fiche
+        public bool partie;               // a quitté la ville : elle finit son trajet puis disparaît
     }
 
     class Lanterne
@@ -131,6 +143,20 @@ public class Pietons : MonoBehaviour
     Transform repere;
     Material lampeAllumee, lampeEteinte, poteau;
     TypeEvenement evenement = TypeEvenement.Aucun;
+    Ville villeSuivie;
+    bool desParties;
+
+    /// <summary>
+    /// Déplacements faits sans trajet visible depuis le début de la partie (bâtiment démoli sous quelqu'un, rue
+    /// coupée en route, véhicule retiré de la chaussée...). La règle du jeu est qu'il n'y en ait pas.
+    /// </summary>
+    public int TeleportationsDeSecours { get; private set; }
+
+    public void Secours(string cause)
+    {
+        TeleportationsDeSecours++;
+        if (Rapport != null) RapportEssai.Compter(Rapport.secours, cause);
+    }
 
     readonly List<Vector3> positionsVisibles = new List<Vector3>();
     /// <summary>Où sont les personnes qui marchent en ce moment : les voitures freinent pour celles qui traversent.</summary>
@@ -211,6 +237,17 @@ public class Pietons : MonoBehaviour
                 else if (p.t != null) { p.trace = "Marcher"; Marcher(p, ville, dt); }
                 else { p.trace = "Decider"; Decider(p, ville, heure, dt); }
             }
+            if (desParties)
+            {
+                // Celles qui ont quitté la ville et ont fini leur trajet.
+                desParties = false;
+                for (int i = liste.Count - 1; i >= 0; i--)
+                {
+                    if (!liste[i].partie) continue;
+                    if (liste[i].t != null) { desParties = true; continue; }
+                    Oublier(i);
+                }
+            }
             if (Rapport != null) Controler(ville, heure, dt);
             positionsVisibles.Clear();
             foreach (Personne p in liste) if (p.t != null && !p.surPlace) positionsVisibles.Add(p.t.position);
@@ -225,21 +262,27 @@ public class Pietons : MonoBehaviour
 
     #region Qui fait quoi
 
-    /// <summary>Met la liste des personnes suivies en accord avec la ville : les mêmes gardent leur place, les partis disparaissent.</summary>
+    /// <summary>
+    /// Met les personnes suivies en accord avec le registre de la ville : ce sont les mêmes d'un mois à l'autre.
+    /// Une nouvelle venue commence chez elle ; qui a quitté la ville finit son trajet puis disparaît.
+    /// </summary>
     void Recenser(Ville ville)
     {
-        HashSet<string> presentes = new HashSet<string>();
-        foreach (Habitant h in Recensement.Echantillon(ville))
+        // Une autre partie : on repart de zéro. Au chargement, en pleine journée, chacun est déjà à son poste.
+        bool premier = ville != villeSuivie;
+        if (premier)
         {
-            presentes.Add(h.Cle);
-            Personne p;
-            if (personnes.TryGetValue(h.Cle, out p))
-            {
-                p.h.Emploi = h.Emploi;
-                p.h.Logement = h.Logement;
-                continue;
-            }
-            p = new Personne { h = h };
+            for (int i = liste.Count - 1; i >= 0; i--) Oublier(i);
+            villeSuivie = ville;
+        }
+        HashSet<Habitant> presents = new HashSet<Habitant>();
+        HashSet<Amenagement> debout = new HashSet<Amenagement>(ville.Amenagements);
+        float heure = Ambiance.Heure;
+        foreach (Habitant h in ville.Registre.MettreAJour(ville))
+        {
+            presents.Add(h);
+            if (personnes.ContainsKey(h.Cle)) continue;
+            Personne p = new Personne { h = h };
             // Chacun a ses horaires, toujours les mêmes : ils ne dépendent que de la personne.
             System.Random hasard = new System.Random(h.Cle.GetHashCode());
             p.depart = 0.04f + (float)hasard.NextDouble() * 0.24f;
@@ -247,27 +290,48 @@ public class Pietons : MonoBehaviour
             p.vitesse = 3.6f + (float)hasard.NextDouble() * 1.4f;
             p.ecart = ((float)hasard.NextDouble() - 0.5f) * 1.1f;
             p.prochaineEnvie = Time.time + (float)hasard.NextDouble() * 25f;
-            // Arrivée en cours de journée : elle est déjà là où elle doit être.
-            float heure = Ambiance.Heure;
-            p.etat = h.Emploi != null && heure >= p.depart && heure < p.retour ? Etat.AuTravail : Etat.ALaMaison;
+            p.etat = Etat.ALaMaison;
+            p.dans = h.Logement;
+            bool auPoste = premier && h.Emploi != null && heure >= p.depart && heure < p.retour && evenement != TypeEvenement.Greve;
+            if (auPoste)
+            {
+                p.etat = Etat.AuTravail;
+                p.dans = h.Emploi;
+            }
             personnes[h.Cle] = p;
             liste.Add(p);
-            if (p.etat == Etat.AuTravail) SInstaller(p, ville, h.Emploi);
+            if (auPoste) SInstaller(p, ville, h.Emploi, false);
         }
         for (int i = liste.Count - 1; i >= 0; i--)
         {
             Personne p = liste[i];
-            // Partie de la ville, ou son lieu de travail à vue a disparu.
-            if (presentes.Contains(p.h.Cle))
+            if (!presents.Contains(p.h))
             {
-                if (p.surPlace && !ville.Amenagements.Contains(p.ou)) Retirer(p);
+                // Elle a quitté la ville. Dans la rue, elle finit son trajet avant de disparaître.
+                if (p.t != null && !p.surPlace) { p.partie = true; desParties = true; }
+                else Oublier(i);
                 continue;
             }
+            if (p.dans == null || (debout.Contains(p.dans) && p.dans.EstConnecte)) continue;
+            if (p.t != null && !p.surPlace) continue;   // dans la rue : elle n'est plus dans ce bâtiment
+            if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison) continue;
+            // Le bâtiment où elle se trouvait a été démoli ou coupé de la route : aucun trajet n'en sort.
+            // Son ancien logement : elle a déménagé (c'est écrit dans son histoire). Sinon on la ramène chez elle, et on le compte.
+            if (p.etat != Etat.ALaMaison) Secours(debout.Contains(p.dans) ? "le bâtiment où se trouvait quelqu'un a été coupé de la route" : "le bâtiment où se trouvait quelqu'un a été démoli");
             Retirer(p);
-            personnes.Remove(p.h.Cle);
-            liste.RemoveAt(i);
-            if (suivie == p) Cacher();
+            p.etat = Etat.ALaMaison;
+            p.dans = p.h.Logement;
+            p.attend = null;
         }
+    }
+
+    void Oublier(int rang)
+    {
+        Personne p = liste[rang];
+        Retirer(p);
+        personnes.Remove(p.h.Cle);
+        liste.RemoveAt(rang);
+        if (suivie == p) Cacher();
     }
 
     /// <summary>Lieux où l'on voit les gens : champs, marché, parc, installations à ciel ouvert.</summary>
@@ -278,79 +342,73 @@ public class Pietons : MonoBehaviour
         return a is Tourisme && (a.Nom == "Petit parc" || a.Nom == "Foret");
     }
 
-    /// <summary>Une personne qui n'est pas dans la rue décide si elle sort, selon l'heure et sa situation.</summary>
+    /// <summary>
+    /// Une personne qui n'est pas dans la rue décide si elle sort, selon l'heure et sa situation. Elle ne change
+    /// de lieu que par un trajet que l'on voit, à pied ou en voiture : si elle ne peut pas partir, elle attend là
+    /// où elle est et réessaie.
+    /// </summary>
     void Decider(Personne p, Ville ville, float heure, float dt)
     {
+        if (p.partie) return;
         if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison)
         {
-            // Au volant : sa voiture la préviendra à l'arrivée. Si la voiture a disparu en route, elle arrive quand même.
+            // Au volant : sa voiture la préviendra à l'arrivée.
             p.auVolant += dt;
-            if (p.auVolant > 300f) DescendreDeVoiture(p);
+            if (p.auVolant > 300f)
+            {
+                Secours("voiture jamais arrivée au bout de 300 s");
+                DescendreDeVoiture(p);
+            }
             return;
         }
-        // Elle attend qu'une place se libère sur la chaussée pour sortir sa voiture.
+        if (p.etat == Etat.EnPromenade && p.pause > 0f) p.pause -= dt;
         if (Time.time < p.prochainEssai) return;
+        p.attend = null;
 
-        if (p.etat == Etat.EnPromenade)
+        Amenagement logement = p.h.Logement;
+        if (p.dans == null) p.dans = logement;
+        Amenagement ici = p.dans;
+        bool greve = evenement == TypeEvenement.Greve;
+        bool heureDeTravail = p.h.Emploi != null && heure >= p.depart && heure < p.retour;
+
+        if (ici != logement)
         {
-            p.pause -= dt;
-            if (p.pause <= 0f && !Partir(p, ville, p.lieu, p.h.Logement, Etat.RetourDePromenade, PromenadeMax + 10)) p.etat = Etat.ALaMaison;
+            // Ailleurs que chez elle : au travail, en sortie, ou dans un lieu qu'il est temps de quitter.
+            if (ici == p.h.Emploi && p.etat == Etat.AuTravail)
+            {
+                // Grève générale : celles qui étaient à leur poste sortent tenir le piquet devant la porte.
+                if (greve) { if (Piquet(p, ville, ici)) return; }
+                else if (heureDeTravail) return;
+            }
+            else if (p.etat == Etat.EnPromenade && p.pause > 0f) return;
+            Aller(p, ville, ici, logement, p.etat == Etat.EnPromenade ? Etat.RetourDePromenade : Etat.VersLaMaison, Etat.EnVoitureVersLaMaison, MarcheMax);
             return;
         }
 
-        bool greve = evenement == TypeEvenement.Greve;
+        p.etat = Etat.ALaMaison;
         if (p.h.Emploi != null && greve)
         {
-            // Grève générale : personne ne travaille. Ceux qui étaient à leur poste sortent tenir le piquet devant
-            // la porte ; ceux qui étaient chez eux rejoignent la mairie ou leur lieu de travail, s'il n'est pas trop loin.
-            if (p.etat == Etat.AuTravail)
-            {
-                if (!Piquet(p, ville, p.h.Emploi)) p.etat = Etat.ALaMaison;
-                return;
-            }
-            if (p.etat != Etat.ALaMaison || Time.time < p.prochaineEnvie) return;
+            // Celles qui étaient chez elles rejoignent la mairie ou leur lieu de travail, s'il n'est pas trop loin.
+            if (Time.time < p.prochaineEnvie) return;
             p.prochaineEnvie = Time.time + 30f;
             Amenagement mairie = Mairie(ville);
-            if (mairie != null && Partir(p, ville, p.h.Logement, mairie, Etat.VersLeRassemblement, MarcheDeGreve)) p.lieu = mairie;
-            else if (Partir(p, ville, p.h.Logement, p.h.Emploi, Etat.VersLeRassemblement, MarcheDeGreve)) p.lieu = p.h.Emploi;
+            if (mairie != null && Partir(p, ville, logement, mairie, Etat.VersLeRassemblement, MarcheDeGreve)) p.lieu = mairie;
+            else if (Partir(p, ville, logement, p.h.Emploi, Etat.VersLeRassemblement, MarcheDeGreve)) p.lieu = p.h.Emploi;
             return;
         }
 
-        bool heureDeTravail = p.h.Emploi != null && heure >= p.depart && heure < p.retour;
-        if (p.h.Emploi != null)
+        // Trop tard pour y aller aujourd'hui : elle n'arriverait qu'à l'heure de repartir.
+        if (heureDeTravail && p.retour - heure > 0.05f)
         {
-            if (heureDeTravail && p.etat == Etat.ALaMaison)
-            {
-                // Trop loin, pas de rue, rue déjà pleine de monde, ou plus assez de temps pour y aller à pied
-                // (au retour d'une sortie, par exemple) : le trajet se fait en voiture, que l'on voit rouler jusqu'à la porte.
-                int casesAPied = Mathf.Min(MarcheMax, Mathf.FloorToInt((p.retour - heure - 0.09f) * Ambiance.DureeJournee * p.vitesse * 0.85f / Placement.TailleCase));
-                if (casesAPied < 2 || !Partir(p, ville, p.h.Logement, p.h.Emploi, Etat.VersLeTravail, casesAPied))
-                {
-                    if (casesAPied < MarcheMax) p.enVoiture = true;
-                    if (p.enVoiture && PrendreLaVoiture(p, ville, p.h.Logement, p.h.Emploi, Etat.EnVoitureVersLeTravail, true)) return;
-                    p.etat = Etat.AuTravail;
-                    SInstaller(p, ville, p.h.Emploi);
-                }
-                return;
-            }
-            if (!heureDeTravail && p.etat == Etat.AuTravail)
-            {
-                if (p.enVoiture)
-                {
-                    if (!PrendreLaVoiture(p, ville, p.h.Emploi, p.h.Logement, Etat.EnVoitureVersLaMaison, true)) p.etat = Etat.ALaMaison;
-                }
-                else if (!Partir(p, ville, p.h.Emploi, p.h.Logement, Etat.VersLaMaison, MarcheMax))
-                {
-                    // Trop loin pour rentrer à pied (logement changé dans la journée, rue coupée) : en voiture.
-                    if (!p.enVoiture || !PrendreLaVoiture(p, ville, p.h.Emploi, p.h.Logement, Etat.EnVoitureVersLaMaison, true)) p.etat = Etat.ALaMaison;
-                }
-                return;
-            }
+            // Trop loin, ou plus assez de temps pour y aller à pied (au retour d'une sortie, par exemple) :
+            // le trajet se fait en voiture, que l'on voit rouler jusqu'à la porte.
+            int casesAPied = Mathf.Min(MarcheMax, Mathf.FloorToInt((p.retour - heure - 0.09f) * Ambiance.DureeJournee * p.vitesse * 0.85f / Placement.TailleCase));
+            Aller(p, ville, logement, p.h.Emploi, Etat.VersLeTravail, Etat.EnVoitureVersLeTravail, Mathf.Max(1, casesAPied));
+            return;
         }
-        else if (p.etat == Etat.AuTravail) p.etat = Etat.ALaMaison;
 
         // Temps libre : toute la journée sans emploi, le soir après le travail. Pas de sortie en fin de nuit.
-        if (p.etat != Etat.ALaMaison || heureDeTravail || heure > 0.88f || Time.time < p.prochaineEnvie) return;
+        if (heure > 0.88f || Time.time < p.prochaineEnvie) return;
         bool fete = evenement == TypeEvenement.Festival || evenement == TypeEvenement.VisiteOfficielle;
         p.prochaineEnvie = Time.time + (fete ? Random.Range(20f, 45f) : Random.Range(35f, 90f));
 
@@ -361,7 +419,7 @@ public class Pietons : MonoBehaviour
         string motif;
         bool attroupement;
         Amenagement lieu = LieuDeSortie(ville, p.h, out motif, out attroupement);
-        if (lieu != null && Partir(p, ville, p.h.Logement, lieu, Etat.VersLaPromenade, PromenadeMax))
+        if (lieu != null && Partir(p, ville, logement, lieu, Etat.VersLaPromenade, PromenadeMax))
         {
             p.lieu = lieu;
             p.motif = motif;
@@ -371,32 +429,41 @@ public class Pietons : MonoBehaviour
     }
 
     /// <summary>
-    /// La personne prend sa voiture : on voit celle-ci rouler d'une porte à l'autre. Si la chaussée est pleine (le
-    /// nombre de voitures est plafonné) et qu'elle peut « patienter », elle attend là où elle est et réessaie toutes
-    /// les trois secondes, une douzaine de fois. Faux quand elle renonce : le trajet se fait sans qu'on le voie.
+    /// Un trajet qu'il faut faire (aller travailler, rentrer) : à pied si c'est assez près, sinon en voiture.
+    /// Quand ni l'un ni l'autre n'est possible tout de suite (trop de monde dehors, chaussée pleine), la personne
+    /// attend là où elle est et réessaie un peu plus tard ; sa fiche dit ce qu'elle attend. Vrai si elle est partie.
     /// </summary>
-    bool PrendreLaVoiture(Personne p, Ville ville, Amenagement de, Amenagement vers, Etat pendant, bool patienter)
+    bool Aller(Personne p, Ville ville, Amenagement de, Amenagement vers, Etat aPied, Etat enVoiture, int marcheMax)
     {
-        if (Circulation.Instance == null || de == null || vers == null) return false;
-        if (!Circulation.Instance.Conduire(ville, de, vers, p.h.Classe, () => DescendreDeVoiture(p)))
+        if (Partir(p, ville, de, vers, aPied, marcheMax)) return true;
+        Refus refus = p.refus;
+        if (refus == Refus.Loin && Circulation.Instance != null)
         {
-            if (!patienter || p.essaisDeVoiture >= 12)
+            Circulation.Depart depart = Circulation.Instance.Conduire(ville, de, vers, p.h.Classe, () => DescendreDeVoiture(p));
+            if (depart == Circulation.Depart.Parti)
             {
-                if (Rapport != null && patienter) Rapport.renoncementsEnVoiture++;
-                p.essaisDeVoiture = 0;
-                return false;
+                p.etat = enVoiture;
+                p.enVoiture = true;
+                p.de = de;
+                p.vers = vers;
+                p.dans = null;
+                p.auVolant = 0f;
+                if (Rapport != null) Rapport.trajetsEnVoiture++;
+                return true;
             }
-            p.essaisDeVoiture++;
-            p.prochainEssai = Time.time + 3f;
-            return true;
+            refus = depart == Circulation.Depart.Plein ? Refus.Plein : Refus.Impossible;
+            if (refus == Refus.Plein) { Attendre(p, "attend qu'une place se libère sur la chaussée pour sortir sa voiture", 3f); return false; }
         }
-        p.essaisDeVoiture = 0;
-        p.etat = pendant;
-        p.de = de;
-        p.vers = vers;
-        p.auVolant = 0f;
-        if (Rapport != null) Rapport.trajetsEnVoiture++;
-        return true;
+        if (refus == Refus.Plein) Attendre(p, "attend que la rue se dégage pour sortir", 3f);
+        else Attendre(p, "ne peut pas partir : aucune rue ne mène à « " + vers.Nom.Trim() + " »", 10f);
+        return false;
+    }
+
+    void Attendre(Personne p, string quoi, float secondes)
+    {
+        if (Rapport != null && p.attend == null && p.prochainEssai < Time.time - 1f) RapportEssai.Compter(Rapport.attentes, quoi.StartsWith("ne peut pas") ? "aucune rue ne mène à destination" : quoi);
+        p.attend = quoi;
+        p.prochainEssai = Time.time + secondes;
     }
 
     /// <summary>La voiture est arrivée et garée : la personne entre là où elle allait.</summary>
@@ -404,14 +471,13 @@ public class Pietons : MonoBehaviour
     {
         Personne connue;
         if (!personnes.TryGetValue(p.h.Cle, out connue) || connue != p) return;
+        if (p.etat != Etat.EnVoitureVersLeTravail && p.etat != Etat.EnVoitureVersLaMaison) return;
         Ville ville = GameManager.VilleActive;
-        if (p.etat == Etat.EnVoitureVersLeTravail)
-        {
-            bool travaille = ville != null && p.h.Emploi != null && evenement != TypeEvenement.Greve;
-            p.etat = travaille ? Etat.AuTravail : Etat.ALaMaison;
-            if (travaille) SInstaller(p, ville, p.h.Emploi);
-        }
-        else if (p.etat == Etat.EnVoitureVersLaMaison) p.etat = Etat.ALaMaison;
+        bool auTravail = p.etat == Etat.EnVoitureVersLeTravail;
+        p.dans = p.vers ?? p.h.Logement;
+        p.etat = auTravail ? Etat.AuTravail : Etat.ALaMaison;
+        // Arrivée devant un lieu de plein air : on la voit passer la porte et rejoindre son poste.
+        if (auTravail && ville != null && p.dans == p.h.Emploi && evenement != TypeEvenement.Greve) SInstaller(p, ville, p.dans, true);
     }
 
     /// <summary>Fait sortir devant la porte de son lieu de travail une personne qui y était : le piquet de grève.</summary>
@@ -427,6 +493,31 @@ public class Pietons : MonoBehaviour
         p.etat = Etat.AuRassemblement;
         p.lieu = lieu;
         return Rester(p, ville, lieu, true);
+    }
+
+    /// <summary>
+    /// Une personne que l'on voit sur place rejoint à pied la porte du lieu : c'est de là qu'elle prendra sa voiture.
+    /// </summary>
+    void VersLaPorte(Personne p, Ville ville)
+    {
+        Amenagement lieu = p.ou;
+        int[] porte = lieu != null ? ville.PorteSurLaRue(lieu) : null;
+        p.dans = lieu;
+        if (porte == null || p.t == null) { Retirer(p); return; }
+        Vector3 bord, dedans;
+        Seuil(lieu, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
+        p.points = new List<Vector3> { p.t.position, dedans, bord };
+        p.prochain = 1;
+        p.bordDArrivee = 2;
+        p.de = lieu;
+        p.vers = lieu;
+        p.surPlace = false;
+        p.devant = false;
+        p.ou = null;
+        p.etat = Etat.VersSaVoiture;
+        p.dureeDeMarche = 0f;
+        p.immobile = 0f;
+        p.signalee = false;
     }
 
     static bool EstUnParc(Amenagement a)
@@ -514,6 +605,7 @@ public class Pietons : MonoBehaviour
     bool Partir(Personne p, Ville ville, Amenagement de, Amenagement vers, Etat etat, int marcheMax)
     {
         p.enVoiture = false;
+        p.refus = Refus.Impossible;
         Vector2Int depart, arrivee;
         if (!Porte(ville, de, out depart) || !Porte(ville, vers, out arrivee)) return false;
         List<Vector2Int> chemin = depart == arrivee ? new List<Vector2Int> { depart } : Reseau.PlusCourtChemin(ville.Map, depart, arrivee);
@@ -522,14 +614,19 @@ public class Pietons : MonoBehaviour
         if (chemin.Count > marcheMax)
         {
             p.enVoiture = true;
+            p.refus = Refus.Loin;
             if (Rapport != null) Rapport.enVoiture++;
             return false;
         }
         if (p.t == null && visibles >= MaxVisibles)
         {
+            p.refus = Refus.Plein;
             if (Rapport != null) Rapport.refusFauteDePlace++;
             return false;
         }
+        p.refus = Refus.Aucun;
+        p.attend = null;
+        p.dans = null;
         p.de = de;
         p.vers = vers;
         p.dureeDeMarche = 0f;
@@ -537,7 +634,7 @@ public class Pietons : MonoBehaviour
         p.signalee = false;
         if (Rapport != null) Rapport.trajets++;
 
-        p.points = Trajet(chemin, de, depart, vers, arrivee, Trottoir + p.ecart, out p.bordDArrivee);
+        p.points = Trajet(ville, chemin, de, depart, vers, arrivee, p.ecart, out p.bordDArrivee);
         p.prochain = 1;
         p.etat = etat;
         p.surPlace = false;
@@ -621,13 +718,16 @@ public class Pietons : MonoBehaviour
     }
 
     /// <summary>De la porte de départ à la porte d'arrivée, en longeant le trottoir de droite de chaque rue.</summary>
-    static List<Vector3> Trajet(List<Vector2Int> chemin, Amenagement de, Vector2Int porteDepart, Amenagement vers, Vector2Int porteArrivee, float trottoir, out int bordDArrivee)
+    static List<Vector3> Trajet(Ville ville, List<Vector2Int> chemin, Amenagement de, Vector2Int porteDepart, Amenagement vers, Vector2Int porteArrivee, float ecart, out int bordDArrivee)
     {
         Vector3 bord, dedans, fond;
         List<Vector3> points = new List<Vector3>();
-        if (Seuil(de, porteDepart, out bord, out dedans, out fond)) points.Add(fond);
-        points.Add(dedans);
-        points.Add(bord);
+        if (de != null)
+        {
+            if (Seuil(de, porteDepart, out bord, out dedans, out fond)) points.Add(fond);
+            points.Add(dedans);
+            points.Add(bord);
+        }
         for (int i = 0; i < chemin.Count; i++)
         {
             Vector3 centre = Centre(chemin[i]);
@@ -636,6 +736,7 @@ public class Pietons : MonoBehaviour
             if (avant == Vector3.zero) avant = apres;
             if (apres == Vector3.zero) apres = avant;
             if (avant == Vector3.zero) continue;   // une seule case : on va droit d'une porte à l'autre
+            float trottoir = Reseau.EstAvenue(ville.Map, chemin[i].x, chemin[i].y) ? TrottoirDAvenue + ecart * 0.35f : Trottoir + ecart;
             Vector3 decalage = Vector3.Cross(Vector3.up, avant).normalized * trottoir;
             if (Vector3.Dot(avant, apres) < 0.9f) decalage += Vector3.Cross(Vector3.up, apres).normalized * trottoir;
             points.Add(centre + decalage);
@@ -662,6 +763,9 @@ public class Pietons : MonoBehaviour
         Amenagement sous = dansLaCarte ? ville.Map.Carte[ici.y, ici.x] : null;
         if (!(sous is Route) && (sous == null || (sous != p.de && sous != p.vers)))
         {
+            // Elle cherche un autre chemin depuis là où elle est ; s'il n'y en a pas, on la porte à destination, et on le compte.
+            if (Reprendre(p, ville)) return;
+            Secours("rue démolie sous les pas d'un piéton, sans autre chemin");
             Arriver(p, ville);
             return;
         }
@@ -675,6 +779,7 @@ public class Pietons : MonoBehaviour
         {
             p.surPlaceDepuis = 0f;
             p.prochain = p.points.Count;
+            Secours("piéton figé plus de 8 s");
             Arriver(p, ville);
             return;
         }
@@ -685,6 +790,21 @@ public class Pietons : MonoBehaviour
             bool resteDehors = p.etat == Etat.VersLeRassemblement || (p.etat == Etat.VersLaPromenade && p.devant);
             if (p.prochain >= (resteDehors ? p.bordDArrivee + 1 : p.points.Count)) Arriver(p, ville);
         }
+    }
+
+    /// <summary>La rue a été démolie devant elle : un autre chemin vers la même porte, depuis la case où elle se trouve.</summary>
+    bool Reprendre(Personne p, Ville ville)
+    {
+        Vector2Int ici = Placement.Case(p.t.position), arrivee;
+        if (p.vers == null || !Reseau.EstRoute(ville.Map, ici.x, ici.y) || !Porte(ville, p.vers, out arrivee)) return false;
+        List<Vector2Int> chemin = ici == arrivee ? new List<Vector2Int> { ici } : Reseau.PlusCourtChemin(ville.Map, ici, arrivee);
+        if (chemin == null) return false;
+        p.points = Trajet(ville, chemin, null, ici, p.vers, arrivee, p.ecart, out p.bordDArrivee);
+        p.points.Insert(0, p.t.position);
+        p.bordDArrivee++;
+        p.prochain = 1;
+        p.de = null;
+        return true;
     }
 
     /// <summary>Un pas vers un point, avec le balancement de la marche. Vrai quand le point est atteint.</summary>
@@ -716,23 +836,36 @@ public class Pietons : MonoBehaviour
     void Arriver(Personne p, Ville ville)
     {
         if (Rapport != null) NoterLArrivee(p, ville);
+        if (p.partie) { Retirer(p); return; }
         switch (p.etat)
         {
             case Etat.VersLeTravail:
                 p.etat = Etat.AuTravail;
-                if (!Rester(p, ville, p.vers ?? p.h.Emploi, false)) Retirer(p);
+                p.dans = p.vers ?? p.h.Emploi;
+                if (!Rester(p, ville, p.dans, false)) Retirer(p);
                 break;
             case Etat.VersLaPromenade:
                 p.etat = Etat.EnPromenade;
+                p.dans = p.lieu;
                 p.pause = p.devant ? Random.Range(18f, 32f) : Random.Range(10f, 24f);
                 if (!Rester(p, ville, p.lieu, p.devant)) Retirer(p);
                 break;
             case Etat.VersLeRassemblement:
                 p.etat = Etat.AuRassemblement;
-                if (!Rester(p, ville, p.lieu, true)) { p.etat = Etat.ALaMaison; Retirer(p); }
+                p.dans = p.lieu;
+                // Pas de place devant la porte : elle entre, et rentrera chez elle par le même chemin.
+                if (!Rester(p, ville, p.lieu, true)) Retirer(p);
+                break;
+            case Etat.VersSaVoiture:
+                // À la porte de son travail : elle y prend sa voiture.
+                p.etat = Etat.AuTravail;
+                p.dans = p.vers;
+                Retirer(p);
                 break;
             default:
+                // Chez elle. (Si elle a déménagé pendant le trajet, elle repartira de là vers sa nouvelle adresse.)
                 p.etat = Etat.ALaMaison;
+                p.dans = p.vers ?? p.h.Logement;
                 Retirer(p);
                 break;
         }
@@ -769,13 +902,27 @@ public class Pietons : MonoBehaviour
         return bord + versLaRue * Random.Range(-0.3f, 1.3f) + leLong * Random.Range(-6f, 6f);
     }
 
-    /// <summary>Fait apparaître directement sur place une personne arrivée sans qu'on la voie (en voiture, ou déjà là).</summary>
-    void SInstaller(Personne p, Ville ville, Amenagement lieu)
+    /// <summary>
+    /// Met à vue, dans un lieu de plein air, une personne qui s'y trouve déjà. « parLaPorte » : elle vient d'arriver
+    /// (en voiture), on la voit passer la porte et rejoindre son poste à pied.
+    /// </summary>
+    void SInstaller(Personne p, Ville ville, Amenagement lieu, bool parLaPorte)
     {
         if (p.t != null || !EstDePleinAir(lieu) || !lieu.EstConnecte || visibles >= MaxVisibles) return;
+        int[] porte = parLaPorte ? ville.PorteSurLaRue(lieu) : null;
         Apparaitre(p);
-        p.t.position = PointDans(lieu);
-        p.t.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        if (porte != null)
+        {
+            Vector3 bord, dedans;
+            Seuil(lieu, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
+            p.t.position = bord;
+            p.t.rotation = Quaternion.LookRotation(Horizontal(dedans - bord));
+        }
+        else
+        {
+            p.t.position = PointDans(lieu);
+            p.t.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        }
         Rester(p, ville, lieu, false);
     }
 
@@ -798,7 +945,9 @@ public class Pietons : MonoBehaviour
         p.age += dt;
         p.t.localScale = Vector3.one * Taille * Mathf.Clamp01(p.age / 0.35f);
 
-        // L'heure de partir : fin de la journée de travail, ou fin de la promenade.
+        // L'heure de partir : fin de la journée de travail, de la grève ou de la promenade. Si elle ne peut pas
+        // partir tout de suite, elle reste là où on la voit et réessaie quelques secondes plus tard.
+        bool peutEssayer = Time.time >= p.prochainEssai;
         if (p.etat == Etat.AuTravail)
         {
             if (evenement == TypeEvenement.Greve && p.h.Emploi != null)
@@ -806,48 +955,41 @@ public class Pietons : MonoBehaviour
                 // La grève éclate pendant qu'elle travaille à vue : elle lâche l'ouvrage et va tenir le piquet à la porte.
                 p.etat = Etat.AuRassemblement;
                 p.lieu = p.ou;
-                if (!Rester(p, ville, p.ou, true)) { p.etat = Etat.ALaMaison; Retirer(p); }
+                if (!Rester(p, ville, p.ou, true)) { p.etat = Etat.AuTravail; Retirer(p); }
                 return;
             }
-            bool heureDeTravail = p.h.Emploi != null && heure >= p.depart && heure < p.retour;
-            if (!heureDeTravail)
+            bool heureDeTravail = p.h.Emploi == p.ou && heure >= p.depart && heure < p.retour;
+            if (!heureDeTravail && peutEssayer)
             {
-                bool auVolant = p.enVoiture;
-                if (auVolant || p.h.Emploi == null || !Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax))
-                {
-                    Amenagement lieu = p.ou;
-                    auVolant |= p.enVoiture;
-                    p.etat = Etat.ALaMaison;
-                    Retirer(p);
-                    if (auVolant && p.h.Emploi != null) PrendreLaVoiture(p, ville, lieu, p.h.Logement, Etat.EnVoitureVersLaMaison, false);
-                }
-                return;
+                if (Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax)) return;
+                // Trop loin pour rentrer à pied : elle rejoint la porte, où elle prendra sa voiture.
+                if (p.refus == Refus.Loin) { VersLaPorte(p, ville); return; }
+                p.prochainEssai = Time.time + 3f;
             }
         }
         else if (p.etat == Etat.AuRassemblement)
         {
             // La manifestation dure tant que dure la grève.
-            if (evenement != TypeEvenement.Greve)
+            if (evenement != TypeEvenement.Greve && peutEssayer)
             {
-                if (!Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax))
-                {
-                    p.etat = Etat.ALaMaison;
-                    Retirer(p);
-                }
-                return;
+                if (Partir(p, ville, p.ou, p.h.Logement, Etat.VersLaMaison, MarcheMax)) return;
+                if (p.refus == Refus.Loin) { p.dans = p.ou; Retirer(p); return; }
+                p.prochainEssai = Time.time + 3f;
             }
         }
         else if (p.etat == Etat.EnPromenade)
         {
             p.pause -= dt;
-            if (p.pause <= 0f)
+            if (p.pause <= 0f && peutEssayer)
             {
-                if (!Partir(p, ville, p.ou, p.h.Logement, Etat.RetourDePromenade, PromenadeMax + 10))
+                if (Partir(p, ville, p.ou, p.h.Logement, Etat.RetourDePromenade, PromenadeMax + 10)) return;
+                if (p.refus == Refus.Loin)
                 {
-                    p.etat = Etat.ALaMaison;
-                    Retirer(p);
+                    if (p.devant) { p.dans = p.ou; Retirer(p); }
+                    else { VersLaPorte(p, ville); p.etat = Etat.VersSaVoiture; }
+                    return;
                 }
-                return;
+                p.prochainEssai = Time.time + 3f;
             }
         }
         else { Retirer(p); return; }
@@ -908,7 +1050,7 @@ public class Pietons : MonoBehaviour
     /// <summary>Au moment d'entrer quelque part : on compte l'entrée et on regarde si elle a un sens.</summary>
     void NoterLArrivee(Personne p, Ville ville)
     {
-        if (p.vers == null || p.t == null) return;
+        if (p.vers == null || p.t == null || p.etat == Etat.VersSaVoiture) return;
         // Arrivée normale : au bout du trajet. Sinon la rue a été démolie en route.
         bool auBout = p.prochain > p.bordDArrivee;
         if (!auBout) { Rapport.Noter("trajet interrompu : la rue a disparu en route", Ou(p)); return; }
@@ -997,6 +1139,7 @@ public class Pietons : MonoBehaviour
             Amenagement abri = Abri(p);
             if (abri != null && !ville.Amenagements.Contains(abri)) { incoherent = true; quoi = "à l'intérieur d'un bâtiment démoli"; }
             else if (abri != null && !abri.EstConnecte) { incoherent = true; quoi = "à l'intérieur d'un bâtiment qui n'est plus relié (« " + abri.Nom.Trim() + " »)"; }
+            else if (p.attend != null) { }
             else if (evenement == TypeEvenement.Greve && p.etat == Etat.AuTravail && p.h.Emploi != null) { incoherent = true; quoi = "au travail en pleine grève"; }
             else if (p.surPlace && p.t == null) { incoherent = true; quoi = "à vue sur place sans modèle"; }
             else if (p.etat == Etat.AuTravail && p.h.Emploi == null) { incoherent = true; quoi = "au travail sans emploi"; }
@@ -1062,14 +1205,9 @@ public class Pietons : MonoBehaviour
     /// <summary>Bâtiment où se trouve une personne que l'on ne voit pas, ou null.</summary>
     static Amenagement Abri(Personne p)
     {
-        if (p.t != null) return null;
-        switch (p.etat)
-        {
-            case Etat.ALaMaison: return p.h.Logement;
-            case Etat.AuTravail: return p.h.Emploi;
-            case Etat.EnPromenade: return p.lieu;
-            default: return null;
-        }
+        if (p.t != null || p.partie) return null;
+        if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison) return null;
+        return p.dans;
     }
 
     /// <summary>
@@ -1234,7 +1372,8 @@ public class Pietons : MonoBehaviour
             p.h.Emploi = lieu;
             p.etat = Etat.AuTravail;
             p.enVoiture = false;
-            SInstaller(p, ville, lieu);
+            p.dans = lieu;
+            SInstaller(p, ville, lieu, false);
             if (p.t == null) return null;
             p.age = 2f;
             Montrer(p.h);
@@ -1246,8 +1385,10 @@ public class Pietons : MonoBehaviour
     string EnCeMoment(Personne p)
     {
         string presse = evenement == TypeEvenement.Incendie && p.t != null && !p.surPlace ? " en pressant le pas : il y a le feu en ville" : "";
+        if (p.attend != null && p.t == null && p.dans != null) return "à « " + p.dans.Nom.Trim() + " », " + p.attend;
         switch (p.etat)
         {
+            case Etat.VersSaVoiture: return "rejoint sa voiture";
             case Etat.VersLeTravail: return "va au travail à pied (" + p.casesDuTrajet + " cases)" + presse;
             case Etat.AuTravail:
                 if (p.surPlace) return "au travail, on la voit sur place";
@@ -1281,6 +1422,7 @@ public class Pietons : MonoBehaviour
             + "Habite : " + h.Logement.Nom.Trim() + "\n"
             + (h.Emploi != null ? "Travaille : " + h.Emploi.Nom.Trim() : "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Sans emploi</color> : aucun poste libre pour sa classe") + "\n"
             + "En ce moment : " + EnCeMoment(suivie) + "\n"
+            + (string.IsNullOrEmpty(h.Histoire) ? "" : "Parcours : " + h.Histoire + "\n")
             + "Moral de sa classe : <color=" + UiRuntime.Hex(teinte) + ">" + Texte.Pourcent(bonheur) + "</color>   ·   son quartier : " + (agrement >= 0 ? "+" : "") + agrement.ToString("0") + " (" + Fiche.NomAgrement(agrement) + ")";
         panneau.gameObject.SetActive(true);
 

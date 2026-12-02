@@ -137,5 +137,73 @@ namespace ProjectRoquesAndBuiBui
             public readonly float X, Y, Z;
             public Vector3Simple(float x, float y, float z) { X = x; Y = y; Z = z; }
         }
-    }
+    
+        #region Livraisons
+
+        /// <summary>
+        /// Quand la ville est montrée à l'écran, les camions qui roulent dans ses rues font vraiment les livraisons :
+        /// un bâtiment que son camion n'atteint pas finit par s'arrêter. Sans affichage (tests, banc d'essai),
+        /// l'approvisionnement est tenu pour acquis.
+        /// </summary>
+        public bool LivraisonsParLaRue;
+        /// <summary>Camions arrivés à bon port depuis le début, et mois passés à l'arrêt par des bâtiments.</summary>
+        public int LivraisonsRecues, MoisDArret;
+
+        /// <summary>Commerces, usines et fermes : ils reçoivent ou expédient de la marchandise par camion.</summary>
+        public static bool TientUnStock(Amenagement a)
+        {
+            return a is Commercant || a is Usine || a is Primaire;
+        }
+
+        /// <summary>À l'arrêt : son camion n'est pas passé depuis trop longtemps.</summary>
+        public bool ALArret(Amenagement a)
+        {
+            return LivraisonsParLaRue && a.EstConnecte && TientUnStock(a) && a.Autonomie <= 0f;
+        }
+
+        /// <summary>Il est temps de lui envoyer un camion.</summary>
+        public bool AttendUnCamion(Amenagement a)
+        {
+            return LivraisonsParLaRue && a.EstConnecte && TientUnStock(a) && a.Autonomie <= Equilibrage.SeuilDeCommande;
+        }
+
+        /// <summary>Un camion est passé : rayons remplis, entrepôt vidé.</summary>
+        public void Livrer(Amenagement a)
+        {
+            if (a.Autonomie <= 0f) Annoncer("« " + a.Nom.Trim() + " » a reçu son camion et reprend son activité.");
+            a.Autonomie = Equilibrage.AutonomieDeStock;
+            LivraisonsRecues++;
+        }
+
+        /// <summary>Bâtiments à l'arrêt en ce moment.</summary>
+        public int BatimentsALArret
+        {
+            get
+            {
+                if (!LivraisonsParLaRue) return 0;
+                int n = 0;
+                foreach (Amenagement a in amenagements) if (ALArret(a)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Chaque mois, les stocks baissent d'un mois.</summary>
+        void ConsommerLesStocks()
+        {
+            if (!LivraisonsParLaRue) return;
+            foreach (Amenagement a in amenagements)
+            {
+                if (!a.EstConnecte || !TientUnStock(a)) continue;
+                if (a.Autonomie <= 0f) { MoisDArret++; continue; }
+                a.Autonomie = Math.Max(0f, a.Autonomie - 1f);
+                if (a.Autonomie <= 0f)
+                {
+                    MoisDArret++;
+                    Annoncer("« " + a.Nom.Trim() + " » est à l'arrêt : son camion n'arrive pas. Dégagez la route qui y mène (avenue, autre accès) ; il ne rapporte plus rien d'ici là.");
+                }
+            }
+        }
+
+        #endregion
+}
 }

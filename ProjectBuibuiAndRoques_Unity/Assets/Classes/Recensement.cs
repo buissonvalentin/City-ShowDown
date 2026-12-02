@@ -13,6 +13,10 @@ namespace ProjectRoquesAndBuiBui
         public Amenagement Logement;
         /// <summary>Bâtiment où la personne travaille, ou null si elle est au chômage.</summary>
         public Amenagement Emploi;
+        /// <summary>Rang d'arrivée en ville : les plus anciens gardent leur place quand il faut choisir.</summary>
+        public int Numero;
+        /// <summary>Dernier changement dans sa vie (arrivée, déménagement, embauche, emploi perdu) et sa cause.</summary>
+        public string Histoire;
     }
 
     /// <summary>
@@ -58,6 +62,49 @@ namespace ProjectRoquesAndBuiBui
             Bureau b = a as Bureau;
             if (b != null) return classe == ClasseSocial.aisee ? b.EmploisAises : classe == ClasseSocial.moyenne ? b.EmploisMoyens : 0;
             return 0;
+        }
+
+        /// <summary>Personnes à montrer par logement pour une classe : chaque logement envoie sa part.</summary>
+        internal static List<KeyValuePair<Amenagement, int>> PlacesParLogement(Ville v, ClasseSocial classe, int population, int capacite)
+        {
+            List<KeyValuePair<Amenagement, int>> places = new List<KeyValuePair<Amenagement, int>>();
+            if (population <= 0 || capacite <= 0) return places;
+            float occupation = Math.Min(1f, population / (float)capacite);
+            float cumul = 0f;
+            int total = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                Logement l = a as Logement;
+                if (l == null || !l.EstConnecte || l.Classe != classe) continue;
+                cumul += l.CapaciteMax * occupation;
+                int n = (int)Math.Round(cumul / HabitantsParPersonne) - total;
+                if (n > 0) places.Add(new KeyValuePair<Amenagement, int>(l, n));
+                total += Math.Max(0, n);
+            }
+            return places;
+        }
+
+        /// <summary>Postes à montrer par employeur pour une classe, dans la même proportion.</summary>
+        internal static List<KeyValuePair<Amenagement, int>> PostesParEmployeur(Ville v, ClasseSocial classe)
+        {
+            List<KeyValuePair<Amenagement, int>> postes = new List<KeyValuePair<Amenagement, int>>();
+            float cumul = 0f;
+            int total = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                int emplois = EmploisDe(a, classe);
+                if (emplois <= 0) continue;
+                cumul += emplois;
+                int n = (int)Math.Round(cumul / HabitantsParPersonne) - total;
+                if (n > 0) postes.Add(new KeyValuePair<Amenagement, int>(a, n));
+                total += Math.Max(0, n);
+            }
+            return postes;
+        }
+
+        internal static string NomPour(int numero)
+        {
+            return NomDe(numero, 3);
         }
 
         static void Classe(Ville v, ClasseSocial classe, int population, int capacite, int chomeurs, float ratio, List<Habitant> liste)
@@ -112,5 +159,214 @@ namespace ProjectRoquesAndBuiBui
             int h = Math.Abs(idLogement * 7919 + rang * 104729 + 31);
             return prenoms[h % prenoms.Length] + " " + (char)('A' + (h / prenoms.Length) % 26) + ".";
         }
+    }
+
+    /// <summary>
+    /// Le registre des habitants suivis : les mêmes personnes d'un mois à l'autre. Chacune garde son logement et
+    /// son emploi tant que le bâtiment existe et garde de la place pour elle ; rien ne change sans cause, et la
+    /// cause est écrite dans son <see cref="Habitant.Histoire"/>. Les effectifs suivent ceux de la simulation
+    /// (une personne pour <see cref="Recensement.HabitantsParPersonne"/> habitants) : quand la ville grandit, des
+    /// personnes arrivent ; quand elle se vide, les dernières arrivées repartent.
+    /// </summary>
+    public class Registre
+    {
+        readonly List<Habitant> habitants = new List<Habitant>();
+        int prochainNumero = 1;
+        int dernierTour = -1, derniersAmenagements = -1;
+
+        public List<Habitant> Habitants { get { return habitants; } }
+        /// <summary>Mouvements depuis le début : pour les contrôles.</summary>
+        public int Arrivees, Departs, Demenagements, Embauches, EmploisPerdus;
+
+        /// <summary>Met le registre en accord avec la ville et rend les habitants (toujours les mêmes objets).</summary>
+        public List<Habitant> MettreAJour(Ville v)
+        {
+            if (v == null) return habitants;
+            if (v.NumeroTour == dernierTour && v.Amenagements.Count == derniersAmenagements) return habitants;
+            dernierTour = v.NumeroTour;
+            derniersAmenagements = v.Amenagements.Count;
+            HashSet<Amenagement> debout = new HashSet<Amenagement>(v.Amenagements);
+            Classe(v, debout, ClasseSocial.ouvriere, v.PopulationOuvriere, v.CapaciteLogementOuvriere, v.PersonneChomageOuvriere);
+            Classe(v, debout, ClasseSocial.moyenne, v.PopulationMoyenne, v.CapaciteLogementMoyenne, v.PersonneChomageMoyenne);
+            Classe(v, debout, ClasseSocial.aisee, v.PopulationAisee, v.CapaciteLogementAisee, v.PersonneChomageAisee);
+            return habitants;
+        }
+
+        static string Pourquoi(Amenagement a, HashSet<Amenagement> debout, string sinon)
+        {
+            if (!debout.Contains(a)) return "« " + a.Nom.Trim() + " » a été démoli";
+            if (!a.EstConnecte) return "« " + a.Nom.Trim() + " » n'est plus relié à la route";
+            return sinon;
+        }
+
+        /// <summary>Personnes qu'un bâtiment peut loger ou employer, à raison d'une pour dix places.</summary>
+        static int Part(int places)
+        {
+            return places <= 0 ? 0 : (places + Recensement.HabitantsParPersonne - 1) / Recensement.HabitantsParPersonne;
+        }
+
+        /// <summary>Parmi les bâtiments qui ont encore de la place, le moins rempli.</summary>
+        static Amenagement LeMoinsRempli(List<Amenagement> lieux, Dictionary<Amenagement, int> places, Dictionary<Amenagement, int> occupes)
+        {
+            Amenagement choisi = null;
+            float taux = float.MaxValue;
+            foreach (Amenagement a in lieux)
+            {
+                int n;
+                occupes.TryGetValue(a, out n);
+                if (n >= places[a]) continue;
+                float t = n / (float)places[a];
+                if (t < taux) { taux = t; choisi = a; }
+            }
+            return choisi;
+        }
+
+        void Classe(Ville v, HashSet<Amenagement> debout, ClasseSocial classe, int population, int capacite, int chomeurs)
+        {
+            string mois = "au mois " + v.NumeroTour;
+            List<Habitant> membres = new List<Habitant>();
+            foreach (Habitant h in habitants) if (h.Classe == classe) membres.Add(h);
+
+            // --- Les logements. Personne ne bouge tant que son logement est debout et relié : seul le nombre
+            // total de personnes suit la population de la classe.
+            List<Amenagement> logements = new List<Amenagement>();
+            Dictionary<Amenagement, int> places = new Dictionary<Amenagement, int>(), loges = new Dictionary<Amenagement, int>();
+            int placesEnTout = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                Logement l = a as Logement;
+                if (l == null || !l.EstConnecte || l.Classe != classe) continue;
+                logements.Add(l);
+                places[l] = Part(l.CapaciteMax);
+                placesEnTout += places[l];
+            }
+            int cible = Math.Min(placesEnTout, (int)Math.Round(Math.Min(population, capacite) / (float)Recensement.HabitantsParPersonne));
+
+            List<Habitant> aReloger = new List<Habitant>();
+            foreach (Habitant h in membres)
+            {
+                int n;
+                loges.TryGetValue(h.Logement, out n);
+                if (places.ContainsKey(h.Logement) && n < places[h.Logement]) loges[h.Logement] = n + 1;
+                else aReloger.Add(h);
+            }
+            // Qui a perdu son toit emménage au plus près, là où il reste de la place ; sinon il quitte la ville.
+            foreach (Habitant h in aReloger)
+            {
+                Amenagement nouveau = null;
+                int plusPres = int.MaxValue;
+                foreach (Amenagement l in logements)
+                {
+                    int n;
+                    loges.TryGetValue(l, out n);
+                    if (n >= places[l]) continue;
+                    int d = Ville.Distance(h.Logement.PosX, h.Logement.PosY, h.Logement.Taille, l);
+                    if (d < plusPres) { plusPres = d; nouveau = l; }
+                }
+                if (nouveau == null) { Partir(h, membres); continue; }
+                string cause = Pourquoi(h.Logement, debout, "son logement n'a plus de place");
+                loges[nouveau] = (loges.ContainsKey(nouveau) ? loges[nouveau] : 0) + 1;
+                h.Logement = nouveau;
+                h.Histoire = "a déménagé " + mois + " : " + cause;
+                Demenagements++;
+            }
+            // La classe a moins d'habitants : les derniers arrivés repartent.
+            for (int i = membres.Count - 1; i >= 0 && membres.Count > cible; i--)
+            {
+                loges[membres[i].Logement]--;
+                Partir(membres[i], membres);
+            }
+            // Elle en a plus : de nouvelles personnes s'installent, dans les logements les moins remplis.
+            while (membres.Count < cible)
+            {
+                Amenagement l = LeMoinsRempli(logements, places, loges);
+                if (l == null) break;
+                loges[l] = (loges.ContainsKey(l) ? loges[l] : 0) + 1;
+                Habitant h = new Habitant { Classe = classe, Logement = l, Numero = prochainNumero++ };
+                h.Cle = "h" + h.Numero;
+                h.Nom = Recensement.NomPour(h.Numero);
+                h.Histoire = "en ville depuis le mois " + v.NumeroTour;
+                habitants.Add(h);
+                membres.Add(h);
+                Arrivees++;
+            }
+
+            // --- Les emplois. Chacun garde son poste tant que son employeur emploie encore sa classe : seul le
+            // nombre total de personnes au travail suit celui de la simulation.
+            List<Amenagement> employeurs = new List<Amenagement>();
+            Dictionary<Amenagement, int> postes = new Dictionary<Amenagement, int>(), pourvus = new Dictionary<Amenagement, int>();
+            int postesEnTout = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                int n = Part(Recensement.EmploisDe(a, classe));
+                if (n <= 0) continue;
+                employeurs.Add(a);
+                postes[a] = n;
+                postesEnTout += n;
+            }
+            int sansEmploi = Math.Min(membres.Count, (int)Math.Round(chomeurs / (float)Recensement.HabitantsParPersonne));
+            int aEmployer = Math.Min(membres.Count - sansEmploi, postesEnTout);
+            int employes = 0;
+            foreach (Habitant h in membres)
+            {
+                if (h.Emploi == null) continue;
+                int n;
+                pourvus.TryGetValue(h.Emploi, out n);
+                if (postes.ContainsKey(h.Emploi) && n < postes[h.Emploi])
+                {
+                    pourvus[h.Emploi] = n + 1;
+                    employes++;
+                    continue;
+                }
+                h.Histoire = "a perdu son emploi " + mois + " : " + Pourquoi(h.Emploi, debout, "« " + h.Emploi.Nom.Trim() + " » a réduit ses effectifs");
+                h.Emploi = null;
+                EmploisPerdus++;
+            }
+            // Plus de chômage dans la classe : les derniers embauchés perdent leur poste.
+            for (int i = membres.Count - 1; i >= 0 && employes > aEmployer; i--)
+            {
+                Habitant h = membres[i];
+                if (h.Emploi == null) continue;
+                pourvus[h.Emploi]--;
+                h.Histoire = "a perdu son emploi " + mois + " : l'emploi recule dans sa classe";
+                h.Emploi = null;
+                employes--;
+                EmploisPerdus++;
+            }
+            // Des postes à pourvoir : l'employeur le moins pourvu embauche la personne sans emploi qui habite le plus près.
+            while (employes < aEmployer)
+            {
+                Amenagement employeur = LeMoinsRempli(employeurs, postes, pourvus);
+                if (employeur == null) break;
+                Habitant choisi = null;
+                int plusPres = int.MaxValue;
+                foreach (Habitant h in membres)
+                {
+                    if (h.Emploi != null) continue;
+                    int d = Ville.Distance(h.Logement.PosX, h.Logement.PosY, h.Logement.Taille, employeur);
+                    if (d < plusPres) { plusPres = d; choisi = h; }
+                }
+                if (choisi == null) break;
+                choisi.Emploi = employeur;
+                choisi.Histoire = "travaille à « " + employeur.Nom.Trim() + " » depuis le mois " + v.NumeroTour;
+                pourvus[employeur] = (pourvus.ContainsKey(employeur) ? pourvus[employeur] : 0) + 1;
+                employes++;
+                Embauches++;
+            }
+        }
+
+        void Partir(Habitant h, List<Habitant> membres)
+        {
+            habitants.Remove(h);
+            membres.Remove(h);
+            Departs++;
+        }
+    }
+
+    public partial class Ville
+    {
+        Registre registre;
+        /// <summary>Les habitants que l'on suit dans les rues, persistants d'un mois à l'autre.</summary>
+        public Registre Registre { get { return registre ?? (registre = new Registre()); } }
     }
 }

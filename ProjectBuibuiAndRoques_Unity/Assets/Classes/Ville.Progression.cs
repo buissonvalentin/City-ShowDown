@@ -103,6 +103,70 @@ namespace ProjectRoquesAndBuiBui
 
         #region Événements
 
+        int annonceFaitePour = -1;
+
+        /// <summary>Le type du prochain événement est fixé dès que sa date l'est : on peut donc l'annoncer.</summary>
+        TypeEvenement TypeDuProchainEvenement { get { return (TypeEvenement)(1 + Hasard(prochainEvenement + 1, 5)); } }
+
+        /// <summary>
+        /// Événement qui approche (dans <see cref="Equilibrage.PreavisEvenement"/> mois au plus), ou Aucun :
+        /// le joueur a le temps de s'y préparer.
+        /// </summary>
+        public TypeEvenement EvenementAnnonce
+        {
+            get
+            {
+                if (evenement != null || !options.Evenements || prochainEvenement < 0 || population < 50) return TypeEvenement.Aucun;
+                if (prochainEvenement - numeroTour > Equilibrage.PreavisEvenement) return TypeEvenement.Aucun;
+                if (options.NombreDeTours > 0 && Math.Max(prochainEvenement, numeroTour) > options.NombreDeTours - 6) return TypeEvenement.Aucun;
+                return TypeDuProchainEvenement;
+            }
+        }
+
+        /// <summary>Mois qui restent avant l'événement annoncé.</summary>
+        public int MoisAvantLEvenement { get { return Math.Max(1, prochainEvenement - numeroTour); } }
+
+        public string NomDeLAnnonce
+        {
+            get
+            {
+                switch (EvenementAnnonce)
+                {
+                    case TypeEvenement.Canicule: return "canicule";
+                    case TypeEvenement.Greve: return "préavis de grève générale";
+                    case TypeEvenement.Incendie: return "risque d'incendie";
+                    case TypeEvenement.VisiteOfficielle: return "visite officielle";
+                    case TypeEvenement.Festival: return "festival";
+                    default: return "";
+                }
+            }
+        }
+
+        /// <summary>Ce que le joueur peut faire d'ici là : l'aléa devient un choix.</summary>
+        public string ConseilAvantLEvenement
+        {
+            get
+            {
+                switch (EvenementAnnonce)
+                {
+                    case TypeEvenement.Canicule:
+                        return "La demande en eau va grimper de " + Math.Round((Equilibrage.EauPendantCanicule - 1f) * 100f) + " % : prévoyez de la marge."
+                            + (AUnHopital ? " Votre hôpital protégera le moral." : " Un hôpital éviterait la baisse de moral.");
+                    case TypeEvenement.Greve:
+                        return "Les entreprises ne paieront plus d'impôts pendant trois mois : gardez de la trésorerie.";
+                    case TypeEvenement.Incendie:
+                        return AUneCaserne ? "Votre caserne limitera les dégâts ; gardez de quoi payer les réparations."
+                            : "Une caserne de pompiers limiterait les dégâts ; gardez de quoi payer les réparations.";
+                    case TypeEvenement.VisiteOfficielle:
+                        return "La délégation paiera une prime si le bonheur atteint " + Equilibrage.BonheurPourVisite + " % et si la pollution reste sous " + Equilibrage.PollutionMaxPourVisite + "."
+                            + (AUnHotel ? "" : " Un hôtel augmenterait la prime.");
+                    case TypeEvenement.Festival:
+                        return "L'attractivité va monter pendant quatre mois : des lieux touristiques en profiteront" + (AUnHotel ? "." : ", un hôtel aussi.");
+                    default: return "";
+                }
+            }
+        }
+
         bool EvenementActif(TypeEvenement type)
         {
             return evenement != null && evenement.Type == type;
@@ -124,10 +188,17 @@ namespace ProjectRoquesAndBuiBui
                 return;
             }
 
+            // Le prochain événement s'annonce quelques mois à l'avance, avec ce qu'il y a à préparer.
+            if (EvenementAnnonce != TypeEvenement.Aucun && annonceFaitePour != prochainEvenement)
+            {
+                annonceFaitePour = prochainEvenement;
+                Annoncer("Alerte — " + NomDeLAnnonce + " dans " + MoisAvantLEvenement + " mois. " + ConseilAvantLEvenement);
+            }
+
             if (!options.Evenements || prochainEvenement < 0 || numeroTour < prochainEvenement || population < 50) return;
             // Pas de nouvel événement dans les derniers mois : il n'aurait pas le temps de se jouer.
             if (options.NombreDeTours > 0 && numeroTour > options.NombreDeTours - 6) return;
-            DeclencherEvenement((TypeEvenement)(1 + Hasard(numeroTour + 1, 5)));
+            DeclencherEvenement(TypeDuProchainEvenement);
         }
 
         /// <summary>Déclenche un événement (aussi utilisé par les tests).</summary>

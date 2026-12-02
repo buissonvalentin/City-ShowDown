@@ -375,6 +375,7 @@ namespace ProjectRoquesAndBuiBui
             CalculCulture();
             CalculAttractivite();
             CalculBonheur();
+            ConsommerLesStocks();
             CalculRevenu();
             argent += revenu;
             DecompterBonus();
@@ -964,6 +965,8 @@ namespace ProjectRoquesAndBuiBui
                 // L'entretien est dû même si le bâtiment n'est pas relié à la route.
                 total -= b.CoutMensuel * CoefficientEntretien;
                 if (!b.EstConnecte) continue;
+                // À l'arrêt faute de camion : ni impôt, ni ventes.
+                if (ALArret(b)) continue;
                 bool greve = EvenementActif(TypeEvenement.Greve);
 
                 IEmployable e = b as IEmployable;

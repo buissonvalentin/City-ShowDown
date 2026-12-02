@@ -6,9 +6,11 @@ using UnityEngine;
 /// La circulation de la ville. Chaque véhicule a une raison de rouler :
 /// - les habitants qui travaillent trop loin pour y aller à pied prennent leur voiture le matin et la reprennent
 ///   le soir (voir <see cref="Pietons"/>) : on les voit partir de chez eux et se garer devant leur travail ;
-/// - les activités font venir et partir des véhicules entre la ville et la sortie, à proportion du trafic que la
-///   simulation leur compte : camions pour les usines, les fermes et les centrales, utilitaires pour les
-///   commerces, voitures et taxis pour le tourisme, la culture et les bureaux ; il y en a moins la nuit ;
+/// - les commerces, les usines et les fermes tiennent un stock : quand il baisse, un camion entre en ville, roule
+///   jusqu'à leur porte, décharge ou charge, et repart. C'est son arrivée qui remplit le stock : un camion pris
+///   dans un bouchon, et le bâtiment finit à l'arrêt ;
+/// - clients, visiteurs et techniciens vont et viennent entre la sortie et les activités, à proportion du trafic
+///   que la simulation leur compte (taxis pour le tourisme, utilitaires pour les centrales) ; moins la nuit ;
 /// - les cars du dépôt (« Parking ») font une tournée d'arrêts devant les grands logements, ceux de la gare
 ///   routière relient la ville à l'extérieur ;
 /// - quand un incendie éclate, un camion de pompiers part de la caserne (ou arrive de l'extérieur s'il n'y en a pas).
@@ -26,11 +28,15 @@ public class Circulation : MonoBehaviour
     const float FluxParTrafic = 0.15f; // véhicules visibles par unité de trafic de la simulation
     const float DecalageVoie = 2.2f;
     const float DecalageGare = 3.0f;   // au départ et à l'arrivée, le véhicule est rangé contre le trottoir
+    // Sur une avenue (même case, chaussée élargie sur les trottoirs) : deux files par sens.
+    const float FileDeGauche = 1.05f, FileDeDroite = 3.15f;
     const float HauteurRoute = 0.22f;
     const float DistanceDeSecurite = 8f;
     const float DepannageApres = 20f;  // secondes à l'arrêt avant d'être retiré de la chaussée
 
     public enum Usage { Habitant, Livraison, Visiteur, Car, Pompiers }
+    /// <summary>Ce qu'il advient d'une demande de départ en voiture.</summary>
+    public enum Depart { Parti, Plein, Impossible }
 
     class Voiture
     {
@@ -48,6 +54,9 @@ public class Circulation : MonoBehaviour
         public HashSet<int> arrets;           // rangs des points où un car s'arrête
         public float pause;                   // secondes d'arrêt restantes (car à un arrêt, pompiers sur place)
         public float arret;                   // secondes passées à l'arrêt, hors arrêts voulus
+        public Amenagement client;            // bâtiment que ce camion vient livrer ou vider
+        public bool aGauche;                  // sa file sur les avenues, choisie au départ une fois pour toutes
+        public int rangDuClient;              // rang du point où il s'arrête devant lui
         public Vector3 dernierePosition;
         public bool signalee;
     }
@@ -65,6 +74,9 @@ public class Circulation : MonoBehaviour
     readonly Dictionary<string, List<GameObject>> modeles = new Dictionary<string, List<GameObject>>();
     readonly List<Activite> activites = new List<Activite>();
     readonly List<Vector2Int> arretsDeCar = new List<Vector2Int>();
+    /// <summary>Bâtiments vers lesquels un camion est déjà en route.</summary>
+    readonly HashSet<Amenagement> servis = new HashSet<Amenagement>();
+    const int MaxCamions = 60;
     float traficTotal;
     Transform reserve, racine;
     int dernierNombreAmenagements = -1;
@@ -128,6 +140,8 @@ public class Circulation : MonoBehaviour
     {
         Ville ville = GameManager.VilleActive;
         if (ville == null || modeles.Count == 0) return;
+        // La ville est à l'écran : ce sont les camions que l'on voit qui approvisionnent les bâtiments.
+        ville.LivraisonsParLaRue = true;
 
         if (ville.Amenagements.Count != dernierNombreAmenagements || Time.time >= prochainRecensement)
         {
@@ -153,7 +167,8 @@ public class Circulation : MonoBehaviour
                 float rythme = Ambiance.Heure > 0.82f ? 0.3f : 1f;
                 if (evenement == TypeEvenement.Greve) rythme *= 0.3f;
                 int cible = ville.Population > 0 ? Mathf.Clamp(Mathf.CeilToInt(traficTotal * FluxParTrafic * rythme), 1, MaxFlux) : 0;
-                if (Nombre(Usage.Livraison) + Nombre(Usage.Visiteur) < cible) FaireVenirOuPartir(ville);
+                if (Nombre(Usage.Visiteur) < cible) FaireVenirOuPartir(ville);
+                EnvoyerUnCamion(ville);
             }
             if (Time.time >= prochainCar)
             {
@@ -232,20 +247,22 @@ public class Circulation : MonoBehaviour
 
     /// <summary>
     /// Un habitant prend sa voiture pour aller d'un bâtiment à un autre. « arrivee » est appelé quand la voiture
-    /// est arrivée et s'est garée. Faux si le trajet est impossible, si la chaussée est occupée devant la porte ou
-    /// s'il y a déjà trop de voitures : l'habitant attend alors un peu et réessaie.
+    /// est arrivée et s'est garée. « Plein » si la chaussée est occupée devant la porte ou s'il y a déjà trop de
+    /// voitures : l'habitant attend alors un peu et réessaie. « Impossible » si aucune rue n'y mène.
     /// </summary>
-    public bool Conduire(Ville ville, Amenagement de, Amenagement vers, ClasseSocial classe, System.Action arrivee)
+    public Depart Conduire(Ville ville, Amenagement de, Amenagement vers, ClasseSocial classe, System.Action arrivee)
     {
-        if (modeles.Count == 0 || Nombre(Usage.Habitant) >= MaxTrajets) return false;
         Vector2Int depart, but;
-        if (!Porte(ville, de, out depart) || !Porte(ville, vers, out but) || depart == but) return false;
+        if (modeles.Count == 0 || !Porte(ville, de, out depart) || !Porte(ville, vers, out but) || depart == but) return Depart.Impossible;
+        List<Vector2Int> chemin = Reseau.PlusCourtChemin(ville.Map, depart, but);
+        if (chemin == null || chemin.Count < 2) return Depart.Impossible;
+        if (Nombre(Usage.Habitant) >= MaxTrajets) return Depart.Plein;
         // Les ouvriers roulent plus souvent en utilitaire.
         string genre = classe == ClasseSocial.ouvriere && Random.value < 0.45f ? "utilitaire" : "voiture";
-        Voiture v = Lancer(ville, depart, but, genre, Usage.Habitant, Random.Range(14f, 19f));
-        if (v == null) return false;
+        Voiture v = LancerSur(chemin, genre, Usage.Habitant, Random.Range(14f, 19f));
+        if (v == null) return Depart.Plein;
         v.aLArrivee = arrivee;
-        return true;
+        return Depart.Parti;
     }
 
     /// <summary>Un véhicule entre en ville pour une activité, ou en repart : le genre dépend de l'activité.</summary>
@@ -260,22 +277,44 @@ public class Circulation : MonoBehaviour
             if (tirage <= 0f) { choisie = a; break; }
         }
         Amenagement lieu = choisie.lieu;
-        string genre;
-        Usage usage = Usage.Livraison;
+        // Les camions de marchandise ont leur propre règle (voir EnvoyerUnCamion) : ici ne roulent que les clients,
+        // les visiteurs et les techniciens.
+        if (lieu is Usine || lieu is Primaire) return;
+        Usage usage = Usage.Visiteur;
         float de = Random.value;
-        if (lieu is Usine || lieu is Primaire || lieu is CompagnieElectricite || lieu is CompagnieEau || lieu is StationEpuration)
-            genre = de < 0.7f ? "camion" : "utilitaire";
-        else if (lieu is Commercant)
-            genre = de < 0.25f ? "camion" : de < 0.65f ? "utilitaire" : "voiture";
-        else
-        {
-            usage = Usage.Visiteur;
-            genre = lieu is Tourisme && de < 0.3f ? "taxi" : de > 0.97f ? "police" : "voiture";
-        }
+        string genre = lieu is CompagnieElectricite || lieu is CompagnieEau || lieu is StationEpuration ? "utilitaire"
+            : lieu is Tourisme && de < 0.3f ? "taxi" : de > 0.97f ? "police" : "voiture";
         Vector2Int sortie = new Vector2Int(Ville.SortieX, Ville.SortieY);
         if (choisie.porte == sortie) return;
         bool arrive = Random.value < 0.5f;
         Lancer(ville, arrive ? sortie : choisie.porte, arrive ? choisie.porte : sortie, genre, usage, genre == "camion" ? Random.Range(11f, 14f) : Random.Range(14f, 20f));
+    }
+
+    /// <summary>
+    /// Les livraisons. Un commerce, une usine ou une ferme dont le stock baisse commande un camion : il entre en
+    /// ville, roule jusqu'à sa porte, s'y arrête le temps de décharger (ou de charger), puis repart vers la sortie.
+    /// C'est son arrivée à la porte qui remplit le stock : s'il est pris dans un bouchon, le bâtiment attend.
+    /// Le plus à court est servi le premier.
+    /// </summary>
+    void EnvoyerUnCamion(Ville ville)
+    {
+        if (Nombre(Usage.Livraison) >= MaxCamions) return;
+        Amenagement client = null;
+        foreach (Amenagement a in ville.Amenagements)
+            if (ville.AttendUnCamion(a) && !servis.Contains(a) && (client == null || a.Autonomie < client.Autonomie)) client = a;
+        Vector2Int porte, sortie = new Vector2Int(Ville.SortieX, Ville.SortieY);
+        if (client == null || !Porte(ville, client, out porte) || porte == sortie) return;
+        List<Vector2Int> aller = Reseau.PlusCourtChemin(ville.Map, sortie, porte);
+        if (aller == null || aller.Count < 2) return;
+        List<Vector2Int> chemin = new List<Vector2Int>(aller);
+        for (int i = aller.Count - 2; i >= 0; i--) chemin.Add(aller[i]);
+        bool gros = client is Usine || client is Primaire || client.Niveau >= 2;
+        Voiture v = LancerSur(chemin, gros ? "camion" : "utilitaire", Usage.Livraison, gros ? Random.Range(11f, 14f) : Random.Range(13f, 16f));
+        if (v == null) return;
+        v.client = client;
+        v.rangDuClient = aller.Count - 1;
+        v.arrets = new HashSet<int> { v.rangDuClient };
+        servis.Add(client);
     }
 
     /// <summary>
@@ -364,7 +403,9 @@ public class Circulation : MonoBehaviour
         if (chemin == null || chemin.Count < 2) return null;
         GameObject modele = Modele(genre);
         if (modele == null) return null;
-        List<Vector3> points = PointsDePassage(chemin);
+        // Poids lourds et cars tiennent la file de droite ; les autres se répartissent.
+        bool aGauche = genre != "camion" && genre != "car" && genre != "scolaire" && Random.value < 0.5f;
+        List<Vector3> points = PointsDePassage(chemin, GameManager.VilleActive, aGauche);
         // On ne sort pas sur la chaussée au nez d'un autre véhicule (les pompiers, si).
         if (usage != Usage.Pompiers)
             foreach (Voiture autre in voitures)
@@ -383,6 +424,7 @@ public class Circulation : MonoBehaviour
         v.prochain = 1;
         v.vitesse = vitesse;
         v.usage = usage;
+        v.aGauche = aGauche;
         v.ici = chemin[0];
         v.vers = chemin[1];
         v.dernierePosition = points[0];
@@ -414,8 +456,9 @@ public class Circulation : MonoBehaviour
     /// Transforme une suite de cases en points de passage décalés sur la voie de droite.
     /// Dans un virage, le point est décalé selon la voie d'arrivée et la voie de départ à la fois.
     /// Le premier et le dernier point sont contre le trottoir : le véhicule quitte sa place et se gare.
+    /// Sur une avenue il y a deux files par sens : chaque véhicule garde la sienne d'un bout à l'autre.
     /// </summary>
-    static List<Vector3> PointsDePassage(List<Vector2Int> chemin)
+    static List<Vector3> PointsDePassage(List<Vector2Int> chemin, Ville ville, bool aGauche)
     {
         List<Vector3> points = new List<Vector3>(chemin.Count);
         for (int i = 0; i < chemin.Count; i++)
@@ -426,10 +469,12 @@ public class Circulation : MonoBehaviour
             if (avant == Vector3.zero) avant = apres;
             if (apres == Vector3.zero) apres = avant;
             bool bout = i == 0 || i == chemin.Count - 1;
-            Vector3 decalage = Droite(avant) * (bout ? DecalageGare : DecalageVoie);
+            bool avenue = Reseau.EstAvenue(ville.Map, chemin[i].x, chemin[i].y);
+            float voie = avenue ? (aGauche && !bout ? FileDeGauche : FileDeDroite) : bout ? DecalageGare : DecalageVoie;
+            Vector3 decalage = Droite(avant) * voie;
             // Virage : les deux voies comptent. Demi-tour sur place (tournée de car) : on reste sur sa voie d'arrivée.
             float angle = Vector3.Dot(avant, apres);
-            if (angle < 0.9f && angle > -0.9f) decalage += Droite(apres) * DecalageVoie;
+            if (angle < 0.9f && angle > -0.9f) decalage += Droite(apres) * voie;
             points.Add(centre + decalage);
         }
         return points;
@@ -458,8 +503,8 @@ public class Circulation : MonoBehaviour
         }
         v.t.localScale = Vector3.one * Mathf.Clamp01(v.age / 0.3f);
 
-        // Un car à son arrêt : il attend ses voyageurs.
-        if (v.pause > 0f && v.usage == Usage.Car)
+        // Un car à son arrêt attend ses voyageurs ; un camion à la porte décharge.
+        if (v.pause > 0f && v.usage != Usage.Pompiers)
         {
             v.pause -= dt;
             v.vitesseActuelle = 0f;
@@ -469,8 +514,10 @@ public class Circulation : MonoBehaviour
         // La route a pu être détruite sous les roues.
         if (!Reseau.EstRoute(ville.Map, v.vers.x, v.vers.y))
         {
+            // On cherche un autre chemin depuis la case où l'on est ; s'il n'y en a pas, le trajet s'arrête là.
+            if (Reprendre(v, ville)) return;
             v.pause = 0f;
-            Terminer(v);
+            Abandonner(v, "rue démolie devant un véhicule, sans autre chemin");
             return;
         }
 
@@ -493,6 +540,13 @@ public class Circulation : MonoBehaviour
                 {
                     v.pause = Random.Range(2.5f, 4f);
                     reste = 0f;
+                    if (v.client != null && v.prochain == v.rangDuClient)
+                    {
+                        // Le camion est à la porte : la livraison est faite.
+                        if (ville.Amenagements.Contains(v.client)) ville.Livrer(v.client);
+                        servis.Remove(v.client);
+                        v.client = null;
+                    }
                 }
                 v.prochain++;
                 if (v.prochain >= v.points.Count) Terminer(v);
@@ -511,7 +565,7 @@ public class Circulation : MonoBehaviour
             if (Pietons.Instance != null && Pietons.Instance.Rapport != null)
                 Pietons.Instance.Rapport.Noter("véhicule immobilisé plus de " + DepannageApres + " s, retiré de la chaussée", v.usage + " en " + v.ici + ", point " + v.prochain + "/" + v.points.Count
                     + ", attente " + v.attente.ToString("0.0") + ", saturation " + saturation.ToString("0.0"));
-            Terminer(v);
+            Abandonner(v, "véhicule immobilisé plus de " + DepannageApres + " s, retiré de la chaussée");
         }
 
         if (!v.arrivee)
@@ -523,8 +577,39 @@ public class Circulation : MonoBehaviour
         }
     }
 
+    /// <summary>Un autre chemin vers la même destination, depuis la case où se trouve le véhicule.</summary>
+    bool Reprendre(Voiture v, Ville ville)
+    {
+        if (v.arrets != null || !Reseau.EstRoute(ville.Map, v.ici.x, v.ici.y)) return false;
+        List<Vector2Int> chemin = Reseau.PlusCourtChemin(ville.Map, v.ici, v.cases[v.cases.Count - 1]);
+        if (chemin == null || chemin.Count < 2) return false;
+        v.cases = chemin;
+        v.points = PointsDePassage(chemin, ville, v.aGauche);
+        v.points[0] = v.t.position;
+        v.prochain = 1;
+        v.vers = chemin[1];
+        return true;
+    }
+
+    /// <summary>
+    /// Le trajet ne peut pas aller au bout. Le véhicule est retiré ; s'il portait un habitant, celui-ci est déposé
+    /// à destination sans trajet visible, ce que l'on compte. Une livraison, elle, n'arrive pas.
+    /// </summary>
+    void Abandonner(Voiture v, string cause)
+    {
+        if (v.usage == Usage.Habitant && Pietons.Instance != null) Pietons.Instance.Secours(cause);
+        else
+        {
+            v.aLArrivee = null;
+            if (Pietons.Instance != null && Pietons.Instance.Rapport != null) RapportEssai.Compter(Pietons.Instance.Rapport.vehiculesPerdus, v.usage + " : " + cause);
+        }
+        Terminer(v);
+    }
+
     void Terminer(Voiture v)
     {
+        // Un camion qui n'a pas atteint son client : la commande reste à faire.
+        if (v.client != null) { servis.Remove(v.client); v.client = null; }
         v.arrivee = true;
         v.disparition = 0.3f;
     }
@@ -553,7 +638,7 @@ public class Circulation : MonoBehaviour
             float devant = Vector3.Dot(ecart, avant);
             float memeSens = Vector3.Dot(autre.t.forward, avant);
             // Le véhicule qui précède, dans la même voie.
-            if (devant > 0f && devant <= DistanceDeSecurite && memeSens >= 0.5f && Mathf.Abs(Vector3.Dot(ecart, droite)) <= 1.6f)
+            if (devant > 0f && devant <= DistanceDeSecurite && memeSens >= 0.5f && Mathf.Abs(Vector3.Dot(ecart, droite)) <= 1.5f)
                 facteur = Mathf.Min(facteur, Mathf.Clamp01((devant - 5f) / (DistanceDeSecurite - 5f)));
             if (!carrefour || Mathf.Abs(memeSens) >= 0.5f) continue;
             // Priorité à qui est déjà engagé dans le carrefour...
@@ -608,10 +693,10 @@ public class Circulation : MonoBehaviour
                 r.Noter("véhicule hors de la route", v.usage + " en " + c);
                 continue;
             }
-            if (v.age > 400f)
+            if (v.age > 400f + v.cases.Count * 4f)
             {
                 v.signalee = true;
-                r.Noter("trajet de véhicule interminable (plus de 400 s)", v.usage + " en " + c + ", " + v.cases.Count + " cases");
+                r.Noter("trajet de véhicule interminable", v.usage + " en " + c + ", " + v.cases.Count + " cases");
             }
         }
     }

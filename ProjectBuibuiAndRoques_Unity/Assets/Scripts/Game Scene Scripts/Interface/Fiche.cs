@@ -174,6 +174,18 @@ public static class Fiche
         if (!a.EstConnecte)
             sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>Non relié.</b> Une route qui mène à la sortie doit passer devant ").Append(a.Entrees.Length > 1 ? "chacune de ses " + a.Entrees.Length + " entrées" : "son entrée").Append(" (cases marquées au sol).</color>\n");
 
+        Ville laVille = GameManager.VilleActive;
+        if (laVille != null && laVille.LivraisonsParLaRue && a.EstConnecte && Ville.TientUnStock(a))
+        {
+            string quoi = a is Commercant ? "Stock en rayon" : "Place à l'entrepôt";
+            if (laVille.ALArret(a))
+                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>À l'arrêt :</b> son camion n'arrive pas. Il ne rapporte plus rien tant que la route n'est pas dégagée.</color>\n");
+            else if (laVille.AttendUnCamion(a))
+                sb.Append(quoi).Append(" : ").Append(a.Autonomie.ToString("0")).Append(" mois <color=").Append(UiRuntime.Hex(UiRuntime.Orange)).Append(">(camion commandé)</color>\n");
+            else
+                sb.Append(quoi).Append(" : ").Append(a.Autonomie.ToString("0")).Append(" mois\n");
+        }
+
         Logement l = a as Logement;
         Primaire p = a as Primaire;
         CompagnieEau eau = a as CompagnieEau;
