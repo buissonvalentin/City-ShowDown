@@ -26,8 +26,14 @@ public class Circulation : MonoBehaviour
     const int MaxFlux = 50;            // véhicules des activités, au plus
     const int MaxTrajets = 65;         // voitures d'habitants, au plus
     const float FluxParTrafic = 0.15f; // véhicules visibles par unité de trafic de la simulation
-    const float DecalageVoie = 2.2f;
-    const float DecalageGare = 3.0f;   // au départ et à l'arrivée, le véhicule est rangé contre le trottoir
+    // Une rue : une file par sens au milieu, une file de stationnement de chaque côté (même chaussée qu'une avenue).
+    const float DecalageVoie = 1.05f;
+    const float DecalageGare = 3.15f;  // au départ et à l'arrivée, le véhicule est dans la file de stationnement
+    const float FileDeStationnement = 3.15f;
+    const int MaxGarees = 180;         // voitures garées à la fois, au plus
+    const float StockDUrgence = 12f;    // mois de stock sous lesquels un commerce se fait livrer sans attendre le soir
+    /// <summary>Bâtiments que plus aucun camion ne peut atteindre à cause des tronçons interdits aux camions.</summary>
+    public readonly HashSet<Amenagement> Barres = new HashSet<Amenagement>();
     // Sur une avenue (même case, chaussée élargie sur les trottoirs) : deux files par sens.
     const float FileDeGauche = 1.05f, FileDeDroite = 3.15f;
     const float HauteurRoute = 0.22f;
@@ -63,6 +69,39 @@ public class Circulation : MonoBehaviour
         public int rangDuClient;              // rang du point où il s'arrête devant lui
         public Vector3 dernierePosition;
         public bool signalee;
+        public string genre;                  // voiture, taxi, utilitaire... : le même modèle repart de sa place
+        public object proprietaire;           // l'habitant à qui elle appartient
+        public Garee place;                   // la place où elle se range en arrivant (null : pas de place, elle s'efface)
+    }
+
+    /// <summary>Une voiture garée le long d'une rue : elle y reste jusqu'à ce que son conducteur la reprenne.</summary>
+    class Garee
+    {
+        public Transform t;
+        public object proprietaire;
+        public string genre;
+        public long cle;
+        public Vector3 position;
+        public Quaternion orientation;
+        public Vector2Int porte;      // case de rue devant le bâtiment où son conducteur est entré
+        public bool visiteur;
+        public float depart;          // pour un visiteur : l'heure de repartir
+        public float depuis;
+    }
+
+    readonly List<Garee> garees = new List<Garee>();
+    readonly HashSet<long> placesPrises = new HashSet<long>();
+
+    /// <summary>Voitures garées le long des rues en ce moment.</summary>
+    public int NombreDeGarees { get { return garees.Count; } }
+
+    /// <summary>Position d'une voiture garée, pour aller la regarder (captures).</summary>
+    public bool UneGaree(out Vector3 position)
+    {
+        position = Vector3.zero;
+        if (garees.Count == 0) return false;
+        position = garees[garees.Count / 2].position;
+        return true;
     }
 
     class Activite
@@ -171,8 +210,10 @@ public class Circulation : MonoBehaviour
                 float rythme = Ambiance.Heure > 0.82f ? 0.3f : 1f;
                 if (evenement == TypeEvenement.Greve) rythme *= 0.3f;
                 int cible = ville.Population > 0 ? Mathf.Clamp(Mathf.CeilToInt(traficTotal * FluxParTrafic * rythme), 1, MaxFlux) : 0;
-                if (Nombre(Usage.Visiteur) < cible) FaireVenirOuPartir(ville);
+                // Le camion d'abord : il entre par la sortie de la ville, comme les visiteurs, et ne doit pas leur céder sa place.
                 EnvoyerUnCamion(ville);
+                if (Nombre(Usage.Visiteur) < cible) FaireVenirOuPartir(ville);
+                FaireRepartirUnVisiteur(ville);
             }
             if (Time.time >= prochainCar)
             {
@@ -194,7 +235,16 @@ public class Circulation : MonoBehaviour
             if (dt > 0f) Avancer(v, ville, dt);
             if (v.arrivee && v.disparition <= 0f)
             {
-                Destroy(v.t.gameObject);
+                // Rangée à sa place : la voiture reste là, garée. Sans place, elle s'efface.
+                if (v.place != null)
+                {
+                    v.place.t = v.t;
+                    v.place.depuis = Time.time;
+                    garees.Add(v.place);
+                    if (Pietons.Instance != null && Pietons.Instance.Rapport != null)
+                        Pietons.Instance.Rapport.maxGarees = Mathf.Max(Pietons.Instance.Rapport.maxGarees, garees.Count);
+                }
+                else Destroy(v.t.gameObject);
                 voitures.RemoveAt(i);
                 // Le conducteur est arrivé : la suite lui appartient (entrer au travail, rentrer chez lui).
                 if (v.aLArrivee != null) v.aLArrivee();
@@ -210,6 +260,8 @@ public class Circulation : MonoBehaviour
     {
         activites.Clear();
         arretsDeCar.Clear();
+        RangerLesGarees(ville);
+        Barres.Clear();   // les interdictions ont pu changer : on réessaie
         traficTotal = 0f;
         List<KeyValuePair<int, Vector2Int>> logements = new List<KeyValuePair<int, Vector2Int>>();
         foreach (Amenagement a in ville.Amenagements)
@@ -254,7 +306,7 @@ public class Circulation : MonoBehaviour
     /// est arrivée et s'est garée. « Plein » si la chaussée est occupée devant la porte ou s'il y a déjà trop de
     /// voitures : l'habitant attend alors un peu et réessaie. « Impossible » si aucune rue n'y mène.
     /// </summary>
-    public Depart Conduire(Ville ville, Amenagement de, Amenagement vers, ClasseSocial classe, System.Action arrivee)
+    public Depart Conduire(Ville ville, Amenagement de, Amenagement vers, ClasseSocial classe, System.Action arrivee, object proprietaire = null)
     {
         Vector2Int depart, but;
         if (modeles.Count == 0 || !Porte(ville, de, out depart) || !Porte(ville, vers, out but) || depart == but) return Depart.Impossible;
@@ -262,9 +314,16 @@ public class Circulation : MonoBehaviour
         if (chemin == null || chemin.Count < 2) return Depart.Impossible;
         if (Nombre(Usage.Habitant) >= MaxTrajets) return Depart.Plein;
         // Les ouvriers roulent plus souvent en utilitaire.
-        string genre = classe == ClasseSocial.ouvriere && Random.value < 0.45f ? "utilitaire" : "voiture";
-        Voiture v = LancerSur(chemin, genre, Usage.Habitant, Random.Range(14f, 19f));
+        // Sa voiture l'attend, garée près de la porte : c'est elle qui repart.
+        Garee sienne = null;
+        if (proprietaire != null)
+            foreach (Garee g in garees)
+                if (g.proprietaire == proprietaire && Mathf.Abs(g.porte.x - depart.x) + Mathf.Abs(g.porte.y - depart.y) <= 4) { sienne = g; break; }
+        string genre = sienne != null ? sienne.genre : classe == ClasseSocial.ouvriere && Random.value < 0.45f ? "utilitaire" : "voiture";
+        Voiture v = LancerSur(chemin, genre, Usage.Habitant, Random.Range(14f, 19f), sienne);
         if (v == null) return Depart.Plein;
+        if (sienne != null) Liberer(sienne, false);
+        v.proprietaire = proprietaire;
         v.aLArrivee = arrivee;
         return Depart.Parti;
     }
@@ -290,7 +349,9 @@ public class Circulation : MonoBehaviour
             : lieu is Tourisme && de < 0.3f ? "taxi" : de > 0.97f ? "police" : "voiture";
         Vector2Int sortie = new Vector2Int(Ville.SortieX, Ville.SortieY);
         if (choisie.porte == sortie) return;
-        bool arrive = Random.value < 0.5f;
+        // Devant une rue où l'on peut se garer, le visiteur arrive, se gare, et repartira de sa place.
+        bool selonX;
+        bool arrive = Random.value < (Stationnable(ville, choisie.porte, out selonX) ? 0.7f : 0.5f);
         Lancer(ville, arrive ? sortie : choisie.porte, arrive ? choisie.porte : sortie, genre, usage, genre == "camion" ? Random.Range(11f, 14f) : Random.Range(14f, 20f));
     }
 
@@ -304,12 +365,22 @@ public class Circulation : MonoBehaviour
     {
         if (Nombre(Usage.Livraison) >= MaxCamions) return;
         Amenagement client = null;
+        // Les commerces se font réapprovisionner en début de soirée (plus tôt seulement si les rayons sont presque vides).
+        float heure = Ambiance.Heure;
+        bool soiree = heure >= Pietons.DebutDeSoiree && heure < Pietons.FinDeSoiree + 0.06f;
         foreach (Amenagement a in ville.Amenagements)
-            if (ville.AttendUnCamion(a) && !servis.Contains(a) && (client == null || a.Autonomie < client.Autonomie)) client = a;
+        {
+            if (!ville.AttendUnCamion(a) || servis.Contains(a) || Barres.Contains(a)) continue;
+            if (a is Commercant && !soiree && a.Autonomie > StockDUrgence) continue;
+            if (client == null || a.Autonomie < client.Autonomie) client = a;
+        }
         Vector2Int porte, sortie = new Vector2Int(Ville.SortieX, Ville.SortieY);
         if (client == null || !Porte(ville, client, out porte) || porte == sortie) return;
-        List<Vector2Int> aller = Reseau.PlusCourtChemin(ville.Map, sortie, porte);
+        // Un camion contourne les tronçons « Interdit aux camions » ; s'il n'y a pas d'autre chemin, il ne vient pas.
+        List<Vector2Int> aller = Reseau.PlusCourtChemin(ville.Map, sortie, porte, true);
+        if (aller == null && Reseau.PlusCourtChemin(ville.Map, sortie, porte) != null) { Barres.Add(client); return; }
         if (aller == null || aller.Count < 2) return;
+        if (client is Commercant && soiree && Pietons.Instance != null && Pietons.Instance.Rapport != null) Pietons.Instance.Rapport.livraisonsDuSoir++;
         List<Vector2Int> chemin = new List<Vector2Int>(aller);
         for (int i = aller.Count - 2; i >= 0; i--) chemin.Add(aller[i]);
         bool gros = client is Usine || client is Primaire || client.Niveau >= 2;
@@ -402,7 +473,7 @@ public class Circulation : MonoBehaviour
         return LancerSur(Reseau.PlusCourtChemin(ville.Map, depart, arrivee), genre, usage, vitesse);
     }
 
-    Voiture LancerSur(List<Vector2Int> chemin, string genre, Usage usage, float vitesse)
+    Voiture LancerSur(List<Vector2Int> chemin, string genre, Usage usage, float vitesse, Garee depuis = null)
     {
         if (chemin == null || chemin.Count < 2) return null;
         GameObject modele = Modele(genre);
@@ -415,13 +486,25 @@ public class Circulation : MonoBehaviour
             foreach (Voiture autre in voitures)
                 if (!autre.arrivee && (autre.t.position - points[0]).sqrMagnitude < 81f) return null;
 
-        GameObject go = Instantiate(modele, racine);
-        go.SetActive(true);
-        go.transform.position = points[0];
-        go.transform.rotation = Quaternion.LookRotation(points[1] - points[0]);
-        go.transform.localScale = Vector3.zero;
+        GameObject go;
+        if (depuis != null && depuis.t != null)
+        {
+            // La voiture garée quitte sa place : c'est le même véhicule, il part d'où il est.
+            go = depuis.t.gameObject;
+            points[0] = go.transform.position;
+        }
+        else
+        {
+            go = Instantiate(modele, racine);
+            go.SetActive(true);
+            go.transform.position = points[0];
+            go.transform.rotation = Quaternion.LookRotation(points[1] - points[0]);
+            go.transform.localScale = Vector3.zero;
+        }
 
         Voiture v = new Voiture();
+        v.genre = genre;
+        if (depuis != null) v.age = 0.3f;
         v.t = go.transform;
         v.points = points;
         v.cases = chemin;
@@ -440,6 +523,99 @@ public class Circulation : MonoBehaviour
             r.maxVoitures = Mathf.Max(r.maxVoitures, voitures.Count);
         }
         return v;
+    }
+
+    /// <summary>
+    /// Vrai si l'on peut se garer le long de cette case : une rue droite (ni avenue, ni carrefour, ni virage, ni
+    /// la route de sortie). « selonX » dit dans quel sens elle court.
+    /// </summary>
+    static bool Stationnable(Ville ville, Vector2Int c, out bool selonX)
+    {
+        selonX = false;
+        if (ville == null || !Reseau.EstRoute(ville.Map, c.x, c.y) || Reseau.EstAvenue(ville.Map, c.x, c.y)) return false;
+        if (c.x == Ville.SortieX && c.y == Ville.SortieY) return false;
+        bool x = Reseau.EstRoute(ville.Map, c.x - 1, c.y) || Reseau.EstRoute(ville.Map, c.x + 1, c.y);
+        bool z = Reseau.EstRoute(ville.Map, c.x, c.y - 1) || Reseau.EstRoute(ville.Map, c.x, c.y + 1);
+        selonX = x;
+        return x != z;
+    }
+
+    /// <summary>
+    /// Le véhicule arrive : il cherche une place libre le long de la rue, à droite, devant sa destination ou dans
+    /// les trois cases qui la précèdent. S'il en trouve une il s'y range et y reste ; sinon il s'efface.
+    /// </summary>
+    void SeGarer(Voiture v, Ville ville)
+    {
+        if ((v.usage != Usage.Habitant && v.usage != Usage.Visiteur) || garees.Count >= MaxGarees || v.cases == null) return;
+        Vector2Int fin = v.cases[v.cases.Count - 1];
+        if (fin.x == Ville.SortieX && fin.y == Ville.SortieY) return;
+        Vector3 cap = v.t.forward;
+        for (int i = v.cases.Count - 1; i >= Mathf.Max(0, v.cases.Count - 4); i--)
+        {
+            Vector2Int c = v.cases[i];
+            bool selonX;
+            if (!Stationnable(ville, c, out selonX)) continue;
+            Vector3 axe = selonX ? Vector3.right : Vector3.forward;
+            Vector3 sens = Vector3.Dot(cap, axe) >= 0f ? axe : -axe;
+            Vector3 cote = Droite(sens);
+            int coteId = cote.x + cote.z > 0f ? 1 : 0;
+            for (int k = 0; k < 2; k++)
+            {
+                long cle = ((long)c.x << 24) | ((long)c.y << 8) | (long)(coteId << 1) | (long)k;
+                if (placesPrises.Contains(cle)) continue;
+                placesPrises.Add(cle);
+                v.place = new Garee
+                {
+                    cle = cle,
+                    position = Centre(c) + sens * (k == 0 ? 2.5f : -2.5f) + cote * FileDeStationnement,
+                    orientation = Quaternion.LookRotation(sens),
+                    porte = fin,
+                    genre = v.genre,
+                    proprietaire = v.proprietaire,
+                    visiteur = v.usage == Usage.Visiteur,
+                    depart = Time.time + Random.Range(15f, 45f),
+                };
+                v.disparition = 1f;
+                return;
+            }
+        }
+    }
+
+    void Liberer(Garee g, bool detruire)
+    {
+        placesPrises.Remove(g.cle);
+        garees.Remove(g);
+        if (detruire && g.t != null) Destroy(g.t.gameObject);
+    }
+
+    /// <summary>Un visiteur garé a fini sa visite : il reprend sa voiture et quitte la ville.</summary>
+    void FaireRepartirUnVisiteur(Ville ville)
+    {
+        Vector2Int sortie = new Vector2Int(Ville.SortieX, Ville.SortieY);
+        foreach (Garee g in garees)
+        {
+            if (!g.visiteur || Time.time < g.depart || g.t == null) continue;
+            Vector2Int ici = Placement.Case(g.t.position);
+            List<Vector2Int> chemin = Reseau.PlusCourtChemin(ville.Map, ici, sortie);
+            if (chemin == null || chemin.Count < 2) { g.depart = Time.time + 20f; continue; }
+            Voiture v = LancerSur(chemin, g.genre, Usage.Visiteur, Random.Range(14f, 20f), g);
+            if (v == null) { g.depart = Time.time + 3f; continue; }
+            Liberer(g, false);
+            return;
+        }
+    }
+
+    /// <summary>Retire les voitures garées dont la rue a disparu ou changé, et celles que personne n'est venu reprendre.</summary>
+    void RangerLesGarees(Ville ville)
+    {
+        for (int i = garees.Count - 1; i >= 0; i--)
+        {
+            Garee g = garees[i];
+            bool selonX;
+            bool perdue = g.t == null || !Stationnable(ville, Placement.Case(g.position), out selonX);
+            bool oubliee = Time.time - g.depuis > (g.visiteur ? 400f : 900f);
+            if (perdue || oubliee) Liberer(g, true);
+        }
     }
 
     #endregion
@@ -499,8 +675,18 @@ public class Circulation : MonoBehaviour
         v.age += dt;
         if (v.arrivee)
         {
-            // Arrêtée à destination (les pompiers restent sur place le temps d'intervenir), puis elle s'efface : garée.
+            // Arrêtée à destination (les pompiers restent sur place le temps d'intervenir).
             if (v.pause > 0f) { v.pause -= dt; return; }
+            // Elle a une place : on la voit s'y ranger, puis elle y reste.
+            if (v.place != null)
+            {
+                v.t.localScale = Vector3.one;
+                v.t.position = Vector3.MoveTowards(v.t.position, v.place.position, 7f * dt);
+                v.t.rotation = Quaternion.RotateTowards(v.t.rotation, v.place.orientation, 220f * dt);
+                if ((v.t.position - v.place.position).sqrMagnitude < 0.01f) v.disparition = 0f;
+                return;
+            }
+            // Pas de place le long de la rue (avenue, carrefour, rue pleine) : elle s'efface.
             v.disparition -= dt;
             v.t.localScale = Vector3.one * Mathf.Clamp01(v.disparition / 0.3f);
             return;
@@ -553,7 +739,7 @@ public class Circulation : MonoBehaviour
                     }
                 }
                 v.prochain++;
-                if (v.prochain >= v.points.Count) Terminer(v);
+                if (v.prochain >= v.points.Count) { Terminer(v); SeGarer(v, ville); }
             }
             else
             {

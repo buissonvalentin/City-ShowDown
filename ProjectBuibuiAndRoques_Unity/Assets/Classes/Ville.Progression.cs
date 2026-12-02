@@ -179,6 +179,8 @@ namespace ProjectRoquesAndBuiBui
             if (evenement != null)
             {
                 evenement.ToursRestants--;
+                if (GreveDeborde && evenement.ToursRestants == Equilibrage.DureeGreveSansReponse - Equilibrage.MoisAvantQueLaGreveDeborde)
+                    Annoncer("La grève s'étend : restés sans réponse, les piquets débordent sur la chaussée, ralentissent les livraisons du quartier et le moral baisse encore. Négocier coûte " + Texte.Nombre(CoutDeNegociation) + " et y met fin tout de suite.");
                 if (evenement.ToursRestants <= 0)
                 {
                     TerminerEvenement();
@@ -217,6 +219,11 @@ namespace ProjectRoquesAndBuiBui
                     evenement.Nom = "Grève générale";
                     evenement.Description = "Les entreprises ne paient plus d'impôts et le moral baisse.";
                     evenement.ToursRestants = 3;
+                    if (options.Societe)
+                    {
+                        evenement.Description += " Sans réponse au bout de " + Equilibrage.MoisAvantQueLaGreveDeborde + " mois, les piquets débordent sur la chaussée. Négocier (" + Texte.Nombre(CoutDeNegociation) + ") y met fin.";
+                        evenement.ToursRestants = Equilibrage.DureeGreveSansReponse;
+                    }
                     break;
                 case TypeEvenement.Incendie:
                     float degats = (float)Math.Round(Equilibrage.DegatsIncendieFixes + Math.Max(0f, argent) * Equilibrage.DegatsIncendiePart);

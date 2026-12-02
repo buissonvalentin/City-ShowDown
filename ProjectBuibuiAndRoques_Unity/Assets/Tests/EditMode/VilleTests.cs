@@ -218,8 +218,8 @@ namespace CityShowdown.Tests
                 {
                     if (!logements.ContainsKey(h.Cle)) continue;
                     Assert.AreSame(logements[h.Cle], h.Logement, h.Nom + " n'a aucune raison de déménager");
-                    // Un emploi ne change jamais sans passer par le chômage, et la cause est écrite.
-                    if (emplois[h.Cle] != null && h.Emploi != emplois[h.Cle])
+                    // Un emploi ne change jamais sans cause écrite : le chômage, ou la bourse à l'emploi de proximité.
+                    if (emplois[h.Cle] != null && h.Emploi != emplois[h.Cle] && !(h.Histoire.Contains("a changé d'employeur") || h.Histoire.Contains("a échangé son poste")))
                     {
                         Assert.IsNull(h.Emploi, h.Nom + " ne change pas d'employeur du jour au lendemain");
                         StringAssert.Contains("a perdu son emploi", h.Histoire);

@@ -55,7 +55,70 @@ namespace ProjectRoquesAndBuiBui
         }
 
         /// <summary>Plus court chemin par la route entre deux cases, extrémités comprises ; null s'il n'y en a pas.</summary>
-        public static List<Vector2Int> PlusCourtChemin(Terrain map, Vector2Int depart, Vector2Int arrivee)
+        /// <summary>Vrai si la case est une route frappée du tampon « Interdit aux camions ».</summary>
+        public static bool SansCamions(Terrain map, int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= map.Taille || y >= map.Taille) return false;
+            Route route = map.Carte[y, x] as Route;
+            return route != null && route.SansCamions;
+        }
+
+        /// <summary>Pose ou retire le tampon sur une case de route (jamais sur la sortie de la ville). Rend vrai si la case a changé.</summary>
+        public static bool InterdireAuxCamions(Terrain map, int x, int y, bool interdit)
+        {
+            if (x < 0 || y < 0 || x >= map.Taille || y >= map.Taille) return false;
+            Route route = map.Carte[y, x] as Route;
+            if (route == null || route.EstSortie || route.SansCamions == interdit) return false;
+            route.SansCamions = interdit;
+            return true;
+        }
+
+        static int VoisinsEnRoute(Terrain map, Vector2Int c)
+        {
+            int n = 0;
+            foreach (Vector2Int d in Voisins) if (EstRoute(map, c.x + d.x, c.y + d.y)) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Le tronçon auquel appartient une case de route : la rue, virages compris, d'un carrefour au suivant
+        /// (carrefours et sortie de la ville exclus). Un carrefour est un tronçon à lui seul.
+        /// </summary>
+        public static List<Vector2Int> Troncon(Terrain map, int x, int y)
+        {
+            List<Vector2Int> cases = new List<Vector2Int>();
+            if (!EstRoute(map, x, y) || (map.Carte[y, x] as Route).EstSortie) return cases;
+            Vector2Int origine = new Vector2Int(x, y);
+            cases.Add(origine);
+            if (VoisinsEnRoute(map, origine) > 2) return cases;
+            HashSet<Vector2Int> vus = new HashSet<Vector2Int> { origine };
+            foreach (Vector2Int d in Voisins)
+            {
+                Vector2Int c = origine + d;
+                while (EstRoute(map, c.x, c.y) && !vus.Contains(c) && VoisinsEnRoute(map, c) <= 2 && !(map.Carte[c.y, c.x] as Route).EstSortie)
+                {
+                    vus.Add(c);
+                    cases.Add(c);
+                    Vector2Int suite = c;
+                    foreach (Vector2Int e in Voisins)
+                        if (EstRoute(map, c.x + e.x, c.y + e.y) && !vus.Contains(c + e)) { suite = c + e; break; }
+                    if (suite == c) break;
+                    c = suite;
+                }
+            }
+            return cases;
+        }
+
+        /// <summary>Frappe (ou rouvre) tout un tronçon d'un seul geste. Rend le nombre de cases changées.</summary>
+        public static int InterdireLeTroncon(Terrain map, int x, int y, bool interdit)
+        {
+            int n = 0;
+            foreach (Vector2Int c in Troncon(map, x, y)) if (InterdireAuxCamions(map, c.x, c.y, interdit)) n++;
+            return n;
+        }
+
+        /// <param name="camion">Vrai pour un camion : il évite les tronçons interdits (sauf la première et la dernière case).</param>
+        public static List<Vector2Int> PlusCourtChemin(Terrain map, Vector2Int depart, Vector2Int arrivee, bool camion = false)
         {
             if (!EstRoute(map, depart.x, depart.y) || !EstRoute(map, arrivee.x, arrivee.y)) return null;
             int taille = map.Taille;
@@ -73,6 +136,7 @@ namespace ProjectRoquesAndBuiBui
                 {
                     Vector2Int n = c + d;
                     if (!EstRoute(map, n.x, n.y) || precedent[n.y * taille + n.x] >= 0) continue;
+                    if (camion && n != arrivee && SansCamions(map, n.x, n.y)) continue;
                     precedent[n.y * taille + n.x] = c.y * taille + c.x;
                     file.Enqueue(n);
                 }

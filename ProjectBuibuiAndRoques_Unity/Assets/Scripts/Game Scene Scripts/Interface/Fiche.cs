@@ -186,6 +186,15 @@ public static class Fiche
                 sb.Append(quoi).Append(" : ").Append(a.Autonomie.ToString("0")).Append(" mois\n");
         }
 
+        if (laVille != null && a.EstConnecte && a.Ponctualite < 0.999f)
+        {
+            int suivis = 0, retard = 0;
+            bool pointe = Pietons.Instance != null && Pietons.Instance.PointageDe(a, out suivis, out retard);
+            sb.Append("<color=").Append(UiRuntime.Hex(a.Ponctualite < 0.75f ? UiRuntime.Rouge : UiRuntime.Orange)).Append("><b>Retards ce matin :</b> ")
+                .Append(pointe ? retard + " des " + suivis + " personnes suivies" : Texte.Pourcent(100f * (1f - a.Ponctualite)) + " du personnel")
+                .Append(", productivité ").Append(Texte.Pourcent(100f * laVille.Productivite(a))).Append(" jusqu'à demain.</color>").Append('\n');
+        }
+
         Logement l = a as Logement;
         Primaire p = a as Primaire;
         CompagnieEau eau = a as CompagnieEau;
@@ -202,6 +211,15 @@ public static class Fiche
             sb.Append("Logement de la classe ").Append(NomClasse(l.Classe)).Append(" : ").Append(l.CapaciteMax).Append(" places\n");
             Color teinte = l.Agrement >= 5f ? UiRuntime.Vert : l.Agrement > -5f ? UiRuntime.Gris : UiRuntime.Rouge;
             sb.Append("Voisinage : <color=").Append(UiRuntime.Hex(teinte)).Append(">").Append(l.Agrement >= 0 ? "+" : "").Append(l.Agrement.ToString("0")).Append(" (").Append(NomAgrement(l.Agrement)).Append(")</color>\n");
+            if (laVille != null)
+            {
+                float ici = laVille.BonheurDuLogement(l);
+                sb.Append("Bonheur ici : ").Append(Texte.Pourcent(ici)).Append(ici >= Facades.SeuilFleuri ? " — façade fleurie" : ici < Facades.SeuilDegrade ? " — façade dégradée, affiches de protestation" : "").Append('\n');
+            }
+            if (l.Gentrifie)
+                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Ancien immeuble ouvrier, embourgeoisé : moins de places, une autre classe.</color>").Append('\n');
+            else if (l.Embourgeoisement > 0 && l.Classe == ClasseSocial.ouvriere)
+                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Orange)).Append(">Quartier recherché : attire la classe aisée depuis ").Append(l.Embourgeoisement).Append(" mois sur ").Append(Equilibrage.MoisPourEmbourgeoiser).Append(" avant de changer de mains.</color>").Append('\n');
         }
         if (p != null)
         {

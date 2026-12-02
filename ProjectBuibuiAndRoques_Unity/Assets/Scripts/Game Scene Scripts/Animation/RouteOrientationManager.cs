@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ProjectRoquesAndBuiBui;
 
@@ -85,16 +86,24 @@ public class RouteOrientationManager : MonoBehaviour {
     public const float DemiChausseeAvenue = 4.2f;
 
     static Material bitume, peinture, peintureAxe;
+    readonly List<Vector3>[] sommets = { new List<Vector3>(), new List<Vector3>(), new List<Vector3>() };
 
     /// <summary>
-    /// Une avenue occupe la même case qu'une route : ses quatre voies sont prises sur les trottoirs. On pose donc,
-    /// par-dessus la dalle de la route, une chaussée plus large et son marquage (axe plein, deux files par sens).
+    /// Rue ou avenue, la case est la même et la chaussée aussi : elle est élargie sur les trottoirs.
+    /// - une rue a une file par sens au milieu et une file de stationnement de chaque côté (axe en pointillés,
+    ///   places délimitées) ;
+    /// - une avenue a deux files par sens et pas de stationnement (axe plein jaune).
+    /// La chaussée et son marquage sont posés par-dessus la dalle de la route, en un maillage par matière.
     /// </summary>
     void TracerLesVoies(bool avenue)
     {
-        if (voies != null) Destroy(voies.gameObject);
+        if (voies != null)
+        {
+            foreach (MeshFilter f in voies.GetComponentsInChildren<MeshFilter>()) if (f.sharedMesh != null) Destroy(f.sharedMesh);
+            Destroy(voies.gameObject);
+        }
         voies = null;
-        if (!avenue) return;
+        if (lien != null && lien.Amenagement is Route && ((Route)lien.Amenagement).EstSortie) return;
         if (bitume == null)
         {
             bitume = Silhouette.Materiau(new Color(0.27f, 0.27f, 0.31f));
@@ -108,49 +117,95 @@ public class RouteOrientationManager : MonoBehaviour {
         voies.position = new Vector3(transform.position.x, 0f, transform.position.z);
         voies.rotation = Quaternion.identity;
         voies.localScale = new Vector3(1f / transform.lossyScale.x, 1f / transform.lossyScale.y, 1f / transform.lossyScale.z);
+        foreach (List<Vector3> liste in sommets) liste.Clear();
 
         // Dans le repère du monde : « top » vers les x décroissants, « bot » vers les x croissants,
         // « left » vers les z décroissants, « right » vers les z croissants.
         float w = DemiChausseeAvenue, demi = 5f;
         bool aucune = !top && !bot && !left && !right;
-        Plaque(new Vector3(0, h, 0), new Vector3(2 * w, 0.02f, 2 * w), bitume);
-        if (top || aucune) Plaque(new Vector3(-(demi + w) / 2f, h, 0), new Vector3(demi - w, 0.02f, 2 * w), bitume);
-        if (bot || aucune) Plaque(new Vector3((demi + w) / 2f, h, 0), new Vector3(demi - w, 0.02f, 2 * w), bitume);
-        if (left) Plaque(new Vector3(0, h, -(demi + w) / 2f), new Vector3(2 * w, 0.02f, demi - w), bitume);
-        if (right) Plaque(new Vector3(0, h, (demi + w) / 2f), new Vector3(2 * w, 0.02f, demi - w), bitume);
+        Plaque(new Vector3(0, h, 0), new Vector3(2 * w, 0.02f, 2 * w), 0);
+        if (top || aucune) Plaque(new Vector3(-(demi + w) / 2f, h, 0), new Vector3(demi - w, 0.02f, 2 * w), 0);
+        if (bot || aucune) Plaque(new Vector3((demi + w) / 2f, h, 0), new Vector3(demi - w, 0.02f, 2 * w), 0);
+        if (left) Plaque(new Vector3(0, h, -(demi + w) / 2f), new Vector3(2 * w, 0.02f, demi - w), 0);
+        if (right) Plaque(new Vector3(0, h, (demi + w) / 2f), new Vector3(2 * w, 0.02f, demi - w), 0);
 
         // Le marquage ne se trace que sur les tronçons droits (et les impasses) : un carrefour reste nu.
         bool selonX = (top || bot || aucune) && !left && !right;
         bool selonZ = (left || right) && !top && !bot;
-        if (!selonX && !selonZ) return;
-        float hp = h + 0.014f;
-        Ligne(selonX, 0f, -demi, demi, 0.2f, hp, peintureAxe);
-        for (int cote = -1; cote <= 1; cote += 2)
-            for (int i = 0; i < 3; i++)
+        if (selonX || selonZ)
+        {
+            float hp = h + 0.014f;
+            if (avenue)
             {
-                float centre = -demi + demi / 3f + i * 2f * demi / 3f;
-                Ligne(selonX, cote * w / 2f, centre - 0.85f, centre + 0.85f, 0.14f, hp, peinture);
+                Ligne(selonX, 0f, -demi, demi, 0.2f, hp, 2);
+                for (int cote = -1; cote <= 1; cote += 2)
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float centre = -demi + demi / 3f + i * 2f * demi / 3f;
+                        Ligne(selonX, cote * w / 2f, centre - 0.85f, centre + 0.85f, 0.14f, hp, 1);
+                    }
             }
+            else
+            {
+                // Axe en pointillés ; de chaque côté, la file de stationnement et ses deux places par case.
+                for (int i = 0; i < 3; i++)
+                {
+                    float centre = -demi + demi / 3f + i * 2f * demi / 3f;
+                    Ligne(selonX, 0f, centre - 0.9f, centre + 0.9f, 0.14f, hp, 1);
+                }
+                for (int cote = -1; cote <= 1; cote += 2)
+                {
+                    Ligne(selonX, cote * w / 2f, -demi, demi, 0.08f, hp, 1);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float le = k == 0 ? -demi + 0.04f : 0f;
+                        Vector3 centre = selonX ? new Vector3(le, hp, cote * w * 0.75f) : new Vector3(cote * w * 0.75f, hp, le);
+                        Plaque(centre, selonX ? new Vector3(0.08f, 0.02f, w / 2f) : new Vector3(w / 2f, 0.02f, 0.08f), 1);
+                    }
+                }
+            }
+        }
+
+        Material[] matieres = { bitume, peinture, peintureAxe };
+        for (int m = 0; m < 3; m++)
+        {
+            if (sommets[m].Count == 0) continue;
+            Mesh maillage = new Mesh();
+            maillage.name = "Voies";
+            maillage.SetVertices(sommets[m]);
+            int[] triangles = new int[sommets[m].Count / 4 * 6];
+            for (int q = 0; q < sommets[m].Count / 4; q++)
+            {
+                triangles[q * 6] = q * 4; triangles[q * 6 + 1] = q * 4 + 1; triangles[q * 6 + 2] = q * 4 + 2;
+                triangles[q * 6 + 3] = q * 4; triangles[q * 6 + 4] = q * 4 + 2; triangles[q * 6 + 5] = q * 4 + 3;
+            }
+            maillage.triangles = triangles;
+            maillage.RecalculateNormals();
+            GameObject go = new GameObject("Couche" + m);
+            go.transform.SetParent(voies, false);
+            go.AddComponent<MeshFilter>().sharedMesh = maillage;
+            MeshRenderer rendu = go.AddComponent<MeshRenderer>();
+            rendu.sharedMaterial = matieres[m];
+            rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
     }
 
-    void Ligne(bool selonX, float ecart, float de, float a, float largeur, float h, Material matiere)
+    void Ligne(bool selonX, float ecart, float de, float a, float largeur, float h, int matiere)
     {
         float milieu = (de + a) / 2f, longueur = a - de;
         if (selonX) Plaque(new Vector3(milieu, h, ecart), new Vector3(longueur, 0.02f, largeur), matiere);
         else Plaque(new Vector3(ecart, h, milieu), new Vector3(largeur, 0.02f, longueur), matiere);
     }
 
-    void Plaque(Vector3 centre, Vector3 taille, Material matiere)
+    /// <summary>Un rectangle à plat, vu du dessus, ajouté à la couche de sa matière.</summary>
+    void Plaque(Vector3 centre, Vector3 taille, int matiere)
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = "Plaque";
-        Destroy(go.GetComponent<Collider>());
-        go.transform.SetParent(voies, false);
-        go.transform.localPosition = centre;
-        go.transform.localScale = taille;
-        MeshRenderer rendu = go.GetComponent<MeshRenderer>();
-        rendu.sharedMaterial = matiere;
-        rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        float x = taille.x / 2f, z = taille.z / 2f;
+        List<Vector3> liste = sommets[matiere];
+        liste.Add(centre + new Vector3(-x, 0f, -z));
+        liste.Add(centre + new Vector3(-x, 0f, z));
+        liste.Add(centre + new Vector3(x, 0f, z));
+        liste.Add(centre + new Vector3(x, 0f, -z));
     }
 
     public int NombresDeSorties()

@@ -391,6 +391,77 @@ public class CapturesAuto : MonoBehaviour
         foreach (Plaintes.Plainte p in Plaintes.Calculer(gm.ville, 3)) phase1 += " | " + p.Texte;
         File.WriteAllText(Path.Combine(dossier, "phase1.txt"), phase1);
 
+        // ---------------- Phase 2
+        string phase2 = "";
+        gm.ville.Options.Societe = true;
+
+        // Stationnement : on laisse la ville rouler jusqu'à voir des voitures garées, puis on va en regarder une.
+        gm.Play();
+        for (int s = 0; s < 120 && (Circulation.Instance == null || Circulation.Instance.NombreDeGarees < 4); s++) yield return new WaitForSecondsRealtime(1f);
+        Vector3 garee;
+        if (Circulation.Instance != null && Circulation.Instance.UneGaree(out garee))
+        {
+            Viser(new Vector3(garee.x + 50f, 55f, garee.z), new Vector3(48f, 270f, 0f));
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capturer("12a-stationnement");
+        }
+        phase2 += "voitures garées le long des rues : " + (Circulation.Instance != null ? Circulation.Instance.NombreDeGarees : -1) + ", heure " + Ambiance.Heure.ToString("0.00") + "\n";
+
+        // Tampon « Interdit aux camions » : visé, puis posé sur le tronçon devant l'employeur.
+        int[] devant = employeur != null ? gm.ville.PorteSurLaRue(employeur) : null;
+        if (devant != null)
+        {
+            Vector2Int rue = new Vector2Int(devant[0], devant[1]);
+            Viser(new Vector3(rue.x * 10f + 80f, 85f, rue.y * 10f), new Vector3(48f, 270f, 0f));
+            souris.ToggleTampon();
+            souris.CaseForcee = rue;
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capturer("12b-tampon-vise");
+            int frappees = souris.Tamponner(rue);
+            souris.CaseForcee = null;
+            souris.Annuler();
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capturer("12c-tampon-pose");
+            phase2 += "tampon : " + frappees + " cases interdites aux camions devant « " + employeur.Nom.Trim() + " »\n";
+            souris.Tamponner(rue);
+        }
+
+        // Demande d'un habitant du registre.
+        Demande demande = gm.ville.ProposerUneDemande();
+        yield return new WaitForSecondsRealtime(1.6f);
+        yield return Capturer("12d-demande");
+        phase2 += "demande : " + (demande != null ? demande.Texte + " (échéance mois " + demande.Echeance + ")" : "aucune") + "\n";
+
+        // Façades : l'état réel d'abord, puis les deux décors imposés pour les voir.
+        yield return new WaitForSecondsRealtime(3.2f);
+        phase2 += "façades (état réel) : " + (Facades.Instance != null ? Facades.Instance.Fleuries + " fleuries, " + Facades.Instance.Degradees + " dégradées" : "absent") + ", bonheur " + gm.ville.Bonheur.ToString("0") + " %\n";
+        Amenagement logis = voisin;
+        if (logis == null) foreach (Amenagement a in gm.ville.Amenagements) if (a is Logement && a.EstConnecte) { logis = a; break; }
+        if (logis != null && Facades.Instance != null)
+        {
+            Viser(new Vector3(logis.PosX * 10f + 46f, 17f, logis.PosY * 10f + 5f), new Vector3(22f, 270f, 0f));
+            Facades.Instance.EtatImpose = 1;
+            yield return new WaitForSecondsRealtime(3.4f);
+            yield return Capturer("12e-facades-fleuries");
+            Facades.Instance.EtatImpose = -1;
+            yield return new WaitForSecondsRealtime(3.4f);
+            yield return Capturer("12f-facades-degradees");
+            Facades.Instance.EtatImpose = null;
+        }
+
+        // Grève restée sans réponse : elle déborde, puis on négocie.
+        gm.ville.DeclencherEvenement(TypeEvenement.Greve);
+        gm.ville.Tour();
+        gm.ville.Tour();
+        if (employeur != null) Viser(new Vector3(employeur.PosX * 10f + 75f, 65f, employeur.PosY * 10f + 10f), new Vector3(46f, 270f, 0f));
+        yield return new WaitForSecondsRealtime(25f);
+        yield return Capturer("12g-greve-qui-deborde");
+        float avantAccord = gm.ville.Argent;
+        phase2 += "grève : déborde " + gm.ville.GreveDeborde + ", négociation " + gm.ville.CoutDeNegociation + ", accord " + gm.ville.NegocierLaGreve() + ", payé " + (avantAccord - gm.ville.Argent) + "\n";
+        phase2 += "bourse à l'emploi : " + gm.ville.Registre.Echanges + " échanges ; employeurs en retard : " + gm.ville.EmployeursEnRetard + "\n";
+        File.WriteAllText(Path.Combine(dossier, "phase2.txt"), phase2);
+        gm.Pause();
+
         gm.ville.PopulationMax = 100000;
         gm.ville.Argent += 5000000f;
         DevisRoute devis = Reseau.Evaluer(gm.ville, Reseau.TraceEnEquerre(new Vector2Int(1, Ville.SortieY), new Vector2Int(14, Ville.SortieY)), "Avenue");

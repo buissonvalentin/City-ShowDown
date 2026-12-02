@@ -47,6 +47,9 @@ public partial class InterfaceJeu : MonoBehaviour
     GameObject modeleRoute;
     Image fondDemolition;
     Image fondAmelioration;
+    Image fondTampon;
+    RectTransform encartDemande;
+    Text texteDemande;
     RectTransform bandeauAide;
     Text texteAide;
     RectTransform bulleCurseur;
@@ -100,6 +103,7 @@ public partial class InterfaceJeu : MonoBehaviour
         ConstruireAlertes();
         ConstruirePlaintes();
         if (GetComponent<Flux>() == null) gameObject.AddComponent<Flux>();
+        if (GetComponent<Facades>() == null) gameObject.AddComponent<Facades>();
         ConstruireMenuConstruction();
         ConstruirePanneaux();
         ConstruireFiche();
@@ -437,12 +441,38 @@ public partial class InterfaceJeu : MonoBehaviour
         Infobulle.Ajouter(encartPlaintes, "Les trois plaintes les plus répandues en ce moment, comptées sur les habitants suivis (un pour dix) et sur les camions de livraison. Cliquez un bâtiment pour voir d'où viennent ses employés et ses camions.");
         encartPlaintes.gameObject.SetActive(false);
         reperes["Plaintes"] = encartPlaintes;
+
+        encartDemande = UiRuntime.CreerPanneau(racine, "Demande", UiRuntime.FondLeger, 10);
+        UiRuntime.Placer(encartDemande, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -280), new Vector2(350, 120));
+        encartDemande.localRotation = Quaternion.Euler(0, 0, -1f);
+        texteDemande = UiRuntime.CreerTexte(encartDemande, "Text", "", 19, TextAnchor.UpperLeft, UiRuntime.Gris);
+        texteDemande.font = UiRuntime.PoliceManuscrite;
+        texteDemande.horizontalOverflow = HorizontalWrapMode.Wrap;
+        texteDemande.verticalOverflow = VerticalWrapMode.Overflow;
+        texteDemande.raycastTarget = false;
+        UiRuntime.Etirer(texteDemande.rectTransform, 16, 10);
+        Infobulle.Ajouter(encartDemande, "Une demande d'un habitant suivi, deux ou trois fois par mandat. Rien d'obligatoire : si vous y répondez dans les temps, sa classe gagne " + Equilibrage.BonheurParDemandeTenue + " points de bonheur pendant " + Equilibrage.MoisDeBonheurParDemande + " mois et votre score " + Equilibrage.PointsParDemande + " points. Sinon elle tombe, sans sanction.");
+        encartDemande.gameObject.SetActive(false);
+        reperes["Demande"] = encartDemande;
+    }
+
+    void RafraichirDemande()
+    {
+        Demande d = V.DemandeEnCours;
+        encartDemande.gameObject.SetActive(d != null);
+        if (d == null) return;
+        int reste = Mathf.Max(0, d.Echeance - V.NumeroTour);
+        texteDemande.text = "<color=" + UiRuntime.Hex(UiRuntime.Bleu) + ">Demande d'un habitant :</color>\n" + d.Texte + "\n<i>encore " + reste + " mois  ·  +" + Equilibrage.PointsParDemande + " points, facultatif</i>";
+        encartDemande.sizeDelta = new Vector2(350, texteDemande.preferredHeight + 24f);
+        float y = -148f - (encartPlaintes.gameObject.activeSelf ? encartPlaintes.sizeDelta.y + 14f : 0f);
+        encartDemande.anchoredPosition = new Vector2(-14, y);
     }
 
     void RafraichirPlaintes()
     {
         if (Time.unscaledTime < prochainesPlaintes) return;
         prochainesPlaintes = Time.unscaledTime + 1f;
+        RafraichirDemande();
         List<Plaintes.Plainte> liste = Plaintes.Calculer(V, 3);
         encartPlaintes.gameObject.SetActive(liste.Count > 0);
         if (liste.Count == 0) return;
@@ -507,6 +537,35 @@ public partial class InterfaceJeu : MonoBehaviour
         }
         if (v.EvenementEnCours != null)
             liste.Add(new Alerte { texte = v.EvenementEnCours.Nom + " (" + v.EvenementEnCours.ToursRestants + " mois)", aide = "<b>" + v.EvenementEnCours.Nom + "</b>\n" + v.EvenementEnCours.Description, panneau = "Journal", couleur = UiRuntime.Bleu });
+        if (v.GreveEnCours && v.Options.Societe)
+        {
+            float cout = v.CoutDeNegociation;
+            liste.Add(new Alerte
+            {
+                texte = (v.GreveDeborde ? "La grève déborde" : "Grève") + "  ·  clic : négocier (" + Texte.Nombre(cout) + ")",
+                aide = "<b>Négocier avec les grévistes</b>\nSans réponse au bout de " + Equilibrage.MoisAvantQueLaGreveDeborde + " mois, les piquets débordent sur la chaussée : les véhicules doivent les laisser passer, les livraisons du quartier prennent du retard et le moral baisse encore (−" + Equilibrage.MoralPerduGreveQuiDeborde + ").\n<b>Cliquez ici</b> pour y mettre fin tout de suite contre " + Texte.Nombre(cout) + ". Sinon elle s'éteint d'elle-même.",
+                couleur = v.GreveDeborde ? UiRuntime.Rouge : UiRuntime.Orange,
+                action = () => { if (!V.NegocierLaGreve()) Annoncer("Pas assez d'argent pour négocier : il faut " + Texte.Nombre(V.CoutDeNegociation) + "."); },
+            });
+        }
+        Logement embourgeoise = v.LogementQuiSEmbourgeoise;
+        if (embourgeoise != null)
+        {
+            int reste = Mathf.Max(0, Equilibrage.MoisPourEmbourgeoiser - embourgeoise.Embourgeoisement);
+            liste.Add(new Alerte
+            {
+                texte = "Un quartier ouvrier s'embourgeoise (" + reste + " mois)",
+                aide = "<b>« " + embourgeoise.Nom.Trim() + " » attire la classe aisée</b>\nSon voisinage est devenu très recherché (agrément " + embourgeoise.Agrement.ToString("0") + ", seuil " + Equilibrage.AgrementQuiAttire + "). Dans " + reste + " mois l'immeuble changera de mains : " + embourgeoise.CapaciteMax + " places ouvrières deviendront " + Mathf.Max(10, Mathf.RoundToInt(embourgeoise.CapaciteMax * Equilibrage.PlacesApresEmbourgeoisement)) + " places aisées, et ses habitants devront se reloger plus loin.\nPrévoyez des logements ouvriers ailleurs, ou déplacez le parc ou le monument qui fait monter le quartier. Cliquez pour voir l'immeuble.",
+                couleur = UiRuntime.Orange,
+                action = () => souris.Selectionner(embourgeoise),
+            });
+        }
+        int enRetard = v.EmployeursEnRetard;
+        if (enRetard > 0)
+            liste.Add(new Alerte { texte = "Retards ce matin : " + enRetard + (enRetard > 1 ? " employeurs" : " employeur"), aide = "<b>Personnel arrivé en retard</b>\nTout le monde part travailler en même temps le matin. Quand les bouchons retardent le personnel, l'employeur produit, vend et paie moins d'impôts jusqu'au lendemain (jusqu'à −" + Mathf.Round((1f - Equilibrage.ProductiviteMin) * 100f) + " %). Sa fiche donne le détail ; cliquez-le pour voir d'où viennent ses employés.\nRemèdes : avenues sur le trajet, logements plus près, arrêts de car.", panneau = "Journal", couleur = UiRuntime.Orange });
+        int barres = Circulation.Instance != null ? Circulation.Instance.Barres.Count : 0;
+        if (barres > 0)
+            liste.Add(new Alerte { texte = barres + (barres > 1 ? " bâtiments coupés" : " bâtiment coupé") + " des camions", aide = "<b>Plus aucun camion ne passe</b>\nLes tronçons « Interdit aux camions » ferment tous les chemins vers " + (barres > 1 ? "ces bâtiments" : "ce bâtiment") + " : sans livraison, " + (barres > 1 ? "ils finiront" : "il finira") + " à l'arrêt. Levez un tampon (outil Tampon, second clic) ou ouvrez un autre accès.", couleur = UiRuntime.Rouge });
         if (v.FinDeMandat)
             liste.Add(new Alerte { texte = "Fin de mandat", aide = "Jusqu'à la fin de la partie, l'entretien des bâtiments coûte " + Mathf.Round((Equilibrage.EntretienFinDeMandat - 1f) * 100f) + " % de plus.", panneau = "Ville", couleur = UiRuntime.Orange });
         if (v.Embouteillage >= 8f)
@@ -644,6 +703,12 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Placer(boutonAnnuler.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 190, 0), new Vector2(72, 72));
         Infobulle.Ajouter(boutonAnnuler, "<b>Annuler la dernière pose</b> (Ctrl + Z)\nLe bâtiment ou le tracé de route disparaît et son prix est rendu en entier. Possible jusqu'à la fin du mois ; ensuite il reste la démolition, qui rend " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix.");
         reperes["Annuler"] = boutonAnnuler.GetComponent<RectTransform>();
+
+        Button tampon = UiRuntime.CreerBoutonIcone(barre, "Tampon", Icone("Warning"), () => { FermerPlateau(); souris.ToggleTampon(); }, UiRuntime.FondLeger, 16);
+        UiRuntime.Placer(tampon.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 274, 0), new Vector2(72, 72));
+        fondTampon = tampon.GetComponent<Image>();
+        Infobulle.Ajouter(tampon, "<b>Tampon « Interdit aux camions »</b>\nCliquez une rue : tout le tronçon, d'un carrefour au suivant, est interdit aux camions de livraison, qui feront le tour (voitures, cars et pompiers passent toujours). Un second clic lève l'interdiction. Gratuit.\nUtile devant les logements et les lieux de culture, le soir, quand les commerces se font livrer. Attention : un bâtiment que plus aucun camion ne peut atteindre finit à l'arrêt.");
+        reperes["Tampon"] = tampon.GetComponent<RectTransform>();
 
         // Plateaux de cartes, un par famille
         if (banque != null)
@@ -833,6 +898,7 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
         boutonAnnuler.interactable = souris.PeutAnnuler;
         UiRuntime.Teinter(fondAmelioration.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Amelioration ? new Color(0.62f, 0.80f, 0.56f) : UiRuntime.FondLeger);
+        UiRuntime.Teinter(fondTampon.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Tampon ? new Color(0.90f, 0.62f, 0.56f) : UiRuntime.FondLeger);
     }
 
     void RafraichirAideOutil()
@@ -857,6 +923,11 @@ public partial class InterfaceJeu : MonoBehaviour
                 Amenagement deplace = souris.EnDeplacement;
                 if (deplace != null) aide = "<b>Déplacer " + deplace.Nom.Trim() + "</b>  ·  " + Texte.Nombre(V.CoutDeDeplacement(deplace))
                     + "  ·  clic : reposer ici   " + touche + " : tourner   clic droit : annuler";
+                break;
+            case MouseRayCast.Outil.Tampon:
+                aide = "<b>Tampon « Interdit aux camions »</b>  ·  " + (souris.TronconVise == null ? "cliquez une rue"
+                    : souris.TamponPoserait ? "clic : interdire ce tronçon (" + souris.TronconVise.Count + " cases)" : "clic : rouvrir ce tronçon aux camions")
+                    + "   ·   clic droit : quitter";
                 break;
             case MouseRayCast.Outil.Demolition:
                 aide = "<b>Démolition</b>  ·  cliquez sur un bâtiment ou une route   ·   clic droit : quitter";

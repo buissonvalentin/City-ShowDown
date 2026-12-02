@@ -15,10 +15,13 @@ namespace ProjectRoquesAndBuiBui
         public int PointsBonheur { get; private set; }
         public int PointsDefis { get; private set; }
         public int DefisRemportes { get; private set; }
+        /// <summary>Demandes d'habitants tenues dans les temps.</summary>
+        public int DemandesTenues { get; private set; }
+        public int PointsDemandes { get; private set; }
 
         public int Total
         {
-            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis); }
+            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes); }
         }
 
         public static Score Calculer(Ville v)
@@ -34,6 +37,8 @@ namespace ProjectRoquesAndBuiBui
             s.PointsBonheur = (int)Math.Round(v.Bonheur * Equilibrage.PointsParPointDeBonheur * Math.Max(0f, taille));
             s.DefisRemportes = v.NombreDefisRemportes;
             s.PointsDefis = (int)Math.Round(s.DefisRemportes * Equilibrage.PointsParDefi);
+            s.DemandesTenues = v.DemandesTenues;
+            s.PointsDemandes = (int)Math.Round(s.DemandesTenues * Equilibrage.PointsParDemande);
             return s;
         }
     }

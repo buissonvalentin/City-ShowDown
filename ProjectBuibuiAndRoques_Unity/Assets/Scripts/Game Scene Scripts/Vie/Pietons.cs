@@ -26,7 +26,9 @@ public class RapportEssai
     public int maxSuivis, maxVisibles, maxSurPlace, trajets, enVoiture, refusFauteDePlace;
     /// <summary>Véhicules mis en circulation, par usage et par genre ; trajets d'habitants vus en voiture.</summary>
     public readonly Dictionary<string, int> vehicules = new Dictionary<string, int>();
-    public int maxVoitures, trajetsEnVoiture, deblocages;
+    public int maxVoitures, trajetsEnVoiture, deblocages, maxGarees;
+    /// <summary>Phase 2 : pointages du matin (personnes suivies, retards, employeurs pénalisés) et sorties du soir.</summary>
+    public int pointages, retards, employeursPenalises, matins, sortiesDuSoir, sortiesDuSoirEnVoiture, livraisonsDuSoir;
     /// <summary>Déplacements faits sans trajet visible, par cause : l'objectif est qu'il n'y en ait aucun.</summary>
     public readonly Dictionary<string, int> secours = new Dictionary<string, int>();
     /// <summary>Attentes commencées faute de pouvoir partir, par cause.</summary>
@@ -71,13 +73,21 @@ public class Pietons : MonoBehaviour
     const int PromenadeMax = 28;
     /// <summary>Une grève ne dure que trois mois : on ne rejoint à pied qu'un rassemblement proche.</summary>
     const int MarcheDeGreve = 16;
+    /// <summary>La pointe du matin (heures de la journée, de 0 à 1) et l'heure où chaque employeur fait ses comptes.</summary>
+    public const float DebutDeLaPointe = 0.22f, DureeDeLaPointe = 0.07f, HeureDuPointage = 0.50f;
+    /// <summary>Le soir : sorties culturelles des classes moyenne et aisée, tournées de réapprovisionnement des commerces.</summary>
+    public const float DebutDeSoiree = 0.68f, FinDeSoiree = 0.80f;
+    int jour, pointageDu = -1;
+    float heurePrecedente;
+    /// <summary>Numéro de la journée en cours (elle change au lever du jour).</summary>
+    public int Jour { get { return jour; } }
     const float Trottoir = 4.0f;
     /// <summary>Le long d'une avenue le trottoir est plus étroit : on marche au ras des façades.</summary>
     const float TrottoirDAvenue = 4.62f;
     const float Hauteur = 0.22f;
     const float Taille = 1.0f;
 
-    enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade, VersLeRassemblement, AuRassemblement, EnVoitureVersLeTravail, EnVoitureVersLaMaison, VersSaVoiture }
+    enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade, VersLeRassemblement, AuRassemblement, EnVoitureVersLeTravail, EnVoitureVersLaMaison, VersSaVoiture, EnVoitureVersLaSortie }
     enum Refus { Aucun, Loin, Plein, Impossible }
 
     class Personne
@@ -85,6 +95,10 @@ public class Pietons : MonoBehaviour
         public Habitant h;
         public Etat etat;
         public float depart, retour;      // heures de la journée (0 à 1) où elle part travailler et où elle en revient
+        public int jourDeTravail = -1;    // jour où elle est partie travailler pour la dernière fois
+        public float limite;              // heure du jeu (Time.time) après laquelle elle est en retard
+        public int ponctuel;              // 0 : pas encore arrivée, 1 : à l'heure, 2 : en retard
+        public int soireeDu = -1;         // jour de sa dernière sortie culturelle du soir
         public bool enVoiture;
         public int casesDuTrajet;
         public Amenagement lieu;          // but de la promenade
@@ -231,6 +245,13 @@ public class Pietons : MonoBehaviour
         if (dt > 0f)
         {
             float heure = Ambiance.Heure;
+            if (heure < heurePrecedente - 0.5f) jour++;
+            heurePrecedente = heure;
+            if (heure >= HeureDuPointage && pointageDu != jour)
+            {
+                pointageDu = jour;
+                Pointer(ville);
+            }
             foreach (Personne p in liste)
             {
                 if (p.surPlace) { p.trace = "SActiver"; SActiver(p, ville, heure, dt); }
@@ -285,8 +306,9 @@ public class Pietons : MonoBehaviour
             Personne p = new Personne { h = h };
             // Chacun a ses horaires, toujours les mêmes : ils ne dépendent que de la personne.
             System.Random hasard = new System.Random(h.Cle.GetHashCode());
-            p.depart = 0.04f + (float)hasard.NextDouble() * 0.24f;
-            p.retour = 0.50f + (float)hasard.NextDouble() * 0.26f;
+            // La pointe du matin : tout le monde part dans la même demi-minute ; le retour s'étale un peu plus.
+            p.depart = DebutDeLaPointe + (float)hasard.NextDouble() * DureeDeLaPointe;
+            p.retour = 0.60f + (float)hasard.NextDouble() * 0.07f;
             p.vitesse = 3.6f + (float)hasard.NextDouble() * 1.4f;
             p.ecart = ((float)hasard.NextDouble() - 0.5f) * 1.1f;
             p.prochaineEnvie = Time.time + (float)hasard.NextDouble() * 25f;
@@ -314,7 +336,7 @@ public class Pietons : MonoBehaviour
             }
             if (p.dans == null || (debout.Contains(p.dans) && p.dans.EstConnecte)) continue;
             if (p.t != null && !p.surPlace) continue;   // dans la rue : elle n'est plus dans ce bâtiment
-            if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison) continue;
+            if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison || p.etat == Etat.EnVoitureVersLaSortie) continue;
             // Le bâtiment où elle se trouvait a été démoli ou coupé de la route : aucun trajet n'en sort.
             // Son ancien logement : elle a déménagé (c'est écrit dans son histoire). Sinon on la ramène chez elle, et on le compte.
             if (p.etat != Etat.ALaMaison) Secours(debout.Contains(p.dans) ? "le bâtiment où se trouvait quelqu'un a été coupé de la route" : "le bâtiment où se trouvait quelqu'un a été démoli");
@@ -350,7 +372,7 @@ public class Pietons : MonoBehaviour
     void Decider(Personne p, Ville ville, float heure, float dt)
     {
         if (p.partie) return;
-        if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison)
+        if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison || p.etat == Etat.EnVoitureVersLaSortie)
         {
             // Au volant : sa voiture la préviendra à l'arrivée.
             p.auVolant += dt;
@@ -403,8 +425,25 @@ public class Pietons : MonoBehaviour
             // Trop loin, ou plus assez de temps pour y aller à pied (au retour d'une sortie, par exemple) :
             // le trajet se fait en voiture, que l'on voit rouler jusqu'à la porte.
             int casesAPied = Mathf.Min(MarcheMax, Mathf.FloorToInt((p.retour - heure - 0.09f) * Ambiance.DureeJournee * p.vitesse * 0.85f / Placement.TailleCase));
+            if (p.jourDeTravail != jour && heure < HeureDuPointage)
+            {
+                // Elle se met en route : son employeur l'attend dans un délai qui dépend de la distance, pas des bouchons.
+                p.jourDeTravail = jour;
+                p.ponctuel = 0;
+                int cases = Ville.Distance(logement.PosX, logement.PosY, logement.Taille, p.h.Emploi);
+                float normal = cases * Placement.TailleCase / (cases <= MarcheMax ? p.vitesse : 16f);
+                p.limite = Time.time + normal * 1.6f + 20f;
+            }
             Aller(p, ville, logement, p.h.Emploi, Etat.VersLeTravail, Etat.EnVoitureVersLeTravail, Mathf.Max(1, casesAPied));
             return;
+        }
+
+        // Début de soirée : les classes moyenne et aisée sortent au cinéma, au théâtre, à la salle de sport —
+        // à l'heure où les commerces se font livrer.
+        if (heure >= DebutDeSoiree && heure < FinDeSoiree && p.h.Emploi != null && p.h.Classe != ClasseSocial.ouvriere && p.soireeDu != jour && evenement != TypeEvenement.Greve)
+        {
+            p.soireeDu = jour;
+            if (SortirLeSoir(p, ville, logement)) return;
         }
 
         // Temps libre : toute la journée sans emploi, le soir après le travail. Pas de sortie en fin de nuit.
@@ -428,6 +467,93 @@ public class Pietons : MonoBehaviour
         }
     }
 
+    /// <summary>La sortie culturelle du soir : à pied si la salle est près, sinon en voiture, que l'on gare devant.</summary>
+    bool SortirLeSoir(Personne p, Ville ville, Amenagement logement)
+    {
+        List<Amenagement> salles = new List<Amenagement>();
+        foreach (Amenagement a in ville.Amenagements)
+            if (a is Culture && a.EstConnecte && Ville.Distance(logement.PosX, logement.PosY, logement.Taille, a) <= 60) salles.Add(a);
+        if (salles.Count == 0) return false;
+        Amenagement salle = salles[Random.Range(0, salles.Count)];
+        if (Partir(p, ville, logement, salle, Etat.VersLaPromenade, PromenadeMax))
+        {
+            p.lieu = salle;
+            p.motif = "sortie culturelle du soir";
+            p.devant = false;
+            if (Rapport != null) { Rapport.sortiesDuSoir++; RapportEssai.Compter(Rapport.sorties, p.motif + " (" + Fiche.NomClasse(p.h.Classe) + ")"); }
+            return true;
+        }
+        if (p.refus != Refus.Loin || Circulation.Instance == null) return false;
+        if (Circulation.Instance.Conduire(ville, logement, salle, p.h.Classe, () => DescendreDeVoiture(p), p.h) != Circulation.Depart.Parti) return false;
+        p.etat = Etat.EnVoitureVersLaSortie;
+        p.enVoiture = true;
+        p.de = logement;
+        p.vers = salle;
+        p.lieu = salle;
+        p.motif = "sortie culturelle du soir";
+        p.devant = false;
+        p.dans = null;
+        p.auVolant = 0f;
+        if (Rapport != null) { Rapport.sortiesDuSoir++; Rapport.sortiesDuSoirEnVoiture++; Rapport.trajetsEnVoiture++; }
+        return true;
+    }
+
+    /// <summary>Elle arrive à son poste : à l'heure ou non, c'est noté une fois par jour.</summary>
+    void NoterLHeure(Personne p)
+    {
+        if (p.jourDeTravail == jour && p.ponctuel == 0) p.ponctuel = Time.time <= p.limite ? 1 : 2;
+    }
+
+    readonly Dictionary<Amenagement, int> attendus = new Dictionary<Amenagement, int>(), enRetard = new Dictionary<Amenagement, int>();
+
+    /// <summary>
+    /// Le pointage du matin : chaque employeur compte, parmi les personnes suivies parties travailler aujourd'hui,
+    /// celles qui sont arrivées après leur délai ou qui ne sont toujours pas là. La ville en tire sa productivité
+    /// du jour. Un jour de grève, personne ne pointe.
+    /// </summary>
+    void Pointer(Ville ville)
+    {
+        attendus.Clear();
+        enRetard.Clear();
+        if (evenement != TypeEvenement.Greve)
+            foreach (Personne p in liste)
+            {
+                if (p.h.Emploi == null || p.jourDeTravail != jour || p.partie) continue;
+                int n;
+                attendus.TryGetValue(p.h.Emploi, out n);
+                attendus[p.h.Emploi] = n + 1;
+                if (p.ponctuel == 2 || (p.ponctuel == 0 && Time.time > p.limite))
+                {
+                    enRetard.TryGetValue(p.h.Emploi, out n);
+                    enRetard[p.h.Emploi] = n + 1;
+                }
+            }
+        if (Rapport != null) Rapport.matins++;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            if (a is Route) continue;
+            int suivis, retard;
+            if (!attendus.TryGetValue(a, out suivis)) { a.Ponctualite = 1f; continue; }
+            enRetard.TryGetValue(a, out retard);
+            ville.NoterLaPonctualite(a, 1f - retard / (float)suivis, retard, suivis);
+            if (Rapport != null)
+            {
+                Rapport.pointages += suivis;
+                Rapport.retards += retard;
+                if (a.Ponctualite < 0.75f) Rapport.employeursPenalises++;
+            }
+        }
+    }
+
+    /// <summary>Personnes suivies attendues ce matin chez un employeur et, parmi elles, celles en retard (après le pointage).</summary>
+    public bool PointageDe(Amenagement a, out int suivis, out int retard)
+    {
+        retard = 0;
+        if (!attendus.TryGetValue(a, out suivis)) return false;
+        enRetard.TryGetValue(a, out retard);
+        return true;
+    }
+
     /// <summary>
     /// Un trajet qu'il faut faire (aller travailler, rentrer) : à pied si c'est assez près, sinon en voiture.
     /// Quand ni l'un ni l'autre n'est possible tout de suite (trop de monde dehors, chaussée pleine), la personne
@@ -439,7 +565,7 @@ public class Pietons : MonoBehaviour
         Refus refus = p.refus;
         if (refus == Refus.Loin && Circulation.Instance != null)
         {
-            Circulation.Depart depart = Circulation.Instance.Conduire(ville, de, vers, p.h.Classe, () => DescendreDeVoiture(p));
+            Circulation.Depart depart = Circulation.Instance.Conduire(ville, de, vers, p.h.Classe, () => DescendreDeVoiture(p), p.h);
             if (depart == Circulation.Depart.Parti)
             {
                 p.etat = enVoiture;
@@ -471,9 +597,18 @@ public class Pietons : MonoBehaviour
     {
         Personne connue;
         if (!personnes.TryGetValue(p.h.Cle, out connue) || connue != p) return;
+        if (p.etat == Etat.EnVoitureVersLaSortie)
+        {
+            // Garée devant la salle : elle y passe un moment, puis reprendra sa voiture pour rentrer.
+            p.dans = p.vers ?? p.h.Logement;
+            p.etat = Etat.EnPromenade;
+            p.pause = Random.Range(20f, 35f);
+            return;
+        }
         if (p.etat != Etat.EnVoitureVersLeTravail && p.etat != Etat.EnVoitureVersLaMaison) return;
         Ville ville = GameManager.VilleActive;
         bool auTravail = p.etat == Etat.EnVoitureVersLeTravail;
+        if (auTravail) NoterLHeure(p);
         p.dans = p.vers ?? p.h.Logement;
         p.etat = auTravail ? Etat.AuTravail : Etat.ALaMaison;
         // Arrivée devant un lieu de plein air : on la voit passer la porte et rejoindre son poste.
@@ -736,7 +871,8 @@ public class Pietons : MonoBehaviour
             if (avant == Vector3.zero) avant = apres;
             if (apres == Vector3.zero) apres = avant;
             if (avant == Vector3.zero) continue;   // une seule case : on va droit d'une porte à l'autre
-            float trottoir = Reseau.EstAvenue(ville.Map, chemin[i].x, chemin[i].y) ? TrottoirDAvenue + ecart * 0.35f : Trottoir + ecart;
+            // Rues et avenues ont la même chaussée élargie (stationnement ou files) : le trottoir est le même.
+            float trottoir = TrottoirDAvenue + ecart * 0.35f;
             Vector3 decalage = Vector3.Cross(Vector3.up, avant).normalized * trottoir;
             if (Vector3.Dot(avant, apres) < 0.9f) decalage += Vector3.Cross(Vector3.up, apres).normalized * trottoir;
             points.Add(centre + decalage);
@@ -840,6 +976,7 @@ public class Pietons : MonoBehaviour
         switch (p.etat)
         {
             case Etat.VersLeTravail:
+                NoterLHeure(p);
                 p.etat = Etat.AuTravail;
                 p.dans = p.vers ?? p.h.Emploi;
                 if (!Rester(p, ville, p.dans, false)) Retirer(p);
@@ -899,6 +1036,9 @@ public class Pietons : MonoBehaviour
         Seuil(p.ou, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
         Vector3 versLaRue = (bord - dedans).normalized;
         Vector3 leLong = Vector3.Cross(Vector3.up, versLaRue);
+        // Une grève restée sans réponse : le piquet déborde sur la chaussée, les véhicules doivent le laisser passer.
+        if (ville.GreveDeborde && p.etat == Etat.AuRassemblement && !(p.ou is BatimentAdministratif))
+            return bord + versLaRue * Random.Range(1.2f, 6.5f) + leLong * Random.Range(-7f, 7f);
         return bord + versLaRue * Random.Range(-0.3f, 1.3f) + leLong * Random.Range(-6f, 6f);
     }
 
@@ -1250,7 +1390,7 @@ public class Pietons : MonoBehaviour
     static Amenagement Abri(Personne p)
     {
         if (p.t != null || p.partie) return null;
-        if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison) return null;
+        if (p.etat == Etat.EnVoitureVersLeTravail || p.etat == Etat.EnVoitureVersLaMaison || p.etat == Etat.EnVoitureVersLaSortie) return null;
         return p.dans;
     }
 
@@ -1440,6 +1580,7 @@ public class Pietons : MonoBehaviour
             case Etat.VersLaMaison: return "rentre à la maison à pied" + presse;
             case Etat.EnVoitureVersLeTravail: return "va au travail en voiture (" + p.casesDuTrajet + " cases, trop loin à pied)";
             case Etat.EnVoitureVersLaMaison: return "rentre à la maison en voiture";
+            case Etat.EnVoitureVersLaSortie: return "sort ce soir en voiture" + (p.lieu != null ? " : « " + p.lieu.Nom.Trim() + " »" : "");
             case Etat.VersLaPromenade: return "sort" + (p.motif != null ? " pour " + p.motif : " se promener") + ", vers « " + p.lieu.Nom.Trim() + " »" + presse;
             case Etat.EnPromenade:
                 if (p.devant) return "dans la foule devant « " + p.lieu.Nom.Trim() + " »" + (p.motif != null ? " (" + p.motif + ")" : "");

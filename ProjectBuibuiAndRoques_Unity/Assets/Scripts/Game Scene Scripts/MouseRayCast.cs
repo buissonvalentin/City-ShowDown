@@ -9,7 +9,7 @@ using ProjectRoquesAndBuiBui;
 /// </summary>
 public class MouseRayCast : MonoBehaviour {
 
-    public enum Outil { Aucun, Batiment, Route, Demolition, Amelioration, Deplacement }
+    public enum Outil { Aucun, Batiment, Route, Demolition, Amelioration, Deplacement, Tampon }
 
     // ----- Références posées dans la scène -----
     public Menu menu;
@@ -137,6 +137,7 @@ public class MouseRayCast : MonoBehaviour {
         else if (outil == Outil.Demolition) GererDemolition();
         else if (outil == Outil.Amelioration) GererAmelioration();
         else if (outil == Outil.Deplacement) GererDeplacement();
+        else if (outil == Outil.Tampon) GererTampon();
         else GererSelection();
         GererAnnulation();
         Camera3D();
@@ -220,6 +221,43 @@ public class MouseRayCast : MonoBehaviour {
         nomVoie = nom;
     }
 
+    /// <summary>Prend ou repose le tampon municipal « Interdit aux camions ».</summary>
+    public void ToggleTampon()
+    {
+        bool actif = outil == Outil.Tampon;
+        Annuler();
+        if (actif) return;
+        outil = Outil.Tampon;
+        Deselectionner();
+    }
+
+    /// <summary>Tronçon que le tampon frapperait d'un clic (cases de rue sous la souris), ou null.</summary>
+    public List<Vector2Int> TronconVise { get; private set; }
+    /// <summary>Vrai si le clic poserait l'interdiction, faux s'il la lèverait.</summary>
+    public bool TamponPoserait { get; private set; }
+
+    void GererTampon()
+    {
+        TronconVise = null;
+        if (!sourisSurCarte || !Reseau.EstRoute(ville.Map, caseSouris.x, caseSouris.y)) return;
+        List<Vector2Int> troncon = Reseau.Troncon(ville.Map, caseSouris.x, caseSouris.y);
+        if (troncon.Count == 0) return;
+        TronconVise = troncon;
+        TamponPoserait = !Reseau.SansCamions(ville.Map, caseSouris.x, caseSouris.y);
+        if (Input.GetMouseButtonDown(0)) Tamponner(caseSouris);
+    }
+
+    /// <summary>Frappe ou rouvre le tronçon de cette case. Rend le nombre de cases changées.</summary>
+    public int Tamponner(Vector2Int c)
+    {
+        bool interdire = !Reseau.SansCamions(ville.Map, c.x, c.y);
+        int n = Reseau.InterdireLeTroncon(ville.Map, c.x, c.y, interdire);
+        if (n > 0) gameManager.Notifier(interdire
+            ? "Tampon posé : " + n + " cases de rue interdites aux camions. Les livraisons feront le tour."
+            : "Tampon levé : les camions repassent par ces " + n + " cases.");
+        return n;
+    }
+
     public void ToggleDestroyMode()
     {
         bool actif = outil == Outil.Demolition;
@@ -247,6 +285,7 @@ public class MouseRayCast : MonoBehaviour {
         CacherLesAmeliorables();
         InfoAmelioration = null;
         enDeplacement = null;
+        TronconVise = null;
         BilanVise = null;
         RefusVise = null;
         outil = Outil.Aucun;

@@ -17,6 +17,8 @@ namespace ProjectRoquesAndBuiBui
         public float[] Reglages;
         /// <summary>Autonomie de stock (commerces, usines, fermes) ; négatif dans une ancienne sauvegarde.</summary>
         public float Stock = -1f;
+        /// <summary>Route interdite aux camions ; logement ouvrier passé à la classe aisée.</summary>
+        public bool SansCamions, Gentrifie;
     }
 
     public class EtatBonus
@@ -61,7 +63,7 @@ namespace ProjectRoquesAndBuiBui
         public float Culture;
         public float Attractivite;
         // Règles optionnelles et progression de la partie
-        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat;
+        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat, Societe;
         public int Graine;
         public int NombreDeTours;
         public int PopulationMax;
@@ -98,7 +100,7 @@ namespace ProjectRoquesAndBuiBui
             e.Culture = v.Culture;
             e.Attractivite = v.Attractivite;
             OptionsPartie o = v.Options;
-            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat;
+            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat; e.Societe = o.Societe;
             e.Graine = o.Graine;
             e.NombreDeTours = o.NombreDeTours;
             e.PopulationMax = v.PopulationMax;
@@ -119,6 +121,8 @@ namespace ProjectRoquesAndBuiBui
                 ea.EstSortie = a is Route && (a as Route).EstSortie;
                 ea.Reglages = LireReglages(a);
                 ea.Stock = a.Autonomie;
+                ea.SansCamions = a is Route && (a as Route).SansCamions;
+                ea.Gentrifie = a is Logement && (a as Logement).Gentrifie;
                 e.Amenagements.Add(ea);
             }
 
@@ -158,6 +162,8 @@ namespace ProjectRoquesAndBuiBui
                 a.Rotation = new Vector3(ea.RotX, ea.RotY, ea.RotZ);
                 EcrireReglages(a, ea.Reglages);
                 if (ea.Stock >= 0f) a.Autonomie = ea.Stock;
+                if (ea.SansCamions && a is Route) (a as Route).SansCamions = true;
+                if (ea.Gentrifie && a is Logement) Ville.ChangerDeMains(a as Logement);
                 v.Amenagements.Add(a);
                 // Pose sans passer par l'achat : la ville a déjà payé ce bâtiment.
                 v.Map.PlacerUnBatiment(a, v);
@@ -165,7 +171,7 @@ namespace ProjectRoquesAndBuiBui
 
             v.TempsRestant = TempsRestant;
             v.NumeroTour = NumeroTour;
-            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Graine = Graine, NombreDeTours = NombreDeTours });
+            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Societe = Societe, Graine = Graine, NombreDeTours = NombreDeTours });
             v.QuotaPointBonus = QuotaPointBonus;
             v.Argent = Argent;
             v.Revenu = Revenu;

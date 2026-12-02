@@ -218,6 +218,31 @@ namespace ProjectRoquesAndBuiBui
         public const float RemboursementDemolition = 0.4f;
         /// <summary>Part du prix d'achat que coûte le déplacement d'un bâtiment.</summary>
         public const float PartPrixDeplacement = 0.2f;
+
+        // --- Phase 2 : rythme de la journée et tensions sociales
+        /// <summary>Productivité d'un employeur dont tout le personnel est arrivé en retard (1 quand tous sont à l'heure).</summary>
+        public const float ProductiviteMin = 0.5f;
+        /// <summary>Cases gagnées, à deux, pour qu'un échange de postes vaille la peine.</summary>
+        public const int GainMinDeLaBourse = 4;
+        /// <summary>Agrément à partir duquel un logement ouvrier attire la classe aisée.</summary>
+        public const float AgrementQuiAttire = 30f;
+        /// <summary>Mois d'affilée au-dessus de ce seuil avant que l'immeuble ne change de mains.</summary>
+        public const int MoisPourEmbourgeoiser = 12;
+        /// <summary>Mois entre deux immeubles qui s'embourgeoisent.</summary>
+        public const int MoisEntreDeuxEmbourgeoisements = 6;
+        /// <summary>Part des places qui restent après l'embourgeoisement : de grands appartements à la place des petits.</summary>
+        public const float PlacesApresEmbourgeoisement = 0.3f;
+        /// <summary>Durée d'une grève que personne ne négocie, et mois au bout desquels elle déborde sur la chaussée.</summary>
+        public const int DureeGreveSansReponse = 5;
+        public const int MoisAvantQueLaGreveDeborde = 2;
+        public const float MoralPerduGreveQuiDeborde = 3f;
+        public const float CoutNegociationParHabitant = 150f;
+        public const float CoutNegociationMin = 100000f;
+        /// <summary>Demandes d'habitants : délai, récompense au score et bonheur gagné par la classe du demandeur.</summary>
+        public const int MoisPourUneDemande = 12;
+        public const float PointsParDemande = 300f;
+        public const float BonheurParDemandeTenue = 3f;
+        public const int MoisDeBonheurParDemande = 12;
         /// <summary>En dessous de ce taux de couverture en eau ou en nourriture, le bonheur est divisé par deux.</summary>
         public const float SeuilPenurieGrave = 0.5f;
 

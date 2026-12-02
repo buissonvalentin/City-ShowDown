@@ -88,6 +88,10 @@ namespace ProjectRoquesAndBuiBui
 
         /// <summary>Agrément du voisinage, de -100 (invivable) à +100 (très recherché). Recalculé chaque mois.</summary>
         public float Agrement { get; set; }
+        /// <summary>Mois passés à attirer la classe aisée ; à <see cref="Equilibrage.MoisPourEmbourgeoiser"/> l'immeuble change de mains.</summary>
+        public int Embourgeoisement;
+        /// <summary>Ancien logement ouvrier passé à la classe aisée.</summary>
+        public bool Gentrifie;
 
         public override string ToString()
         {

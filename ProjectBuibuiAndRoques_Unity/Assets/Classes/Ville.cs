@@ -369,6 +369,7 @@ namespace ProjectRoquesAndBuiBui
             CalculChomage();
             CalculTrafic();
             CalculVoisinage();
+            CalculGentrification();
             CalculRessourcesConsomme();
             CalculRessourcesProduite();
             CalculPollution();
@@ -379,6 +380,7 @@ namespace ProjectRoquesAndBuiBui
             CalculRevenu();
             argent += revenu;
             DecompterBonus();
+            GererDemandes();
             VerifierDefis();
             VerifierObjectifs();
             AnnoncerFinDeMandat();
@@ -656,14 +658,14 @@ namespace ProjectRoquesAndBuiBui
             {
                 float personnel = Equilibrage.RendementSansPersonnel + (1f - Equilibrage.RendementSansPersonnel) * PartDuPersonnel(ferme);
                 float eau = Equilibrage.RendementFermeSansEau + (1f - Equilibrage.RendementFermeSansEau) * couvEau;
-                return personnel * eau;
+                return personnel * eau * Productivite(a);
             }
             CompagnieElectricite centrale = a as CompagnieElectricite;
             if (centrale != null)
             {
                 // Le soleil se lève tous les jours : ni vent ni équipe à attendre.
                 if (centrale is FermeSolaire) return 1f;
-                if (centrale.Pollution > 0) return Equilibrage.RendementSansPersonnel + (1f - Equilibrage.RendementSansPersonnel) * PartDuPersonnel(centrale);
+                if (centrale.Pollution > 0) return (Equilibrage.RendementSansPersonnel + (1f - Equilibrage.RendementSansPersonnel) * PartDuPersonnel(centrale)) * Productivite(a);
                 return Equilibrage.ProductionEolienneMin + (1f - Equilibrage.ProductionEolienneMin) * Vent;
             }
             return 1f;
@@ -814,6 +816,7 @@ namespace ProjectRoquesAndBuiBui
             // Ce qui touche tout le monde : bouchons, événements.
             malusCommun = embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage + malusMoral
                 + (EvenementActif(TypeEvenement.Greve) ? Equilibrage.MoralPerduGreve : 0f)
+                + (GreveDeborde ? Equilibrage.MoralPerduGreveQuiDeborde : 0f)
                 + (EvenementActif(TypeEvenement.Canicule) && !AUnHopital ? Equilibrage.MoralPerduCanicule : 0f);
 
             // Ce que chaque classe attend en propre. Les commerces couvrent la population selon leur niveau.
@@ -826,6 +829,9 @@ namespace ProjectRoquesAndBuiBui
             besoinsMoyenne = Equilibrage.BesoinsMoyenne * (0.5f * commerces + 0.5f * cultureSur1 - 0.5f)
                 + (AUneMediatheque ? Equilibrage.BonheurMediatheque : 0f);
             besoinsOuvriere = Equilibrage.BesoinCommercesOuvriere * (commerces - 0.5f) + bonheurTransports;
+            besoinsAisee += BonheurDesDemandes(ClasseSocial.aisee);
+            besoinsMoyenne += BonheurDesDemandes(ClasseSocial.moyenne);
+            besoinsOuvriere += BonheurDesDemandes(ClasseSocial.ouvriere);
 
             bonheurAisee = BonheurClasse(services + besoinsAisee + agrementAisee * Equilibrage.BonheurParPointDAgrement - malusCommun, populationAisee, personneChomageAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, coefLois, penurieGrave);
             bonheurMoyenne = BonheurClasse(services + besoinsMoyenne + agrementMoyenne * Equilibrage.BonheurParPointDAgrement - malusCommun, populationMoyenne, personneChomageMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, coefLois, penurieGrave);
@@ -973,16 +979,16 @@ namespace ProjectRoquesAndBuiBui
                 if (e != null && !greve)
                 {
                     int employes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
-                    total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise;
+                    total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise * Productivite(b);
                 }
 
                 Bureau bureau = b as Bureau;
                 if (bureau != null && !greve)
-                    total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise);
+                    total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise) * Productivite(b);
 
                 Commercant commerce = b as Commercant;
                 if (commerce != null)
-                    total += RecetteCommerce(commerce, niveauxCommerce) * FluiditeDesRecettes;
+                    total += RecetteCommerce(commerce, niveauxCommerce) * FluiditeDesRecettes * Productivite(b);
             }
 
             // Impôts sur le revenu : seuls les habitants qui travaillent en paient.

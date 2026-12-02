@@ -177,19 +177,83 @@ namespace ProjectRoquesAndBuiBui
         public List<Habitant> Habitants { get { return habitants; } }
         /// <summary>Mouvements depuis le début : pour les contrôles.</summary>
         public int Arrivees, Departs, Demenagements, Embauches, EmploisPerdus;
+        /// <summary>Échanges de postes faits par la bourse à l'emploi de proximité.</summary>
+        public int Echanges;
+        /// <summary>Ouvriers repoussés plus loin par l'embourgeoisement de leur immeuble.</summary>
+        public int Evictions;
 
         /// <summary>Met le registre en accord avec la ville et rend les habitants (toujours les mêmes objets).</summary>
         public List<Habitant> MettreAJour(Ville v)
         {
             if (v == null) return habitants;
             if (v.NumeroTour == dernierTour && v.Amenagements.Count == derniersAmenagements) return habitants;
+            // La bourse à l'emploi se tient tous les six mois, et chaque fois qu'un logement ou un employeur est posé.
+            bool bourse = (v.NumeroTour != dernierTour && v.NumeroTour % 6 == 0) || v.Amenagements.Count > derniersAmenagements;
             dernierTour = v.NumeroTour;
             derniersAmenagements = v.Amenagements.Count;
             HashSet<Amenagement> debout = new HashSet<Amenagement>(v.Amenagements);
             Classe(v, debout, ClasseSocial.ouvriere, v.PopulationOuvriere, v.CapaciteLogementOuvriere, v.PersonneChomageOuvriere);
             Classe(v, debout, ClasseSocial.moyenne, v.PopulationMoyenne, v.CapaciteLogementMoyenne, v.PersonneChomageMoyenne);
             Classe(v, debout, ClasseSocial.aisee, v.PopulationAisee, v.CapaciteLogementAisee, v.PersonneChomageAisee);
+            if (bourse)
+            {
+                Bourse(v, ClasseSocial.ouvriere);
+                Bourse(v, ClasseSocial.moyenne);
+                Bourse(v, ClasseSocial.aisee);
+            }
             return habitants;
+        }
+
+        static int Trajet(Habitant h, Amenagement emploi)
+        {
+            return Ville.Distance(h.Logement.PosX, h.Logement.PosY, h.Logement.Taille, emploi);
+        }
+
+        /// <summary>
+        /// Bourse à l'emploi de proximité : deux personnes de la même classe échangent leurs postes quand, à elles
+        /// deux, elles y gagnent au moins <see cref="Equilibrage.GainMinDeLaBourse"/> cases et qu'aucune n'y perd.
+        /// Chacune garde son nom, son logement et son rang ; seul l'employeur change, et la raison est écrite dans
+        /// son histoire. Au plus une personne sur dix change de poste à chaque bourse.
+        /// </summary>
+        public int Bourse(Ville v, ClasseSocial classe)
+        {
+            List<Habitant> actifs = new List<Habitant>();
+            foreach (Habitant h in habitants)
+                if (h.Classe == classe && h.Emploi != null && h.Logement != null) actifs.Add(h);
+            int plafond = Math.Max(1, actifs.Count / 20), faits = 0;
+            HashSet<Habitant> servis = new HashSet<Habitant>();
+            for (int i = 0; i < actifs.Count && faits < plafond; i++)
+            {
+                Habitant a = actifs[i];
+                if (servis.Contains(a)) continue;
+                int da = Trajet(a, a.Emploi);
+                if (da < Equilibrage.GainMinDeLaBourse) continue;
+                Habitant meilleur = null;
+                int gainMax = Equilibrage.GainMinDeLaBourse - 1, gainDeA = 0, gainDeB = 0;
+                foreach (Habitant b in actifs)
+                {
+                    if (b == a || b.Emploi == a.Emploi || servis.Contains(b)) continue;
+                    int nda = Trajet(a, b.Emploi);
+                    if (nda >= da) continue;
+                    int db = Trajet(b, b.Emploi), ndb = Trajet(b, a.Emploi);
+                    if (ndb > db) continue;
+                    int gain = da - nda + db - ndb;
+                    if (gain > gainMax) { gainMax = gain; meilleur = b; gainDeA = da - nda; gainDeB = db - ndb; }
+                }
+                if (meilleur == null) continue;
+                Amenagement ancien = a.Emploi;
+                a.Emploi = meilleur.Emploi;
+                meilleur.Emploi = ancien;
+                a.Histoire = "a changé d'employeur au mois " + v.NumeroTour + " pour se rapprocher de chez soi : « " + a.Emploi.Nom.Trim() + " », " + gainDeA + " cases de moins";
+                meilleur.Histoire = gainDeB > 0
+                    ? "a changé d'employeur au mois " + v.NumeroTour + " pour se rapprocher de chez soi : « " + meilleur.Emploi.Nom.Trim() + " », " + gainDeB + " cases de moins"
+                    : "a échangé son poste au mois " + v.NumeroTour + " avec un collègue qui habitait loin du sien : « " + meilleur.Emploi.Nom.Trim() + " », pas plus loin de chez soi";
+                servis.Add(a);
+                servis.Add(meilleur);
+                faits++;
+                Echanges++;
+            }
+            return faits;
         }
 
         static string Pourquoi(Amenagement a, HashSet<Amenagement> debout, string sinon)
@@ -264,7 +328,11 @@ namespace ProjectRoquesAndBuiBui
                     if (d < plusPres) { plusPres = d; nouveau = l; }
                 }
                 if (nouveau == null) { Partir(h, membres); continue; }
-                string cause = Pourquoi(h.Logement, debout, "son logement n'a plus de place");
+                Logement quitte = h.Logement as Logement;
+                bool chasse = quitte != null && quitte.Gentrifie && classe == ClasseSocial.ouvriere && debout.Contains(quitte);
+                string cause = chasse ? "« " + quitte.Nom.Trim() + " » s'est embourgeoisé, les loyers ont trop monté (" + plusPres + " cases plus loin)"
+                    : Pourquoi(h.Logement, debout, "son logement n'a plus de place");
+                if (chasse) Evictions++;
                 loges[nouveau] = (loges.ContainsKey(nouveau) ? loges[nouveau] : 0) + 1;
                 h.Logement = nouveau;
                 h.Histoire = "a déménagé " + mois + " : " + cause;

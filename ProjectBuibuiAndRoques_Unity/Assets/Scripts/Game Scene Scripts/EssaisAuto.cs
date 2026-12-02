@@ -152,6 +152,13 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("Trajets à pied : " + rapport.trajets + " ; trajets trop longs faits en voiture : " + rapport.enVoiture + " ; sorties refusées faute de place à l'écran : " + rapport.refusFauteDePlace);
         sb.AppendLine("Trajets d'habitants vus en voiture : " + rapport.trajetsEnVoiture + " ; véhicules sur les routes à la fois, au plus : " + rapport.maxVoitures);
         sb.AppendLine("Nœuds de circulation défaits par un passage forcé : " + rapport.deblocages);
+        sb.AppendLine("Voitures garées le long des rues à la fois, au plus : " + rapport.maxGarees);
+        sb.AppendLine("PHASE 2");
+        sb.AppendLine("  Pointages du matin : " + rapport.matins + " matins, " + rapport.pointages + " personnes attendues, " + rapport.retards + " en retard (" + (rapport.pointages > 0 ? (100f * rapport.retards / rapport.pointages).ToString("0") : "0") + " %), " + rapport.employeursPenalises + " journées d'employeur sous 75 % de ponctualité");
+        sb.AppendLine("  Sorties culturelles du soir : " + rapport.sortiesDuSoir + " dont " + rapport.sortiesDuSoirEnVoiture + " en voiture ; camions de commerce partis pendant la soirée : " + rapport.livraisonsDuSoir);
+        sb.AppendLine("  Bourse à l'emploi : " + ville.Registre.Echanges + " échanges de postes ; embourgeoisement : " + ville.Embourgeoisements + " immeubles, " + ville.Registre.Evictions + " personnes repoussées plus loin");
+        sb.AppendLine("  Demandes d'habitants : " + ville.Demandes.Count + " reçues, " + ville.DemandesTenues + " tenues" + (ville.Demandes.Count > 0 ? " ; dernière : " + ville.Demandes[ville.Demandes.Count - 1].Texte + " [" + ville.Demandes[ville.Demandes.Count - 1].Etat + "]" : ""));
+        sb.AppendLine("  Façades à la fin : " + (Facades.Instance != null ? Facades.Instance.Fleuries + " fleuries, " + Facades.Instance.Degradees + " dégradées" : "non suivies"));
         Registre registre = ville.Registre;
         sb.AppendLine("Registre des habitants : " + registre.Habitants.Count + " suivis à la fin ; " + registre.Arrivees + " arrivées, " + registre.Departs + " départs, " + registre.Demenagements + " déménagements, " + registre.Embauches + " embauches, " + registre.EmploisPerdus + " emplois perdus");
         int secours = 0;

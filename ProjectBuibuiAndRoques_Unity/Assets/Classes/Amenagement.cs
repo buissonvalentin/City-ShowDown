@@ -22,6 +22,8 @@ namespace ProjectRoquesAndBuiBui
         /// marchandise qui reste en rayon, ou la place qui reste à l'entrepôt. À zéro, il est à l'arrêt.
         /// </summary>
         public float Autonomie = Equilibrage.AutonomieALaPose;
+        /// <summary>Part du personnel arrivée à l'heure ce matin, entre 0 et 1 : la circulation la fixe chaque jour.</summary>
+        public float Ponctualite = 1f;
         Cote[] entrees = entreeParDefaut;
 
         /// <summary>

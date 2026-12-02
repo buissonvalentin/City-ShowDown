@@ -18,6 +18,9 @@ public class Relief3D : MonoBehaviour
     Transform racine;
     readonly Dictionary<Vector2Int, GameObject> arbres = new Dictionary<Vector2Int, GameObject>();
     readonly List<DalleAuSol> dallesTrafic = new List<DalleAuSol>();
+    readonly List<DalleAuSol> dallesTampon = new List<DalleAuSol>();
+    MouseRayCast souris;
+    static readonly Color RougeTampon = new Color(0.78f, 0.12f, 0.10f), BlancTampon = new Color(0.96f, 0.95f, 0.92f), VertTampon = new Color(0.25f, 0.62f, 0.30f);
     readonly List<DalleAuSol> dallesLogements = new List<DalleAuSol>();
     static readonly Color CouleurGene = new Color(0.86f, 0.20f, 0.15f, 0.42f);
     float prochainControle;
@@ -27,6 +30,7 @@ public class Relief3D : MonoBehaviour
         Ville ville = GameManager.VilleActive;
         if (ville == null) return;
         if (ville != villeMontree) Construire(ville);
+        MontrerLesTampons(ville);
         if (Time.unscaledTime < prochainControle) return;
         prochainControle = Time.unscaledTime + 0.5f;
         RetirerLesArbresRases(ville);
@@ -40,6 +44,7 @@ public class Relief3D : MonoBehaviour
         if (racine != null) Destroy(racine.gameObject);
         arbres.Clear();
         dallesTrafic.Clear();
+        dallesTampon.Clear();
         dallesLogements.Clear();
         racine = new GameObject("Relief").transform;
         racine.SetParent(transform.parent, false);
@@ -181,6 +186,50 @@ public class Relief3D : MonoBehaviour
             dalle.Couleur(CouleurGene);
         }
         for (int i = utilisees; i < dallesLogements.Count; i++) dallesLogements[i].gameObject.SetActive(false);
+    }
+
+    DalleAuSol Tampon(ref int utilisees)
+    {
+        if (utilisees >= dallesTampon.Count) dallesTampon.Add(Placement.CreerDalle(racine, "Tampon"));
+        DalleAuSol dalle = dallesTampon[utilisees++];
+        dalle.gameObject.SetActive(true);
+        return dalle;
+    }
+
+    /// <summary>
+    /// Le tampon « Interdit aux camions », peint sur chaque case frappée : un carré rouge barré de blanc.
+    /// Outil en main, le tronçon visé se surligne (rouge : il sera interdit ; vert : il sera rouvert).
+    /// </summary>
+    void MontrerLesTampons(Ville ville)
+    {
+        if (racine == null) return;
+        if (souris == null) souris = FindObjectOfType<MouseRayCast>();
+        int utilisees = 0;
+        float t = Placement.TailleCase;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            Route route = a as Route;
+            if (route == null || !route.SansCamions) continue;
+            float cx = (route.PosX + 0.5f) * t, cz = (route.PosY + 0.5f) * t;
+            bool selonX = Reseau.EstRoute(ville.Map, route.PosX - 1, route.PosY) || Reseau.EstRoute(ville.Map, route.PosX + 1, route.PosY);
+            DalleAuSol fond = Tampon(ref utilisees);
+            fond.CouvrirRectangle(cx - 1.7f, cz - 1.7f, cx + 1.7f, cz + 1.7f, 0.30f);
+            fond.Couleur(RougeTampon);
+            DalleAuSol barre = Tampon(ref utilisees);
+            if (selonX) barre.CouvrirRectangle(cx - 0.4f, cz - 1.25f, cx + 0.4f, cz + 1.25f, 0.32f);
+            else barre.CouvrirRectangle(cx - 1.25f, cz - 0.4f, cx + 1.25f, cz + 0.4f, 0.32f);
+            barre.Couleur(BlancTampon);
+        }
+        if (souris != null && souris.OutilActif == MouseRayCast.Outil.Tampon && souris.TronconVise != null)
+            foreach (Vector2Int c in souris.TronconVise)
+            {
+                DalleAuSol vise = Tampon(ref utilisees);
+                vise.CouvrirRectangle(c.x * t + 0.6f, c.y * t + 0.6f, (c.x + 1) * t - 0.6f, (c.y + 1) * t - 0.6f, 0.28f);
+                Color teinte = souris.TamponPoserait ? RougeTampon : VertTampon;
+                teinte.a = 0.45f;
+                vise.Couleur(teinte);
+            }
+        for (int i = utilisees; i < dallesTampon.Count; i++) dallesTampon[i].gameObject.SetActive(false);
     }
 
     /// <summary>Bande orange sur les rues chargées à plus de 80 %, rouge sur les rues saturées, continue d'une case à l'autre.</summary>
