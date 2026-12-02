@@ -183,7 +183,7 @@ public class Relief3D : MonoBehaviour
         for (int i = utilisees; i < dallesLogements.Count; i++) dallesLogements[i].gameObject.SetActive(false);
     }
 
-    /// <summary>Dalle orange sur les cases de route chargées à plus de 80 %, rouge sur les cases saturées.</summary>
+    /// <summary>Bande orange sur les rues chargées à plus de 80 %, rouge sur les rues saturées, continue d'une case à l'autre.</summary>
     void MontrerLeTrafic(Ville ville)
     {
         int utilisees = 0;
@@ -196,7 +196,14 @@ public class Relief3D : MonoBehaviour
             if (utilisees >= dallesTrafic.Count) dallesTrafic.Add(Placement.CreerDalle(racine, "Bouchon"));
             DalleAuSol dalle = dallesTrafic[utilisees++];
             dalle.gameObject.SetActive(true);
-            dalle.Couvrir(r.PosX, r.PosY, 1, 0.26f, 1.5f);
+            // La bande suit la rue sans coupure : elle va jusqu'au bord de la case du côté où la rue continue,
+            // et reste en retrait de la bordure ailleurs.
+            float t = Placement.TailleCase, retrait = 1.5f;
+            float xMin = r.PosX * t + (Reseau.EstRoute(ville.Map, r.PosX - 1, r.PosY) ? 0f : retrait);
+            float xMax = (r.PosX + 1) * t - (Reseau.EstRoute(ville.Map, r.PosX + 1, r.PosY) ? 0f : retrait);
+            float zMin = r.PosY * t + (Reseau.EstRoute(ville.Map, r.PosX, r.PosY - 1) ? 0f : retrait);
+            float zMax = (r.PosY + 1) * t - (Reseau.EstRoute(ville.Map, r.PosX, r.PosY + 1) ? 0f : retrait);
+            dalle.CouvrirRectangle(xMin, zMin, xMax, zMax, 0.26f);
             dalle.Couleur(saturation > 1f ? CouleurBouchon : CouleurCharge);
         }
         for (int i = utilisees; i < dallesTrafic.Count; i++) dallesTrafic[i].gameObject.SetActive(false);

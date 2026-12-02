@@ -216,6 +216,8 @@ namespace ProjectRoquesAndBuiBui
         public const float RepriseAmelioration = 0.6f;
         /// <summary>Part du prix d'achat rendue quand on démolit un aménagement.</summary>
         public const float RemboursementDemolition = 0.4f;
+        /// <summary>Part du prix d'achat que coûte le déplacement d'un bâtiment.</summary>
+        public const float PartPrixDeplacement = 0.2f;
         /// <summary>En dessous de ce taux de couverture en eau ou en nourriture, le bonheur est divisé par deux.</summary>
         public const float SeuilPenurieGrave = 0.5f;
 

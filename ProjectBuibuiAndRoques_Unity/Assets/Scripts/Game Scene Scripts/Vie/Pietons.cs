@@ -26,7 +26,7 @@ public class RapportEssai
     public int maxSuivis, maxVisibles, maxSurPlace, trajets, enVoiture, refusFauteDePlace;
     /// <summary>Véhicules mis en circulation, par usage et par genre ; trajets d'habitants vus en voiture.</summary>
     public readonly Dictionary<string, int> vehicules = new Dictionary<string, int>();
-    public int maxVoitures, trajetsEnVoiture;
+    public int maxVoitures, trajetsEnVoiture, deblocages;
     /// <summary>Déplacements faits sans trajet visible, par cause : l'objectif est qu'il n'y en ait aucun.</summary>
     public readonly Dictionary<string, int> secours = new Dictionary<string, int>();
     /// <summary>Attentes commencées faute de pouvoir partir, par cause.</summary>
@@ -926,6 +926,48 @@ public class Pietons : MonoBehaviour
         Rester(p, ville, lieu, false);
     }
 
+    /// <summary>Le point de la parcelle le plus proche de « pos » (lui-même s'il est dedans), à une marge du bord.</summary>
+    static Vector3 DansLEmprise(Amenagement a, Vector3 pos)
+    {
+        float t = Placement.TailleCase, marge = 0.45f;
+        pos.x = Mathf.Clamp(pos.x, a.PosX * t + marge, (a.PosX + a.Taille) * t - marge);
+        pos.z = Mathf.Clamp(pos.z, a.PosY * t + marge, (a.PosY + a.Taille) * t - marge);
+        return pos;
+    }
+
+    /// <summary>
+    /// Un bâtiment vient d'être déplacé : ceux qu'on voit s'y activer le suivent, ceux qui marchaient vers lui
+    /// reprennent leur chemin vers sa nouvelle porte.
+    /// </summary>
+    public void BatimentDeplace(Amenagement a, Vector3 delta)
+    {
+        Ville ville = GameManager.VilleActive;
+        if (ville == null) return;
+        foreach (Personne p in personnes.Values)
+        {
+            if (p.t == null) continue;
+            if (p.surPlace && p.ou == a)
+            {
+                p.t.position = p.devant ? p.t.position + delta : DansLEmprise(a, p.t.position + delta);
+                p.but = PointSurPlace(p, ville);
+                p.geste = 0f;
+            }
+            else if (!p.surPlace && p.vers == a && p.points != null) Reprendre(p, ville);
+        }
+    }
+
+    /// <summary>Ce que les personnes suivies attendent en ce moment pour pouvoir partir, par motif.</summary>
+    public void CompterLesAttentes(Dictionary<string, int> compte)
+    {
+        foreach (Personne p in personnes.Values)
+        {
+            if (p.attend == null) continue;
+            int n;
+            compte.TryGetValue(p.attend, out n);
+            compte[p.attend] = n + 1;
+        }
+    }
+
     static Vector3 PointDans(Amenagement a)
     {
         if (a.AUneZone)
@@ -942,6 +984,8 @@ public class Pietons : MonoBehaviour
     void SActiver(Personne p, Ville ville, float heure, float dt)
     {
         if (p.t == null || !ville.Amenagements.Contains(p.ou)) { Retirer(p); return; }
+        // Qui s'active dans un lieu reste sur sa parcelle : jamais un pied sur la case voisine.
+        if (!p.devant) p.t.position = DansLEmprise(p.ou, p.t.position);
         p.age += dt;
         p.t.localScale = Vector3.one * Taille * Mathf.Clamp01(p.age / 0.35f);
 

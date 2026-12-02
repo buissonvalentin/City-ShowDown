@@ -254,6 +254,99 @@ namespace CityShowdown.Tests
         }
 
         [Test]
+        public void DeplacerUnLogementGardeSesHabitantsEtCouteVingtPourCent()
+        {
+            Ville v = VilleDuRegistre();
+            int y = Outils.YRue + 1;
+            Amenagement immeuble = v.Map.RecupererAmenagement(y, 1);
+            Assert.IsInstanceOf<Logement>(immeuble);
+            List<Habitant> residents = new List<Habitant>();
+            foreach (Habitant h in v.Registre.MettreAJour(v)) if (h.Logement == immeuble) residents.Add(h);
+            Assert.Greater(residents.Count, 0);
+            int demenagements = v.Registre.Demenagements, departs = v.Registre.Departs;
+            float argent = v.Argent;
+
+            Assert.IsNull(v.RaisonDuRefusDeDeplacement(immeuble, 20, y, immeuble.Rotation));
+            Assert.IsTrue(v.Deplacer(immeuble, 20, y, immeuble.Rotation));
+            Assert.AreEqual(argent - immeuble.Prix * Equilibrage.PartPrixDeplacement, v.Argent, 1f, "20 % du prix d'achat");
+            Assert.AreSame(immeuble, v.Map.RecupererAmenagement(y, 20), "c'est le même bâtiment, ailleurs");
+            Assert.IsNull(v.Map.RecupererAmenagement(y, 1), "l'ancienne place est libre");
+            Assert.IsTrue(immeuble.EstConnecte);
+
+            v.Tour();
+            v.Registre.MettreAJour(v);
+            Assert.AreEqual(demenagements, v.Registre.Demenagements, "personne ne déménage");
+            Assert.AreEqual(departs, v.Registre.Departs, "personne ne quitte la ville");
+            foreach (Habitant h in residents) Assert.AreSame(immeuble, h.Logement, h.Nom + " habite toujours là");
+        }
+
+        [Test]
+        public void DeplacerUneFermeGardeSonPersonnelEtSonStock()
+        {
+            Ville v = VilleDuRegistre();
+            Amenagement ferme = v.Map.RecupererAmenagement(Outils.YRue - 1, 7);
+            Assert.AreEqual("Ferme Bio", ferme.Nom.Trim());
+            IEmployable e = (IEmployable)ferme;
+            int personnel = e.NbrEmployeActuelOuvriere + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelAise;
+            Assert.Greater(personnel, 0);
+            ferme.Autonomie = 7f;
+            List<Habitant> employes = new List<Habitant>();
+            foreach (Habitant h in v.Registre.MettreAJour(v)) if (h.Emploi == ferme) employes.Add(h);
+            int perdus = v.Registre.EmploisPerdus;
+
+            Assert.IsTrue(v.Deplacer(ferme, 20, ferme.PosY, ferme.Rotation));
+            Assert.AreEqual(7f, ferme.Autonomie, "le stock suit");
+            Assert.AreEqual(personnel, e.NbrEmployeActuelOuvriere + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelAise, "le personnel suit");
+            v.Tour();
+            v.Registre.MettreAJour(v);
+            Assert.AreEqual(perdus, v.Registre.EmploisPerdus, "personne ne perd son emploi");
+            foreach (Habitant h in employes) Assert.AreSame(ferme, h.Emploi);
+        }
+
+        [Test]
+        public void UnDeplacementEstRefuseSurUneCasePriseOuLoinDeLaRoute()
+        {
+            Ville v = VilleDuRegistre();
+            int y = Outils.YRue + 1;
+            Amenagement immeuble = v.Map.RecupererAmenagement(y, 1);
+            float argent = v.Argent;
+            Assert.IsNotNull(v.RaisonDuRefusDeDeplacement(immeuble, 2, y, immeuble.Rotation), "case prise par un autre immeuble");
+            Assert.IsNotNull(v.RaisonDuRefusDeDeplacement(immeuble, 20, y + 6, immeuble.Rotation), "aucune route devant l'entrée");
+            Assert.IsNotNull(v.RaisonDuRefusDeDeplacement(immeuble, 1, y, immeuble.Rotation), "déjà là");
+            Assert.IsFalse(v.Deplacer(immeuble, 20, y + 6, immeuble.Rotation));
+            Assert.AreEqual(1, immeuble.PosX);
+            Assert.AreEqual(y, immeuble.PosY);
+            Assert.AreSame(immeuble, v.Map.RecupererAmenagement(y, 1));
+            Assert.AreEqual(argent, v.Argent);
+            v.Argent = 10f;
+            Assert.IsNotNull(v.RaisonDuRefusDeDeplacement(immeuble, 20, y, immeuble.Rotation), "pas assez d'argent");
+        }
+
+        [Test]
+        public void LeBilanAvantLaPoseAnnonceEmploisVoisinageEtTrafic()
+        {
+            Ville v = VilleDuRegistre();
+            Amenagement centrale = Catalogue.Creer("Centrale à Charbon");
+            centrale.PosX = 20;
+            centrale.PosY = Outils.YRue - centrale.Taille;
+            if (centrale.Entrees.Length > 1) centrale.Entrees = new[] { centrale.Entrees[0] };
+            v.OrienterVersLaRoute(centrale);
+            Outils.EnDessous(v, "Immeuble d'Ouvriers", 20);
+            List<string> notes = v.BilanDePose(centrale);
+            string tout = string.Join(" | ", notes.ToArray());
+            Assert.IsTrue(notes.Exists(n => n.StartsWith("emplois : +")), tout);
+            Assert.IsTrue(notes.Exists(n => n.StartsWith("trafic : +") && n.Contains("% sur cette rue")), tout);
+            Assert.IsTrue(notes.Exists(n => n.StartsWith("−") && n.Contains("de voisinage sur 1 logement")), tout);
+            Assert.IsTrue(notes.Exists(n => n.StartsWith("pollution : +")), tout);
+
+            Amenagement immeuble = Catalogue.Creer("Immeuble d'Ouvriers", 30, Outils.YRue + 8);
+            notes = v.BilanDePose(immeuble);
+            tout = string.Join(" | ", notes.ToArray());
+            Assert.IsTrue(notes.Exists(n => n.StartsWith("+") && n.Contains("places ouvrières")), tout);
+            Assert.IsTrue(notes.Contains("pas de route devant l'entrée"), tout);
+        }
+
+        [Test]
         public void UnLogementDemoliFaitDemenagerOuPartirAvecLaCauseEcrite()
         {
             Ville v = VilleDuRegistre();

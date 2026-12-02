@@ -32,6 +32,7 @@ public partial class InterfaceJeu
     Amenagement amenagementFiche;
     Button boutonAmeliorer;
     Text texteDemolir;
+    Text texteDeplacer;
     readonly List<Action> miseAJourFiche = new List<Action>();
 
     // Écran de fin
@@ -423,6 +424,10 @@ public partial class InterfaceJeu
         Button tourner = UiRuntime.CreerBouton(fiche, "Tourner", "Tourner d'un quart de tour", 15, () => souris.TournerSelection());
         UiRuntime.Hauteur(tourner, 32);
         Infobulle.Ajouter(tourner, () => "Fait pivoter le bâtiment sur place : son entrée change de côté (touche " + FindObjectOfType<Manager>().Settings.shortcutKeyRotate + "). Les cases marquées au sol sont celles où la route doit passer.");
+        Button deplacer = UiRuntime.CreerBouton(fiche, "Deplacer", "Déplacer", 15, () => souris.DeplacerSelection());
+        texteDeplacer = deplacer.GetComponentInChildren<Text>();
+        UiRuntime.Hauteur(deplacer, 32);
+        Infobulle.Ajouter(deplacer, "Saisit le bâtiment pour le reposer ailleurs, pour " + Mathf.Round(Equilibrage.PartPrixDeplacement * 100f) + " % de son prix. Habitants, employés, stock et réglages le suivent : personne ne déménage, rien ne s'arrête. Il doit rester relié à une route.");
         Button demolir = UiRuntime.CreerBouton(fiche, "Demolir", "Démolir", 18, () => souris.DemolirSelection(), new Color(0.86f, 0.62f, 0.56f));
         texteDemolir = demolir.GetComponentInChildren<Text>();
         UiRuntime.Hauteur(demolir, 36);
@@ -527,6 +532,7 @@ public partial class InterfaceJeu
         if (!V.Amenagements.Contains(amenagementFiche)) { CacherFiche(); return; }
         ficheEtat.text = Fiche.Etat(amenagementFiche);
         texteDemolir.text = "Démolir  ·  +" + Texte.Nombre(V.ValeurDeReprise(amenagementFiche));
+        texteDeplacer.text = "Déplacer  ·  −" + Texte.Nombre(V.CoutDeDeplacement(amenagementFiche));
         Amenagement suivant = V.AmeliorationPossible(amenagementFiche);
         boutonAmeliorer.gameObject.SetActive(suivant != null);
         if (suivant != null)

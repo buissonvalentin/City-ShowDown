@@ -151,6 +151,7 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("Habitants : " + rapport.maxSuivis + " personnes suivies au plus, " + rapport.maxVisibles + " visibles à la fois au plus, " + rapport.maxSurPlace + " à vue sur un lieu au plus");
         sb.AppendLine("Trajets à pied : " + rapport.trajets + " ; trajets trop longs faits en voiture : " + rapport.enVoiture + " ; sorties refusées faute de place à l'écran : " + rapport.refusFauteDePlace);
         sb.AppendLine("Trajets d'habitants vus en voiture : " + rapport.trajetsEnVoiture + " ; véhicules sur les routes à la fois, au plus : " + rapport.maxVoitures);
+        sb.AppendLine("Nœuds de circulation défaits par un passage forcé : " + rapport.deblocages);
         Registre registre = ville.Registre;
         sb.AppendLine("Registre des habitants : " + registre.Habitants.Count + " suivis à la fin ; " + registre.Arrivees + " arrivées, " + registre.Departs + " départs, " + registre.Demenagements + " déménagements, " + registre.Embauches + " embauches, " + registre.EmploisPerdus + " emplois perdus");
         int secours = 0;

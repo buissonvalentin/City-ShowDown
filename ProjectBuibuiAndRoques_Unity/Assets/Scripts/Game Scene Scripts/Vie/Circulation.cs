@@ -32,7 +32,8 @@ public class Circulation : MonoBehaviour
     const float FileDeGauche = 1.05f, FileDeDroite = 3.15f;
     const float HauteurRoute = 0.22f;
     const float DistanceDeSecurite = 8f;
-    const float DepannageApres = 20f;  // secondes à l'arrêt avant d'être retiré de la chaussée
+    const float DeblocageApres = 5f;   // secondes à l'arrêt dans un nœud avant que le plus engagé force le passage
+    const float DepannageApres = 60f;  // dernier recours : secondes à l'arrêt avant d'être retiré de la chaussée (compté comme anomalie)
 
     public enum Usage { Habitant, Livraison, Visiteur, Car, Pompiers }
     /// <summary>Ce qu'il advient d'une demande de départ en voiture.</summary>
@@ -54,6 +55,9 @@ public class Circulation : MonoBehaviour
         public HashSet<int> arrets;           // rangs des points où un car s'arrête
         public float pause;                   // secondes d'arrêt restantes (car à un arrêt, pompiers sur place)
         public float arret;                   // secondes passées à l'arrêt, hors arrêts voulus
+        public Voiture bloquePar;             // véhicule qui le tient à l'arrêt (devant lui, ou à qui il cède)
+        public Voiture ignore;                // véhicule qu'il ne regarde plus pendant qu'il force le passage
+        public float passe;                   // secondes pendant lesquelles il force le passage pour défaire un nœud
         public Amenagement client;            // bâtiment que ce camion vient livrer ou vider
         public bool aGauche;                  // sa file sur les avenues, choisie au départ une fois pour toutes
         public int rangDuClient;              // rang du point où il s'arrête devant lui
@@ -558,8 +562,10 @@ public class Circulation : MonoBehaviour
             }
         }
 
-        // Immobilisé trop longtemps (carrefour noué, rue coupée par la foule) : on le retire, son conducteur arrive quand même.
         v.arret = v.vitesseActuelle < 0.05f && v.pause <= 0f ? v.arret + Mathf.Min(dt, 0.5f) : 0f;
+        // Nœud : des véhicules arrêtés qui s'attendent les uns les autres. Le plus engagé force le passage.
+        if (v.arret > DeblocageApres && !v.arrivee && v.passe <= 0f) Denouer(v);
+        // Dernier recours, qui ne devrait plus servir : on le retire, et on le compte.
         if (v.arret > DepannageApres && !v.arrivee)
         {
             if (Pietons.Instance != null && Pietons.Instance.Rapport != null)
@@ -574,6 +580,63 @@ public class Circulation : MonoBehaviour
             direction.y = 0f;
             if (direction.sqrMagnitude > 0.01f)
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, Quaternion.LookRotation(direction), 300f * dt);
+        }
+    }
+
+    readonly List<Voiture> chaine = new List<Voiture>();
+
+    /// <summary>Passages forcés pour défaire un nœud, depuis le début de la partie.</summary>
+    public int Deblocages { get; private set; }
+
+    /// <summary>
+    /// Un véhicule est à l'arrêt depuis plus de cinq secondes. On remonte la file de ceux qui le bloquent : si
+    /// elle se referme sur elle-même (chacun attend l'autre), le plus engagé — le plus près de la case qu'il
+    /// vise — cesse de regarder celui qui le bloque et passe. Personne n'est retiré de la chaussée.
+    /// </summary>
+    void Denouer(Voiture v)
+    {
+        chaine.Clear();
+        Voiture c = v;
+        while (c != null && !c.arrivee && c.arret > 1f && !chaine.Contains(c))
+        {
+            chaine.Add(c);
+            c = c.bloquePar;
+        }
+        // Pas une boucle : celui qui est en tête de file repartira de lui-même.
+        if (c == null || !chaine.Contains(c)) return;
+        Voiture choisi = null;
+        float plusPres = float.MaxValue;
+        for (int i = chaine.IndexOf(c); i < chaine.Count; i++)
+        {
+            float d = (chaine[i].t.position - Centre(chaine[i].vers)).sqrMagnitude;
+            if (d < plusPres) { plusPres = d; choisi = chaine[i]; }
+        }
+        choisi.ignore = choisi.bloquePar;
+        choisi.passe = 4f;
+        choisi.force = 4f;
+        choisi.arret = 0f;
+        Deblocages++;
+        if (Pietons.Instance != null && Pietons.Instance.Rapport != null) Pietons.Instance.Rapport.deblocages++;
+    }
+
+    public struct Livraison
+    {
+        public Vector3 position;
+        public Amenagement client;
+        /// <summary>Vrai si le camion est à l'arrêt dans la circulation ou roule dans une rue saturée.</summary>
+        public bool retenu;
+    }
+
+    /// <summary>Les camions en route vers un bâtiment qui attend sa livraison.</summary>
+    public void Livraisons(List<Livraison> liste)
+    {
+        liste.Clear();
+        Ville ville = GameManager.VilleActive;
+        foreach (Voiture v in voitures)
+        {
+            if (v.arrivee || v.client == null || v.t == null) continue;
+            bool retenu = v.arret > 2f || (ville != null && ville.SaturationEn(v.ici.x, v.ici.y) > 1f);
+            liste.Add(new Livraison { position = v.t.position, client = v.client, retenu = retenu });
         }
     }
 
@@ -626,6 +689,8 @@ public class Circulation : MonoBehaviour
         Vector3 droite = Droite(avant);
         float facteur = 1f;
         bool cede = false;
+        Voiture bloqueur = null;
+        if (v.passe > 0f) v.passe -= dt;
         if (v.force > 0f) v.force -= dt;
         bool courtois = v.force <= 0f && v.usage != Usage.Pompiers;
         bool carrefour = courtois && v.ici != v.vers && EstUnCarrefour(ville, v.vers);
@@ -634,12 +699,21 @@ public class Circulation : MonoBehaviour
         foreach (Voiture autre in voitures)
         {
             if (autre == v || autre.arrivee) continue;
+            // Il force le passage pour défaire un nœud : il ne regarde plus celui qui le bloquait.
+            if (v.passe > 0f && autre == v.ignore) continue;
             Vector3 ecart = autre.t.position - v.t.position;
             float devant = Vector3.Dot(ecart, avant);
             float memeSens = Vector3.Dot(autre.t.forward, avant);
             // Le véhicule qui précède, dans la même voie.
             if (devant > 0f && devant <= DistanceDeSecurite && memeSens >= 0.5f && Mathf.Abs(Vector3.Dot(ecart, droite)) <= 1.5f)
-                facteur = Mathf.Min(facteur, Mathf.Clamp01((devant - 5f) / (DistanceDeSecurite - 5f)));
+            {
+                float f = Mathf.Clamp01((devant - 5f) / (DistanceDeSecurite - 5f));
+                if (f < facteur)
+                {
+                    facteur = f;
+                    if (f < 0.05f) bloqueur = autre;
+                }
+            }
             if (!carrefour || Mathf.Abs(memeSens) >= 0.5f) continue;
             // Priorité à qui est déjà engagé dans le carrefour...
             bool engage = autre.ici == v.vers;
@@ -650,8 +724,10 @@ public class Circulation : MonoBehaviour
             {
                 facteur = 0f;
                 cede = true;
+                bloqueur = autre;
             }
         }
+        v.bloquePar = facteur < 0.05f ? bloqueur : null;
 
         // Un piéton sur la chaussée, droit devant : on le laisse traverser.
         if (courtois && Pietons.Instance != null)

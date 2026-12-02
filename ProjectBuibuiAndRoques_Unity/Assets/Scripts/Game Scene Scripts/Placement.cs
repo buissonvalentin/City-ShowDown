@@ -259,6 +259,14 @@ public class DalleAuSol : MonoBehaviour
         rendu.SetPropertyBlock(bloc);
     }
 
+    /// <summary>Couvre un rectangle du sol, donné par ses bords (en unités du monde).</summary>
+    public void CouvrirRectangle(float xMin, float zMin, float xMax, float zMax, float hauteur)
+    {
+        transform.position = new Vector3((xMin + xMax) / 2f, hauteur, (zMin + zMax) / 2f);
+        transform.rotation = Quaternion.identity;
+        transform.localScale = new Vector3(xMax - xMin, 1f, zMax - zMin);
+    }
+
     /// <summary>Couvre un carré de cases de la grille, avec une marge intérieure.</summary>
     public void Couvrir(int x, int y, int tailleEnCases, float hauteur, float marge)
     {

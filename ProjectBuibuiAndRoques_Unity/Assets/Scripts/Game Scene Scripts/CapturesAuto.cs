@@ -305,6 +305,92 @@ public class CapturesAuto : MonoBehaviour
         yield return Capturer("11e-outil-ameliorer");
         souris.Annuler();
 
+        // Note au crayon avant la pose : une usine tenue près des logements, sans la souris.
+        BuildingInventory inventaire = FindObjectOfType<BuildingInventory>();
+        Vector2Int libre = new Vector2Int(-1, -1);
+        Amenagement voisin = null;
+        foreach (Amenagement a in gm.ville.Amenagements)
+        {
+            if (!(a is Logement) || !a.EstConnecte) continue;
+            for (int dy = -8; dy <= 8 && libre.x < 0; dy++)
+                for (int dx = -8; dx <= 8 && libre.x < 0; dx++)
+                {
+                    Amenagement essai = ProjectRoquesAndBuiBui.Catalogue.Creer("Usine De recyclage", a.PosX + dx, a.PosY + dy);
+                    gm.ville.OrienterVersLaRoute(essai);
+                    if (gm.ville.RaisonDuRefus(essai) == null && gm.ville.Map.SeraitRelie(essai)) { libre = new Vector2Int(a.PosX + dx + 1, a.PosY + dy + 1); voisin = a; }
+                }
+            if (libre.x >= 0) break;
+        }
+        string phase1 = "";
+        if (libre.x >= 0)
+        {
+            Viser(new Vector3(libre.x * 10f + 95f, 80f, libre.y * 10f), new Vector3(46f, 270f, 0f));
+            souris.SetAmenagement(inventaire.GetPrefebBuilding("Usine De recyclage"));
+            souris.CaseForcee = libre;
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capturer("11f-note-avant-la-pose");
+            phase1 += "note " + (souris.BilanVise != null ? string.Join(" | ", souris.BilanVise.ToArray()) : "aucune") + "\n";
+            souris.Annuler();
+
+            // Déplacement : le logement voisin est saisi, son fantôme se pose sur la case libre, puis il y va.
+            souris.Selectionner(voisin);
+            Vector2Int ancienne = new Vector2Int(voisin.PosX, voisin.PosY);
+            int residents = 0;
+            foreach (Habitant h in gm.ville.Registre.Habitants) if (h.Logement == voisin) residents++;
+            float caisse = gm.ville.Argent;
+            gm.Play();
+            bool trouve = false;
+            for (int dy = -10; dy <= 10 && !trouve; dy++)
+                for (int dx = -10; dx <= 10 && !trouve; dx++)
+                {
+                    Amenagement essai = ProjectRoquesAndBuiBui.Catalogue.Creer(voisin.Nom, voisin.PosX + dx, voisin.PosY + dy);
+                    gm.ville.OrienterVersLaRoute(essai);
+                    if (gm.ville.RaisonDuRefusDeDeplacement(voisin, essai.PosX, essai.PosY, essai.Rotation) != null) continue;
+                    int demi = (voisin.Taille - 1) / 2;
+                    souris.CaseForcee = new Vector2Int(essai.PosX + demi, essai.PosY + demi);
+                    trouve = true;
+                }
+            souris.DeplacerSelection();
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capturer("11g-deplacement-en-main");
+            Amenagement fantome = souris.AmenagementEnMain;
+            bool fait = fantome != null && souris.DeplacerVers(AmenagementPrefab.Trouver(voisin), fantome.PosX, fantome.PosY, fantome.Rotation);
+            souris.CaseForcee = null;
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capturer("11h-deplace");
+            int apres = 0;
+            foreach (Habitant h in gm.ville.Registre.MettreAJour(gm.ville)) if (h.Logement == voisin) apres++;
+            phase1 += "deplacement " + (fait ? "fait" : "refusé") + " de " + ancienne + " vers (" + voisin.PosX + ", " + voisin.PosY + "), coût " + (caisse - gm.ville.Argent) + ", résidents " + residents + " -> " + apres + ", relié " + voisin.EstConnecte + "\n";
+            gm.Pause();
+            souris.Deselectionner();
+        }
+        souris.CaseForcee = null;
+
+        // Flèches de flux : le lieu de travail qui emploie le plus de personnes suivies.
+        Amenagement employeur = null;
+        int effectif = 0;
+        Dictionary<Amenagement, int> parEmployeur = new Dictionary<Amenagement, int>();
+        foreach (Habitant h in gm.ville.Registre.MettreAJour(gm.ville))
+        {
+            if (h.Emploi == null) continue;
+            int n;
+            parEmployeur.TryGetValue(h.Emploi, out n);
+            parEmployeur[h.Emploi] = n + 1;
+            if (n + 1 > effectif) { effectif = n + 1; employeur = h.Emploi; }
+        }
+        if (employeur != null)
+        {
+            souris.Selectionner(employeur);
+            Viser(new Vector3(employeur.PosX * 10f + 170f, 150f, employeur.PosY * 10f), new Vector3(48f, 270f, 0f));
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capturer("11i-fleches-de-flux");
+            phase1 += "flux de « " + employeur.Nom.Trim() + " » : " + (Flux.Instance != null ? Flux.Instance.Fleches : -1) + " flèches pour " + effectif + " employés suivis\n";
+            souris.Deselectionner();
+        }
+        phase1 += "plaintes";
+        foreach (Plaintes.Plainte p in Plaintes.Calculer(gm.ville, 3)) phase1 += " | " + p.Texte;
+        File.WriteAllText(Path.Combine(dossier, "phase1.txt"), phase1);
+
         gm.ville.PopulationMax = 100000;
         gm.ville.Argent += 5000000f;
         DevisRoute devis = Reseau.Evaluer(gm.ville, Reseau.TraceEnEquerre(new Vector2Int(1, Ville.SortieY), new Vector2Int(14, Ville.SortieY)), "Avenue");

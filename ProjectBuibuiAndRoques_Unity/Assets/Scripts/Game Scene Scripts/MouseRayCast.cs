@@ -9,7 +9,7 @@ using ProjectRoquesAndBuiBui;
 /// </summary>
 public class MouseRayCast : MonoBehaviour {
 
-    public enum Outil { Aucun, Batiment, Route, Demolition, Amelioration }
+    public enum Outil { Aucun, Batiment, Route, Demolition, Amelioration, Deplacement }
 
     // ----- Références posées dans la scène -----
     public Menu menu;
@@ -85,6 +85,19 @@ public class MouseRayCast : MonoBehaviour {
     public bool SourisSurCarte { get { return sourisSurCarte; } }
     public Amenagement Selection { get { return selection != null ? selection.Amenagement : null; } }
 
+    // Déplacement d'un bâtiment posé
+    AmenagementPrefab enDeplacement;
+    /// <summary>Le bâtiment que l'on est en train de déplacer, ou null.</summary>
+    public Amenagement EnDeplacement { get { return enDeplacement != null ? enDeplacement.Amenagement : null; } }
+
+    // Bilan de l'emplacement visé, pour la note au crayon qui suit la souris
+    Vector3Int cleDuBilan;
+    float prochainBilan;
+    /// <summary>Ce que le bâtiment tenu en main changerait à l'endroit visé (null hors de la carte).</summary>
+    public List<string> BilanVise { get; private set; }
+    /// <summary>Pourquoi la pose serait refusée à l'endroit visé, ou null.</summary>
+    public string RefusVise { get; private set; }
+
     void Start () {
         gameManager = FindObjectOfType<GameManager>();
         ville = gameManager.ville;
@@ -123,6 +136,7 @@ public class MouseRayCast : MonoBehaviour {
         else if (outil == Outil.Route) GererTrace();
         else if (outil == Outil.Demolition) GererDemolition();
         else if (outil == Outil.Amelioration) GererAmelioration();
+        else if (outil == Outil.Deplacement) GererDeplacement();
         else GererSelection();
         GererAnnulation();
         Camera3D();
@@ -141,9 +155,37 @@ public class MouseRayCast : MonoBehaviour {
         get { return boxPause != null && boxPause.activeInHierarchy; }
     }
 
+    /// <summary>Pour les captures automatiques : la case visée, à la place de la souris.</summary>
+    public Vector2Int? CaseForcee;
+
+    /// <summary>Point de l'écran où l'on vise : la souris, ou la case forcée d'une capture.</summary>
+    public Vector3 PointVise
+    {
+        get
+        {
+            if (!CaseForcee.HasValue || Camera.main == null) return Input.mousePosition;
+            return Camera.main.WorldToScreenPoint(Placement.CentreCase(CaseForcee.Value.x, CaseForcee.Value.y, 0f));
+        }
+    }
+
+    /// <summary>Sélectionne un bâtiment posé, comme un clic dessus.</summary>
+    public void Selectionner(Amenagement a)
+    {
+        AmenagementPrefab lien = a == null || a is Route ? null : AmenagementPrefab.Trouver(a);
+        if (lien == null) return;
+        selection = lien;
+        if (menu != null) menu.AfficheInfoAmenagement(lien.transform);
+    }
+
     /// <summary>Case de la carte sous la souris, par intersection avec le plan du sol.</summary>
     void ViserLaCarte()
     {
+        if (CaseForcee.HasValue)
+        {
+            caseSouris = CaseForcee.Value;
+            sourisSurCarte = true;
+            return;
+        }
         sourisSurCarte = false;
         if (SourisSurInterface || Camera.main == null) return;
         Ray rayon = Camera.main.ScreenPointToRay(Input.mousePosition);
@@ -204,6 +246,9 @@ public class MouseRayCast : MonoBehaviour {
         LibererCibleDemolition();
         CacherLesAmeliorables();
         InfoAmelioration = null;
+        enDeplacement = null;
+        BilanVise = null;
+        RefusVise = null;
         outil = Outil.Aucun;
     }
 
@@ -256,7 +301,7 @@ public class MouseRayCast : MonoBehaviour {
 
         apercu.SetActive(sourisSurCarte);
         dalleEmprise.gameObject.SetActive(sourisSurCarte);
-        if (!sourisSurCarte) { CacherLesZones(); MontrerLesEntrees(null); return; }
+        if (!sourisSurCarte) { CacherLesZones(); MontrerLesEntrees(null); BilanVise = null; return; }
 
         // Le bâtiment est centré sur la souris, quelle que soit sa taille.
         int demi = (amenagementApercu.Taille - 1) / 2;
@@ -280,6 +325,7 @@ public class MouseRayCast : MonoBehaviour {
         dalleEmprise.Couvrir(amenagementApercu.PosX, amenagementApercu.PosY, amenagementApercu.Taille, HauteurDalles, 0.4f);
         dalleEmprise.Couleur(placeLibre ? CouleurLibre : CouleurBloquee);
         MontrerLesZones(amenagementApercu);
+        NoterLeBilan(amenagementApercu, null, refus);
 
         if (!Input.GetMouseButtonDown(0)) return;
         if (!gameManager.PeutConstruire)
@@ -307,6 +353,161 @@ public class MouseRayCast : MonoBehaviour {
             gameManager.Notifier("« " + amenagementPose.Nom.Trim() + " » n'est pas relié : une route qui mène à la sortie doit passer devant " + (amenagementPose.Entrees.Length > 1 ? "chacune de ses entrées" : "son entrée") + " (cases marquées au sol).");
         caseDeLOrientation = new Vector2Int(-999, -999);
         CreerApercu();
+    }
+
+    /// <summary>Refait le bilan de l'emplacement visé quand la case ou l'orientation change, et deux fois par seconde.</summary>
+    void NoterLeBilan(Amenagement tenu, Amenagement ignore, string refus)
+    {
+        RefusVise = refus;
+        Vector3Int cle = new Vector3Int(tenu.PosX, tenu.PosY, tenu.QuartsDeTour);
+        if (BilanVise != null && cle == cleDuBilan && Time.unscaledTime < prochainBilan) return;
+        cleDuBilan = cle;
+        prochainBilan = Time.unscaledTime + 0.5f;
+        BilanVise = ville.BilanDePose(tenu, ignore);
+    }
+
+    #endregion
+
+    #region Pipette et déplacement
+
+    float moletteDepuis;
+    Vector3 moletteOrigine;
+
+    /// <summary>Touche de la pipette : Q, ou E si Q sert déjà à déplacer la caméra.</summary>
+    public KeyCode TouchePipette
+    {
+        get
+        {
+            bool prise = settings != null && (settings.shortcutKeyLeft == KeyCode.Q || settings.shortcutKeyRight == KeyCode.Q || settings.shortcutKeyForward == KeyCode.Q
+                || settings.shortcutKeyBackward == KeyCode.Q || settings.shortcutKeyRotate == KeyCode.Q || settings.shortcutKeyDelete == KeyCode.Q);
+            return prise ? KeyCode.E : KeyCode.Q;
+        }
+    }
+
+    /// <summary>Clic de molette bref (sans glisser la carte) ou touche de la pipette : on reprend en main ce qu'on vise.</summary>
+    void GererPipette()
+    {
+        if (Input.GetMouseButtonDown(2)) { moletteDepuis = Time.unscaledTime; moletteOrigine = Input.mousePosition; }
+        bool clic = Input.GetMouseButtonUp(2) && Time.unscaledTime - moletteDepuis < 0.3f && (Input.mousePosition - moletteOrigine).sqrMagnitude < 36f;
+        if (!clic && !Input.GetKeyDown(TouchePipette)) return;
+        AmenagementPrefab vise = BatimentSousLaSouris();
+        if (vise == null) { gameManager.Notifier("Pipette : visez un bâtiment ou une route déjà posés."); return; }
+        PrendreComme(vise.Amenagement);
+    }
+
+    /// <summary>Prend en main le même modèle qu'un aménagement déjà posé, sans passer par les menus.</summary>
+    public bool PrendreComme(Amenagement a)
+    {
+        if (a == null) return false;
+        BuildingInventory inventaire = FindObjectOfType<BuildingInventory>();
+        if (inventaire == null) return false;
+        if (a is Route)
+        {
+            if (inventaire.route == null) return false;
+            SetVoie(inventaire.route, Reseau.EstAvenue(ville.Map, a.PosX, a.PosY) ? "Avenue" : "Route");
+            gameManager.Notifier("Pipette : « " + nomVoie + " » en main.");
+            return true;
+        }
+        GameObject prefab = inventaire.GetPrefebBuilding(a.Nom);
+        if (prefab == null) return false;
+        SetAmenagement(prefab);
+        rotation = a.Rotation;
+        gameManager.Notifier("Pipette : « " + a.Nom.Trim() + " » en main.");
+        return true;
+    }
+
+    /// <summary>Saisit le bâtiment sélectionné pour le reposer ailleurs (bouton de sa fiche).</summary>
+    public void DeplacerSelection()
+    {
+        if (selection == null) return;
+        if (!gameManager.PeutConstruire)
+        {
+            gameManager.Notifier("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour déplacer un bâtiment.");
+            return;
+        }
+        AmenagementPrefab lien = selection;
+        BuildingInventory inventaire = FindObjectOfType<BuildingInventory>();
+        GameObject prefab = inventaire != null ? inventaire.GetPrefebBuilding(lien.Amenagement.Nom) : null;
+        if (prefab == null) return;
+        Annuler();
+        Deselectionner();
+        modeleChoisi = prefab;
+        enDeplacement = lien;
+        outil = Outil.Deplacement;
+        CreerApercu();
+        rotation = lien.Amenagement.Rotation;
+        caseDeLOrientation = new Vector2Int(-999, -999);
+    }
+
+    /// <summary>
+    /// Le fantôme du bâtiment suit la souris ; au clic, c'est le bâtiment lui-même qui change de place, avec
+    /// tout ce qu'il contient.
+    /// </summary>
+    void GererDeplacement()
+    {
+        if (apercu == null || amenagementApercu == null || enDeplacement == null || !ville.Amenagements.Contains(enDeplacement.Amenagement))
+        {
+            Annuler();
+            return;
+        }
+        Amenagement origine = enDeplacement.Amenagement;
+        bool tourneALaMain = Input.GetKeyDown(settings.shortcutKeyRotate);
+        if (tourneALaMain) rotation += new Vector3(0f, 90f, 0f);
+
+        apercu.SetActive(sourisSurCarte);
+        dalleEmprise.gameObject.SetActive(sourisSurCarte);
+        if (!sourisSurCarte) { CacherLesZones(); MontrerLesEntrees(null); BilanVise = null; return; }
+
+        int demi = (amenagementApercu.Taille - 1) / 2;
+        amenagementApercu.PosX = caseSouris.x - demi;
+        amenagementApercu.PosY = caseSouris.y - demi;
+        amenagementApercu.Rotation = rotation;
+        if (caseSouris != caseDeLOrientation && !tourneALaMain)
+        {
+            caseDeLOrientation = caseSouris;
+            ville.OrienterALaPose(amenagementApercu);
+            rotation = amenagementApercu.Rotation;
+        }
+        MontrerLesEntrees(amenagementApercu);
+        string refus = ville.RaisonDuRefusDeDeplacement(origine, amenagementApercu.PosX, amenagementApercu.PosY, rotation);
+        placeLibre = refus == null;
+
+        Placement.Poser(apercu, amenagementApercu);
+        materiauxApercu.Appliquer(apercu, placeLibre ? disponibleMat : indisponibleMat);
+        dalleEmprise.Couvrir(amenagementApercu.PosX, amenagementApercu.PosY, amenagementApercu.Taille, HauteurDalles, 0.4f);
+        dalleEmprise.Couleur(placeLibre ? CouleurLibre : CouleurBloquee);
+        MontrerLesZones(amenagementApercu);
+        NoterLeBilan(amenagementApercu, origine, refus);
+
+        if (!Input.GetMouseButtonDown(0)) return;
+        if (!gameManager.PeutConstruire)
+        {
+            gameManager.Notifier("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour déplacer un bâtiment.");
+            return;
+        }
+        if (refus != null)
+        {
+            gameManager.Notifier(refus);
+            return;
+        }
+        DeplacerVers(enDeplacement, amenagementApercu.PosX, amenagementApercu.PosY, rotation);
+    }
+
+    /// <summary>Déplace un bâtiment posé et son modèle 3D ; les personnes qu'on y voit le suivent. Vrai si c'est fait.</summary>
+    public bool DeplacerVers(AmenagementPrefab lien, int x, int y, Vector3 orientation)
+    {
+        if (lien == null) return false;
+        Amenagement a = lien.Amenagement;
+        Vector3 avant = Placement.CentreEmprise(a, 0f);
+        float cout = ville.CoutDeDeplacement(a);
+        if (!ville.Deplacer(a, x, y, orientation)) return false;
+        Placement.Poser(lien.gameObject, a);
+        if (Pietons.Instance != null) Pietons.Instance.BatimentDeplace(a, Placement.CentreEmprise(a, 0f) - avant);
+        gameManager.Notifier("« " + a.Nom.Trim() + " » déplacé pour " + Texte.Nombre(cout) + " : habitants, employés et stock ont suivi.");
+        Annuler();
+        selection = lien;
+        if (menu != null) menu.AfficheInfoAmenagement(lien.transform);
+        return true;
     }
 
     #endregion
@@ -826,6 +1027,7 @@ public class MouseRayCast : MonoBehaviour {
     {
         if (MenuPauseOuvert) return;
         if (Input.GetKeyDown(settings.shortcutKeyDelete)) ToggleDestroyMode();
+        GererPipette();
         if (Input.GetKeyDown(KeyCode.Z) && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))) AnnulerDernierePose();
         if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) gameManager.Vitesse = 1f;
         if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) gameManager.Vitesse = 2f;

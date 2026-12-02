@@ -50,6 +50,11 @@ public partial class InterfaceJeu : MonoBehaviour
     RectTransform bandeauAide;
     Text texteAide;
     RectTransform bulleCurseur;
+    RectTransform noteCurseur;
+    Text texteNoteCurseur;
+    RectTransform encartPlaintes;
+    Text textePlaintes;
+    float prochainesPlaintes;
     Text texteBulleCurseur;
 
     // Messages et infobulles
@@ -93,6 +98,8 @@ public partial class InterfaceJeu : MonoBehaviour
         ConstruireBandeau();
         ConstruireRessources();
         ConstruireAlertes();
+        ConstruirePlaintes();
+        if (GetComponent<Flux>() == null) gameObject.AddComponent<Flux>();
         ConstruireMenuConstruction();
         ConstruirePanneaux();
         ConstruireFiche();
@@ -412,6 +419,41 @@ public partial class InterfaceJeu : MonoBehaviour
         reperes["Alertes"] = zoneAlertes;
     }
 
+    /// <summary>
+    /// L'encart en marge du carnet : les trois motifs de plainte les plus répandus parmi les agents suivis
+    /// (habitants du registre, camions de livraison), comptés en temps réel.
+    /// </summary>
+    void ConstruirePlaintes()
+    {
+        encartPlaintes = UiRuntime.CreerPanneau(racine, "Plaintes", UiRuntime.FondLeger, 10);
+        UiRuntime.Placer(encartPlaintes, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -148), new Vector2(350, 120));
+        encartPlaintes.localRotation = Quaternion.Euler(0, 0, 1.2f);
+        textePlaintes = UiRuntime.CreerTexte(encartPlaintes, "Text", "", 19, TextAnchor.UpperLeft, UiRuntime.Gris);
+        textePlaintes.font = UiRuntime.PoliceManuscrite;
+        textePlaintes.horizontalOverflow = HorizontalWrapMode.Wrap;
+        textePlaintes.verticalOverflow = VerticalWrapMode.Overflow;
+        textePlaintes.raycastTarget = false;
+        UiRuntime.Etirer(textePlaintes.rectTransform, 16, 10);
+        Infobulle.Ajouter(encartPlaintes, "Les trois plaintes les plus répandues en ce moment, comptées sur les habitants suivis (un pour dix) et sur les camions de livraison. Cliquez un bâtiment pour voir d'où viennent ses employés et ses camions.");
+        encartPlaintes.gameObject.SetActive(false);
+        reperes["Plaintes"] = encartPlaintes;
+    }
+
+    void RafraichirPlaintes()
+    {
+        if (Time.unscaledTime < prochainesPlaintes) return;
+        prochainesPlaintes = Time.unscaledTime + 1f;
+        List<Plaintes.Plainte> liste = Plaintes.Calculer(V, 3);
+        encartPlaintes.gameObject.SetActive(liste.Count > 0);
+        if (liste.Count == 0) return;
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append(">On se plaint :</color>");
+        foreach (Plaintes.Plainte p in liste)
+            sb.Append("\n<b>").Append(p.nombre).Append(" ").Append(p.qui).Append(p.nombre > 1 ? "s" : "").Append("</b> : ").Append(p.motif);
+        textePlaintes.text = sb.ToString();
+        encartPlaintes.sizeDelta = new Vector2(350, textePlaintes.preferredHeight + 24f);
+    }
+
     struct Alerte
     {
         public string texte, aide, famille, panneau;
@@ -639,6 +681,20 @@ public partial class InterfaceJeu : MonoBehaviour
         texteBulleCurseur = UiRuntime.CreerTexte(bulleCurseur, "Text", "", 18, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Etirer(texteBulleCurseur.rectTransform, 8, 2);
         bulleCurseur.gameObject.SetActive(false);
+
+        // Note au crayon qui suit la souris avant une pose : ce que le bâtiment changerait à cet endroit.
+        noteCurseur = UiRuntime.CreerPanneau(racine, "NoteCurseur", UiRuntime.FondLeger, 8);
+        noteCurseur.GetComponent<Image>().raycastTarget = false;
+        noteCurseur.pivot = new Vector2(0, 1);
+        noteCurseur.anchorMin = noteCurseur.anchorMax = Vector2.zero;
+        noteCurseur.localRotation = Quaternion.Euler(0, 0, -1.5f);
+        texteNoteCurseur = UiRuntime.CreerTexte(noteCurseur, "Text", "", 20, TextAnchor.UpperLeft, UiRuntime.Gris);
+        texteNoteCurseur.font = UiRuntime.PoliceManuscrite;
+        texteNoteCurseur.horizontalOverflow = HorizontalWrapMode.Wrap;
+        texteNoteCurseur.verticalOverflow = VerticalWrapMode.Overflow;
+        texteNoteCurseur.raycastTarget = false;
+        UiRuntime.Etirer(texteNoteCurseur.rectTransform, 14, 9);
+        noteCurseur.gameObject.SetActive(false);
     }
 
     RectTransform PlateauDe(string famille)
@@ -789,13 +845,18 @@ public partial class InterfaceJeu : MonoBehaviour
                 Amenagement a = souris.AmenagementEnMain;
                 if (a != null) aide = "<b>" + a.Nom.Trim() + "</b>  ·  " + Texte.Nombre(a.Prix)
                     + (a is Logement ? "  ·  voisinage ici : " + (souris.AgrementVise >= 0 ? "+" : "") + souris.AgrementVise.ToString("0") + " (" + Fiche.NomAgrement(souris.AgrementVise) + ")" : "")
-                    + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler";
+                    + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler   molette ou " + souris.TouchePipette + " : pipette";
                 break;
             case MouseRayCast.Outil.Route:
                 aide = "<b>" + souris.NomVoie + "</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Amelioration:
                 aide = "<b>Amélioration</b>  ·  cliquez un bâtiment surligné, ou glissez   ·   clic droit : quitter";
+                break;
+            case MouseRayCast.Outil.Deplacement:
+                Amenagement deplace = souris.EnDeplacement;
+                if (deplace != null) aide = "<b>Déplacer " + deplace.Nom.Trim() + "</b>  ·  " + Texte.Nombre(V.CoutDeDeplacement(deplace))
+                    + "  ·  clic : reposer ici   " + touche + " : tourner   clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Demolition:
                 aide = "<b>Démolition</b>  ·  cliquez sur un bâtiment ou une route   ·   clic droit : quitter";
@@ -828,6 +889,43 @@ public partial class InterfaceJeu : MonoBehaviour
             bulleCurseur.sizeDelta = new Vector2(Mathf.Clamp(texteBulleCurseur.preferredWidth + 30f, 200f, 900f), 36);
             bulleCurseur.position = Input.mousePosition + new Vector3(22, 18, 0);
         }
+        RafraichirNote();
+    }
+
+    /// <summary>
+    /// La note au crayon : avant de poser (ou de reposer) un bâtiment, ce qu'il changerait à l'endroit visé —
+    /// emplois ou places, effet sur les logements voisins, part de la rue qu'il prendrait.
+    /// </summary>
+    void RafraichirNote()
+    {
+        bool outil = souris.OutilActif == MouseRayCast.Outil.Batiment || souris.OutilActif == MouseRayCast.Outil.Deplacement;
+        List<string> bilan = outil && souris.SourisSurCarte ? souris.BilanVise : null;
+        bool visible = bilan != null && (bilan.Count > 0 || souris.RefusVise != null);
+        noteCurseur.gameObject.SetActive(visible);
+        if (!visible) return;
+
+        string rouge = UiRuntime.Hex(UiRuntime.Rouge), vert = UiRuntime.Hex(UiRuntime.Vert), ocre = UiRuntime.Hex(UiRuntime.Orange);
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        if (souris.RefusVise != null) sb.Append("<color=").Append(rouge).Append(">").Append(souris.RefusVise).Append("</color>");
+        foreach (string ligne in bilan)
+        {
+            bool mauvais = ligne.Contains("−") || ligne.StartsWith("pas de route") || ligne.Contains("saturée") || ligne.StartsWith("pollution");
+            bool moyen = ligne.Contains("presque pleine");
+            bool neutre = ligne.StartsWith("trafic") && !mauvais && !moyen;
+            if (sb.Length > 0) sb.Append("\n");
+            if (neutre) sb.Append(ligne);
+            else sb.Append("<color=").Append(mauvais ? rouge : moyen ? ocre : vert).Append(">").Append(ligne).Append("</color>");
+        }
+        texteNoteCurseur.text = sb.ToString();
+        noteCurseur.sizeDelta = new Vector2(340, 40);
+        noteCurseur.sizeDelta = new Vector2(340, texteNoteCurseur.preferredHeight + 22f);
+        float echelle = noteCurseur.lossyScale.x;
+        Vector3 souris2 = souris.PointVise;
+        Vector3 position = souris2 + new Vector3(30, -22, 0);
+        // La note reste dans l'écran : elle passe à gauche de la souris près du bord droit, au-dessus près du bas.
+        if (position.x + 340 * echelle > Screen.width) position.x = souris2.x - 30 - 340 * echelle;
+        if (position.y - noteCurseur.sizeDelta.y * echelle < 0) position.y = noteCurseur.sizeDelta.y * echelle + 4;
+        noteCurseur.position = position;
     }
 
     #endregion
@@ -927,6 +1025,7 @@ public partial class InterfaceJeu : MonoBehaviour
         prochainRafraichissement = Time.unscaledTime + 0.2f;
         RafraichirBandeau();
         RafraichirAlertes();
+        RafraichirPlaintes();
         RafraichirConstruction();
         RafraichirPanneau();
         RafraichirFiche();

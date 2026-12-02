@@ -243,6 +243,26 @@ namespace ProjectRoquesAndBuiBui
             return a.Entrees.Length > 0;
         }
 
+        /// <summary>
+        /// Vrai si, à la position où on le tient, chaque entrée du bâtiment donne sur une route déjà reliée à la
+        /// sortie. Ne modifie rien : sert à juger un emplacement avant d'y poser ou d'y déplacer le bâtiment.
+        /// </summary>
+        public bool SeraitRelie(Amenagement a)
+        {
+            foreach (Cote entree in a.Entrees)
+            {
+                bool desservie = false;
+                foreach (int[] c in a.CasesDevant(entree))
+                {
+                    if (!DansLaCarte(c[1], c[0])) continue;
+                    Route r = carte[c[1], c[0]] as Route;
+                    if (r != null && r.EstConnecte) { desservie = true; break; }
+                }
+                if (!desservie) return false;
+            }
+            return a.Entrees.Length > 0;
+        }
+
         /// <summary>Nombre d'entrées du bâtiment qui ont une route (reliée ou non) juste devant elles.</summary>
         public int EntreesSurUneRoute(Amenagement a)
         {

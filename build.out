@@ -1,0 +1,19 @@
+0x0000021cf4715dc0 (UnityEditor.CoreModule) UnityEditor.Scripting.ScriptCompilation.EditorCompilationInterface:EmitExceptionAsError<UnityEditor.Scripting.ScriptCompilation.EditorCompilation/CompileStatus> (System.Func`1<UnityEditor.Scripting.ScriptCompilation.
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(332,122): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(332,123): error CS1002: ; expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(333,1): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(333,3): error CS1002: ; expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(353,258): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(353,259): error CS1002: ; expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(354,1): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(354,3): error CS1002: ; expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(378,156): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(378,173): error CS1002: ; expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(379,1): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(379,3): error CS1002: ; expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(384,73): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(384,74): error CS1003: Syntax error, ',' expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(385,1): error CS1010: Newline in constant
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(385,4): error CS1003: Syntax error, ',' expected
+Assets\Scripts\Game Scene Scripts\CapturesAuto.cs(387,40): error CS1026: ) expected
+fini
