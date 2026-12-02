@@ -150,6 +150,9 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("Bâtiments non reliés à la fin : " + nonRelies);
         sb.AppendLine("Habitants : " + rapport.maxSuivis + " personnes suivies au plus, " + rapport.maxVisibles + " visibles à la fois au plus, " + rapport.maxSurPlace + " à vue sur un lieu au plus");
         sb.AppendLine("Trajets à pied : " + rapport.trajets + " ; trajets trop longs faits en voiture : " + rapport.enVoiture + " ; sorties refusées faute de place à l'écran : " + rapport.refusFauteDePlace);
+        sb.AppendLine("Trajets d'habitants vus en voiture : " + rapport.trajetsEnVoiture + " ; renoncements après avoir attendu une place : " + rapport.renoncementsEnVoiture + " ; véhicules sur les routes à la fois, au plus : " + rapport.maxVoitures);
+        sb.AppendLine("VÉHICULES MIS EN CIRCULATION");
+        foreach (KeyValuePair<string, int> v in rapport.vehicules) sb.AppendLine("  " + v.Value + " × " + v.Key);
         sb.AppendLine();
         sb.AppendLine("ANOMALIES (" + rapport.anomalies.Count + " sortes)");
         foreach (KeyValuePair<string, int> a in rapport.anomalies)
