@@ -648,7 +648,7 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMenuConstruction()
     {
         RectTransform barre = UiRuntime.CreerPanneau(racine, "Construction", UiRuntime.Fond, 20);
-        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-48, 14), new Vector2(1178, 104));
+        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-60, 14), new Vector2(1208, 104));
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;

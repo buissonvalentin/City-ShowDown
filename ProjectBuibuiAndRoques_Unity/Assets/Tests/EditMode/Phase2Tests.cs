@@ -225,6 +225,58 @@ namespace CityShowdown.Tests
             Assert.AreEqual(27, relu.CapaciteMax);
         }
 
+        static Ville VilleADeuxChemins(float capacite)
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 16);
+            int y = Outils.YRue;
+            foreach (int x in new[] { 3, 8 })
+                for (int dy = 1; dy <= 2; dy++) Assert.IsTrue(v.PlacerUnAmenagement(Catalogue.Creer("Route", x, y - dy)));
+            for (int x = 4; x <= 7; x++) Assert.IsTrue(v.PlacerUnAmenagement(Catalogue.Creer("Route", x, y - 2)));
+            Outils.AuDessus(v, "Tous Allo", 9);
+            Outils.AuDessus(v, "Ferme Bio", 13);
+            Outils.EnDessous(v, "Parc Eolienne", 9);
+            for (int i = 0; i < 5; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 11 + i);
+            foreach (Amenagement a in v.Amenagements)
+            {
+                Route r = a as Route;
+                if (r != null && !r.EstSortie) r.Capacite = capacite;
+            }
+            Outils.Tours(v, 30);
+            return v;
+        }
+
+        [Test]
+        public void UneArtereSatureeSeDelesteSurLaRueParallele()
+        {
+            int y = Outils.YRue;
+            // Rues larges : tout le monde prend le plus court, la boucle reste vide.
+            Ville fluide = VilleADeuxChemins(100000f);
+            Assert.Greater(fluide.ChargeEn(5, y), 0f);
+            Assert.AreEqual(0f, fluide.ChargeEn(5, y - 2), 0.001f, "personne ne fait de détour sans raison");
+
+            // Mêmes rues, étroites : l'artère sature et une part du trafic passe par la boucle.
+            Ville chargee = VilleADeuxChemins(fluide.ChargeEn(5, y) * 0.6f);
+            Assert.Greater(chargee.ChargeEn(5, y - 2), 0f, "la rue parallèle prend sa part");
+            Assert.Greater(chargee.ChargeEn(5, y), chargee.ChargeEn(5, y - 2), "le chemin direct reste le plus chargé");
+            Assert.AreEqual(chargee.ChargeEn(2, y), chargee.ChargeEn(5, y) + chargee.ChargeEn(5, y - 2), 0.01f, "rien ne se perd en route");
+            Assert.Less(chargee.SaturationEn(5, y), fluide.ChargeEn(5, y) / (fluide.ChargeEn(5, y) * 0.6f), "l'artère est moins saturée que si tout y passait");
+        }
+
+        [Test]
+        public void UnVehiculeEviteLaRueSatureeQuandUnDetourExiste()
+        {
+            int y = Outils.YRue;
+            Ville v = VilleADeuxChemins(100000f);
+            Vector2Int depart = new Vector2Int(12, y), sortie = new Vector2Int(1, y);
+            Assert.IsTrue(Reseau.Itineraire(v, depart, sortie).Contains(new Vector2Int(5, y)), "rue fluide : tout droit");
+            // On étrangle le tronçon direct seulement : il devient plus coûteux que la boucle.
+            for (int x = 4; x <= 7; x++) ((Route)v.Map.RecupererAmenagement(y, x)).Capacite = v.ChargeEn(x, y) / 3f;
+            List<Vector2Int> chemin = Reseau.Itineraire(v, depart, sortie);
+            Assert.IsTrue(chemin.Contains(new Vector2Int(5, y - 2)), "rue saturée : par la boucle");
+            Assert.AreEqual(Reseau.PlusCourtChemin(v.Map, depart, sortie).Count + 4, chemin.Count);
+        }
+
         static Ville VilleDesDemandes()
         {
             Ville v = Outils.VilleVide();

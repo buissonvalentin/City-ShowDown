@@ -82,8 +82,8 @@ public class RouteOrientationManager : MonoBehaviour {
         TracerLesVoies(avenue);
     }
 
-    /// <summary>Demi-largeur de la chaussée d'une avenue : il reste 0,8 de trottoir de chaque côté de la case.</summary>
-    public const float DemiChausseeAvenue = 4.2f;
+    /// <summary>Demi-largeur de la chaussée (rue ou avenue) : il reste 0,3 de bordure de chaque côté de la case.</summary>
+    public const float DemiChausseeAvenue = 4.7f;
 
     static Material bitume, peinture, peintureAxe;
     readonly List<Vector3>[] sommets = { new List<Vector3>(), new List<Vector3>(), new List<Vector3>() };

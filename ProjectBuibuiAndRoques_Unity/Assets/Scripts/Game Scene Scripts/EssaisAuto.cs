@@ -152,7 +152,21 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("Trajets à pied : " + rapport.trajets + " ; trajets trop longs faits en voiture : " + rapport.enVoiture + " ; sorties refusées faute de place à l'écran : " + rapport.refusFauteDePlace);
         sb.AppendLine("Trajets d'habitants vus en voiture : " + rapport.trajetsEnVoiture + " ; véhicules sur les routes à la fois, au plus : " + rapport.maxVoitures);
         sb.AppendLine("Nœuds de circulation défaits par un passage forcé : " + rapport.deblocages);
+        float roulage = Mathf.Max(1f, rapport.secondesDeRoulage);
+        sb.AppendLine("Chevauchements : sur " + rapport.secondesDeRoulage.ToString("0") + " s de véhicule en mouvement, " + rapport.secondesEmpilees.ToString("0.0") + " s dans un autre véhicule ("
+            + (100f * rapport.secondesEmpilees / roulage).ToString("0.00") + " %), " + rapport.secondesDansUneGaree.ToString("0.0") + " s dans une voiture garée (" + (100f * rapport.secondesDansUneGaree / roulage).ToString("0.00") + " %)");
         sb.AppendLine("Voitures garées le long des rues à la fois, au plus : " + rapport.maxGarees);
+        int rues = 0, saturees = 0, chargees = 0, vides = 0;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            Route r = a as Route;
+            if (r == null || r.EstSortie) continue;
+            rues++;
+            float sat = ville.SaturationEn(r.PosX, r.PosY);
+            if (sat > 1f) saturees++; else if (sat > 0.8f) chargees++;
+            if (ville.ChargeEn(r.PosX, r.PosY) <= 0f) vides++;
+        }
+        sb.AppendLine("Trafic à la fin : embouteillage " + ville.Embouteillage.ToString("0.0") + " ; sur " + rues + " cases de rue, " + saturees + " saturées, " + chargees + " chargées à plus de 80 %, " + vides + " sans aucun passage");
         sb.AppendLine("PHASE 2");
         sb.AppendLine("  Pointages du matin : " + rapport.matins + " matins, " + rapport.pointages + " personnes attendues, " + rapport.retards + " en retard (" + (rapport.pointages > 0 ? (100f * rapport.retards / rapport.pointages).ToString("0") : "0") + " %), " + rapport.employeursPenalises + " journées d'employeur sous 75 % de ponctualité");
         sb.AppendLine("  Sorties culturelles du soir : " + rapport.sortiesDuSoir + " dont " + rapport.sortiesDuSoirEnVoiture + " en voiture ; camions de commerce partis pendant la soirée : " + rapport.livraisonsDuSoir);

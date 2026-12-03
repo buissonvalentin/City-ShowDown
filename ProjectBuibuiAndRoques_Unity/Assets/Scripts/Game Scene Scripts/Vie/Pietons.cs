@@ -27,6 +27,8 @@ public class RapportEssai
     /// <summary>Véhicules mis en circulation, par usage et par genre ; trajets d'habitants vus en voiture.</summary>
     public readonly Dictionary<string, int> vehicules = new Dictionary<string, int>();
     public int maxVoitures, trajetsEnVoiture, deblocages, maxGarees;
+    /// <summary>Secondes de véhicule passées à rouler, à chevaucher un autre véhicule en mouvement, à chevaucher une voiture garée.</summary>
+    public float secondesDeRoulage, secondesEmpilees, secondesDansUneGaree;
     /// <summary>Phase 2 : pointages du matin (personnes suivies, retards, employeurs pénalisés) et sorties du soir.</summary>
     public int pointages, retards, employeursPenalises, matins, sortiesDuSoir, sortiesDuSoirEnVoiture, livraisonsDuSoir;
     /// <summary>Déplacements faits sans trajet visible, par cause : l'objectif est qu'il n'y en ait aucun.</summary>
@@ -83,7 +85,7 @@ public class Pietons : MonoBehaviour
     public int Jour { get { return jour; } }
     const float Trottoir = 4.0f;
     /// <summary>Le long d'une avenue le trottoir est plus étroit : on marche au ras des façades.</summary>
-    const float TrottoirDAvenue = 4.62f;
+    const float TrottoirDAvenue = 4.88f;
     const float Hauteur = 0.22f;
     const float Taille = 1.0f;
 
@@ -872,7 +874,7 @@ public class Pietons : MonoBehaviour
             if (apres == Vector3.zero) apres = avant;
             if (avant == Vector3.zero) continue;   // une seule case : on va droit d'une porte à l'autre
             // Rues et avenues ont la même chaussée élargie (stationnement ou files) : le trottoir est le même.
-            float trottoir = TrottoirDAvenue + ecart * 0.35f;
+            float trottoir = TrottoirDAvenue + ecart * 0.18f;
             Vector3 decalage = Vector3.Cross(Vector3.up, avant).normalized * trottoir;
             if (Vector3.Dot(avant, apres) < 0.9f) decalage += Vector3.Cross(Vector3.up, apres).normalized * trottoir;
             points.Add(centre + decalage);

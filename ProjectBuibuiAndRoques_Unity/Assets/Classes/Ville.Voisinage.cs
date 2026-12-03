@@ -214,7 +214,10 @@ namespace ProjectRoquesAndBuiBui
                 }
             }
 
-            // Chaque bâtiment charge les cases de son trajet.
+            // Chaque bâtiment envoie son trafic vers la sortie. Les conducteurs ne prennent pas tous le plus court
+            // chemin : le trafic part par tranches, et chaque tranche choisit l'itinéraire le moins coûteux compte
+            // tenu de ce que les précédentes ont déjà chargé. Une artère saturée se déleste ainsi sur les rues
+            // parallèles ; quand il n'y a qu'un chemin, tout y passe comme avant.
             List<int> departs = new List<int>();
             List<float> trafics = new List<float>();
             float surLaRoute = PartDuTraficSurLaRoute;
@@ -226,27 +229,92 @@ namespace ProjectRoquesAndBuiBui
                 if (depart < 0) continue;
                 departs.Add(depart);
                 trafics.Add(trafic);
-                for (int c = depart; ; c = precedent[c])
+            }
+            if (versLaSortie == null || versLaSortie[0].Length != taille * taille)
+            {
+                versLaSortie = new int[TranchesDeTrafic][];
+                for (int k = 0; k < TranchesDeTrafic; k++) versLaSortie[k] = new int[taille * taille];
+                coutVersLaSortie = new float[taille * taille];
+            }
+            for (int k = 0; k < TranchesDeTrafic; k++)
+            {
+                // Charge attendue une fois tout le trafic parti, d'après les tranches déjà réparties.
+                TracerVersLaSortie(versLaSortie[k], taille, k == 0 ? 0f : TranchesDeTrafic / (float)k);
+                for (int i = 0; i < departs.Count; i++)
                 {
-                    charge[c / taille, c % taille] += trafic;
-                    if (precedent[c] == c) break;
+                    float part = trafics[i] / TranchesDeTrafic;
+                    for (int c = departs[i]; ; c = versLaSortie[k][c])
+                    {
+                        charge[c / taille, c % taille] += part;
+                        if (versLaSortie[k][c] == c) break;
+                    }
                 }
             }
 
             // Part du trafic prise dans un bouchon : pour chaque trajet, sa case la plus saturée.
             float total = 0f, bloque = 0f;
             for (int i = 0; i < departs.Count; i++)
-            {
-                float pire = 0f;
-                for (int c = departs[i]; ; c = precedent[c])
+                for (int k = 0; k < TranchesDeTrafic; k++)
                 {
-                    pire = Math.Max(pire, SaturationEn(c % taille, c / taille));
-                    if (precedent[c] == c) break;
+                    float pire = 0f;
+                    for (int c = departs[i]; ; c = versLaSortie[k][c])
+                    {
+                        pire = Math.Max(pire, SaturationEn(c % taille, c / taille));
+                        if (versLaSortie[k][c] == c) break;
+                    }
+                    float part = trafics[i] / TranchesDeTrafic;
+                    total += part;
+                    bloque += part * Math.Max(0f, Math.Min(1f, pire - 1f));
                 }
-                total += trafics[i];
-                bloque += trafics[i] * Math.Max(0f, Math.Min(1f, pire - 1f));
-            }
             embouteillage = total > 0f ? 100f * bloque / total : 0f;
+        }
+
+        /// <summary>Nombre de tranches entre lesquelles chaque bâtiment répartit son trafic.</summary>
+        const int TranchesDeTrafic = 5;
+        int[][] versLaSortie;
+        float[] coutVersLaSortie;
+        readonly Tas tasDuTrafic = new Tas();
+
+        /// <summary>
+        /// Pour chaque case de route, sa voisine sur l'itinéraire le moins coûteux vers la sortie, en comptant la
+        /// charge déjà posée (multipliée par « projection » pour estimer la charge finale).
+        /// </summary>
+        void TracerVersLaSortie(int[] vers, int taille, float projection)
+        {
+            for (int i = 0; i < vers.Length; i++) { vers[i] = -1; coutVersLaSortie[i] = float.MaxValue; }
+            tasDuTrafic.Vider();
+            foreach (Amenagement a in amenagements)
+            {
+                Route r = a as Route;
+                if (r == null || !r.EstSortie) continue;
+                int cle = r.PosY * taille + r.PosX;
+                coutVersLaSortie[cle] = 0f;
+                vers[cle] = cle;
+                tasDuTrafic.Ajouter(cle, 0f);
+            }
+            int[] dx = { 1, -1, 0, 0 };
+            int[] dy = { 0, 0, 1, -1 };
+            while (tasDuTrafic.Count > 0)
+            {
+                float cout;
+                int c = tasDuTrafic.Retirer(out cout);
+                if (cout > coutVersLaSortie[c]) continue;
+                int cx = c % taille, cy = c / taille;
+                for (int d = 0; d < 4; d++)
+                {
+                    int nx = cx + dx[d], ny = cy + dy[d];
+                    if (nx < 0 || ny < 0 || nx >= taille || ny >= taille) continue;
+                    Route route = map.Carte[ny, nx] as Route;
+                    if (route == null) continue;
+                    int n = ny * taille + nx;
+                    float saturation = route.EstSortie ? 0f : charge[ny, nx] * projection / route.Capacite;
+                    float total = cout + Reseau.CoutDePassage(saturation);
+                    if (total >= coutVersLaSortie[n]) continue;
+                    coutVersLaSortie[n] = total;
+                    vers[n] = c;
+                    tasDuTrafic.Ajouter(n, total);
+                }
+            }
         }
 
         /// <summary>Case de route devant une entrée du bâtiment, la plus proche de la sortie ; -1 s'il n'y en a pas.</summary>

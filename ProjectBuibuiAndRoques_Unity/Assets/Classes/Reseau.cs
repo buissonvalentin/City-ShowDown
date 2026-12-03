@@ -34,8 +34,125 @@ namespace ProjectRoquesAndBuiBui
     /// Calculs sur le réseau routier, indépendants de l'affichage : itinéraire entre deux cases,
     /// tracé d'une route d'un point à un autre, devis et construction du tracé.
     /// </summary>
+    /// <summary>File de priorité minimale (tas binaire) sur des cases numérotées.</summary>
+    internal class Tas
+    {
+        readonly List<int> noeuds = new List<int>();
+        readonly List<float> cles = new List<float>();
+        public int Count { get { return noeuds.Count; } }
+        public void Vider() { noeuds.Clear(); cles.Clear(); }
+
+        public void Ajouter(int noeud, float cle)
+        {
+            noeuds.Add(noeud);
+            cles.Add(cle);
+            int i = noeuds.Count - 1;
+            while (i > 0)
+            {
+                int parent = (i - 1) / 2;
+                if (cles[parent] <= cles[i]) break;
+                Echanger(i, parent);
+                i = parent;
+            }
+        }
+
+        public int Retirer(out float cle)
+        {
+            int tete = noeuds[0];
+            cle = cles[0];
+            int dernier = noeuds.Count - 1;
+            noeuds[0] = noeuds[dernier];
+            cles[0] = cles[dernier];
+            noeuds.RemoveAt(dernier);
+            cles.RemoveAt(dernier);
+            int i = 0;
+            while (true)
+            {
+                int g = 2 * i + 1, d = g + 1, min = i;
+                if (g < noeuds.Count && cles[g] < cles[min]) min = g;
+                if (d < noeuds.Count && cles[d] < cles[min]) min = d;
+                if (min == i) break;
+                Echanger(i, min);
+                i = min;
+            }
+            return tete;
+        }
+
+        void Echanger(int a, int b)
+        {
+            int n = noeuds[a]; noeuds[a] = noeuds[b]; noeuds[b] = n;
+            float c = cles[a]; cles[a] = cles[b]; cles[b] = c;
+        }
+    }
+
     public static class Reseau
     {
+        /// <summary>
+        /// Ce que coûte la traversée d'une case de route à un conducteur, en « cases de rue fluide » : 1 tant qu'elle
+        /// est chargée à moins de la moitié, puis de plus en plus cher, jusqu'à 7 quand elle est saturée à 250 %.
+        /// C'est ce qui pousse à prendre une rue parallèle plus longue mais dégagée.
+        /// </summary>
+        public static float CoutDePassage(float saturation)
+        {
+            return 1f + Math.Min(6f, 3f * Math.Max(0f, saturation - 0.5f));
+        }
+
+        /// <summary>
+        /// Itinéraire d'un véhicule : le moins coûteux compte tenu des bouchons du moment, pas le plus court.
+        /// Une graine non nulle fait varier un peu l'appréciation de chaque conducteur (plus ou moins 25 % par case) :
+        /// entre deux trajets qui se valent, tout le monde ne prend pas le même.
+        /// </summary>
+        public static List<Vector2Int> Itineraire(Ville v, Vector2Int depart, Vector2Int arrivee, bool camion = false, int graine = 0)
+        {
+            Terrain map = v.Map;
+            if (!EstRoute(map, depart.x, depart.y) || !EstRoute(map, arrivee.x, arrivee.y)) return null;
+            int taille = map.Taille;
+            float[] cout = new float[taille * taille];
+            int[] precedent = new int[taille * taille];
+            for (int i = 0; i < cout.Length; i++) { cout[i] = float.MaxValue; precedent[i] = -1; }
+            Tas tas = new Tas();
+            int origine = depart.y * taille + depart.x, but = arrivee.y * taille + arrivee.x;
+            cout[origine] = 0f;
+            precedent[origine] = origine;
+            tas.Ajouter(origine, 0f);
+            while (tas.Count > 0)
+            {
+                float cle;
+                int c = tas.Retirer(out cle);
+                if (cle > cout[c]) continue;
+                if (c == but) break;
+                int cx = c % taille, cy = c / taille;
+                foreach (Vector2Int d in Voisins)
+                {
+                    int nx = cx + d.x, ny = cy + d.y;
+                    if (!EstRoute(map, nx, ny)) continue;
+                    int n = ny * taille + nx;
+                    if (camion && n != but && SansCamions(map, nx, ny)) continue;
+                    float pas = CoutDePassage(v.SaturationEn(nx, ny));
+                    if (graine != 0)
+                    {
+                        uint h = (uint)(n * 73856093) ^ (uint)(graine * 19349663);
+                        h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+                        pas *= 0.75f + 0.5f * (h % 1000) / 1000f;
+                    }
+                    float total = cout[c] + pas;
+                    if (total >= cout[n]) continue;
+                    cout[n] = total;
+                    precedent[n] = c;
+                    tas.Ajouter(n, total);
+                }
+            }
+            if (precedent[but] < 0) return null;
+            List<Vector2Int> chemin = new List<Vector2Int>();
+            for (int c = but; ; c = precedent[c])
+            {
+                chemin.Add(new Vector2Int(c % taille, c / taille));
+                if (c == origine) break;
+            }
+            chemin.Reverse();
+            return chemin;
+        }
+
         static readonly Vector2Int[] Voisins = { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
 
         public static bool EstRoute(Terrain map, int x, int y)

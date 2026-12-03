@@ -27,17 +27,16 @@ public class Circulation : MonoBehaviour
     const int MaxTrajets = 65;         // voitures d'habitants, au plus
     const float FluxParTrafic = 0.15f; // véhicules visibles par unité de trafic de la simulation
     // Une rue : une file par sens au milieu, une file de stationnement de chaque côté (même chaussée qu'une avenue).
-    const float DecalageVoie = 1.05f;
-    const float DecalageGare = 3.15f;  // au départ et à l'arrivée, le véhicule est dans la file de stationnement
-    const float FileDeStationnement = 3.15f;
+    // La file de roulage fait 2,35 de large, la file de stationnement autant : on roule sans frôler les voitures garées.
+    const float DecalageVoie = 1.2f;
+    const float FileDeStationnement = 3.55f;
     const int MaxGarees = 180;         // voitures garées à la fois, au plus
     const float StockDUrgence = 12f;    // mois de stock sous lesquels un commerce se fait livrer sans attendre le soir
     /// <summary>Bâtiments que plus aucun camion ne peut atteindre à cause des tronçons interdits aux camions.</summary>
     public readonly HashSet<Amenagement> Barres = new HashSet<Amenagement>();
     // Sur une avenue (même case, chaussée élargie sur les trottoirs) : deux files par sens.
-    const float FileDeGauche = 1.05f, FileDeDroite = 3.15f;
+    const float FileDeGauche = 1.2f, FileDeDroite = 3.55f;
     const float HauteurRoute = 0.22f;
-    const float DistanceDeSecurite = 8f;
     const float DeblocageApres = 5f;   // secondes à l'arrêt dans un nœud avant que le plus engagé force le passage
     const float DepannageApres = 60f;  // dernier recours : secondes à l'arrêt avant d'être retiré de la chaussée (compté comme anomalie)
 
@@ -72,6 +71,10 @@ public class Circulation : MonoBehaviour
         public string genre;                  // voiture, taxi, utilitaire... : le même modèle repart de sa place
         public object proprietaire;           // l'habitant à qui elle appartient
         public Garee place;                   // la place où elle se range en arrivant (null : pas de place, elle s'efface)
+        public bool cherche;                  // elle a déjà cherché sa place pour ce trajet
+        public float demi = 2.1f, large = 1f; // demi-longueur et demi-largeur du modèle
+        public int decalage;                  // rang du point de passage moins rang de la case (1 quand elle sort d'une place)
+        public Vector2Int fin;                // la case de rue où va son conducteur
     }
 
     /// <summary>Une voiture garée le long d'une rue : elle y reste jusqu'à ce que son conducteur la reprenne.</summary>
@@ -87,6 +90,7 @@ public class Circulation : MonoBehaviour
         public bool visiteur;
         public float depart;          // pour un visiteur : l'heure de repartir
         public float depuis;
+        public float demi = 2.1f, large = 1f;
     }
 
     readonly List<Garee> garees = new List<Garee>();
@@ -169,6 +173,39 @@ public class Circulation : MonoBehaviour
         }
     }
 
+    readonly Dictionary<GameObject, Vector2> gabarits = new Dictionary<GameObject, Vector2>();
+
+    /// <summary>Demi-largeur (x) et demi-longueur (y) d'un modèle, mesurées une fois sur ses maillages.</summary>
+    Vector2 Gabarit(GameObject modele)
+    {
+        Vector2 g;
+        if (gabarits.TryGetValue(modele, out g)) return g;
+        // On mesure la carrosserie : le plus gros maillage du modèle (les roues et accessoires ont des boîtes trop larges).
+        float x = 0f, z = 0f, volume = -1f;
+        Matrix4x4 versModele = modele.transform.worldToLocalMatrix;
+        foreach (MeshFilter f in modele.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (f.sharedMesh == null) continue;
+            Bounds b = f.sharedMesh.bounds;
+            Matrix4x4 m = versModele * f.transform.localToWorldMatrix;
+            float fx = 0f, fy = 0f, fz = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 coin = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 p = m.MultiplyPoint3x4(coin);
+                fx = Mathf.Max(fx, Mathf.Abs(p.x));
+                fy = Mathf.Max(fy, Mathf.Abs(p.y));
+                fz = Mathf.Max(fz, Mathf.Abs(p.z));
+            }
+            if (fx * fy * fz > volume) { volume = fx * fy * fz; x = fx; z = fz; }
+        }
+        if (x <= 0f || z <= 0f) { x = 1f; z = 2.1f; }
+        Debug.Log("Gabarit " + modele.name + " : demi-largeur " + x.ToString("0.00") + ", demi-longueur " + z.ToString("0.00"));
+        g = new Vector2(Mathf.Clamp(x, 0.7f, 1.3f), Mathf.Clamp(z, 1.5f, 6.5f));
+        gabarits[modele] = g;
+        return g;
+    }
+
     /// <summary>Un modèle du genre demandé ; à défaut une voiture, à défaut n'importe lequel.</summary>
     GameObject Modele(string genre)
     {
@@ -227,7 +264,7 @@ public class Circulation : MonoBehaviour
             foreach (Voiture v in voitures)
             {
                 v.ici = Placement.Case(v.t.position);
-                v.vers = v.cases[Mathf.Min(v.prochain, v.cases.Count - 1)];
+                v.vers = v.cases[Mathf.Clamp(v.prochain - v.decalage, 0, v.cases.Count - 1)];
             }
         for (int i = voitures.Count - 1; i >= 0; i--)
         {
@@ -310,7 +347,7 @@ public class Circulation : MonoBehaviour
     {
         Vector2Int depart, but;
         if (modeles.Count == 0 || !Porte(ville, de, out depart) || !Porte(ville, vers, out but) || depart == but) return Depart.Impossible;
-        List<Vector2Int> chemin = Reseau.PlusCourtChemin(ville.Map, depart, but);
+        List<Vector2Int> chemin = Itineraire(ville, depart, but);
         if (chemin == null || chemin.Count < 2) return Depart.Impossible;
         if (Nombre(Usage.Habitant) >= MaxTrajets) return Depart.Plein;
         // Les ouvriers roulent plus souvent en utilitaire.
@@ -377,7 +414,7 @@ public class Circulation : MonoBehaviour
         Vector2Int porte, sortie = new Vector2Int(Ville.SortieX, Ville.SortieY);
         if (client == null || !Porte(ville, client, out porte) || porte == sortie) return;
         // Un camion contourne les tronçons « Interdit aux camions » ; s'il n'y a pas d'autre chemin, il ne vient pas.
-        List<Vector2Int> aller = Reseau.PlusCourtChemin(ville.Map, sortie, porte, true);
+        List<Vector2Int> aller = Itineraire(ville, sortie, porte, true);
         if (aller == null && Reseau.PlusCourtChemin(ville.Map, sortie, porte) != null) { Barres.Add(client); return; }
         if (aller == null || aller.Count < 2) return;
         if (client is Commercant && soiree && Pietons.Instance != null && Pietons.Instance.Rapport != null) Pietons.Instance.Rapport.livraisonsDuSoir++;
@@ -436,7 +473,7 @@ public class Circulation : MonoBehaviour
         Vector2Int ici = porte;
         foreach (Vector2Int etape in etapes)
         {
-            List<Vector2Int> morceau = Reseau.PlusCourtChemin(ville.Map, ici, etape);
+            List<Vector2Int> morceau = Itineraire(ville, ici, etape);
             if (morceau == null || morceau.Count < 2) continue;
             if (chemin.Count > 0) morceau.RemoveAt(0);
             chemin.AddRange(morceau);
@@ -470,7 +507,7 @@ public class Circulation : MonoBehaviour
     Voiture Lancer(Ville ville, Vector2Int depart, Vector2Int arrivee, string genre, Usage usage, float vitesse)
     {
         if (depart == arrivee) return null;
-        return LancerSur(Reseau.PlusCourtChemin(ville.Map, depart, arrivee), genre, usage, vitesse);
+        return LancerSur(Itineraire(ville, depart, arrivee), genre, usage, vitesse);
     }
 
     Voiture LancerSur(List<Vector2Int> chemin, string genre, Usage usage, float vitesse, Garee depuis = null)
@@ -481,17 +518,28 @@ public class Circulation : MonoBehaviour
         // Poids lourds et cars tiennent la file de droite ; les autres se répartissent.
         bool aGauche = genre != "camion" && genre != "car" && genre != "scolaire" && Random.value < 0.5f;
         List<Vector3> points = PointsDePassage(chemin, GameManager.VilleActive, aGauche);
+        bool garee = depuis != null && depuis.t != null;
+        // Une voiture garée s'insère dans la file de roulage à sa hauteur (un peu plus loin, le temps de braquer),
+        // du côté où elle va : en face si elle repart dans l'autre sens.
+        Vector3 insertion = points[0];
+        if (garee)
+        {
+            Vector3 sens = (Centre(chemin[1]) - Centre(chemin[0])).normalized;
+            float le = Mathf.Clamp(Vector3.Dot(depuis.t.position - Centre(chemin[0]), sens) + 2f, -4.5f, 4.5f);
+            insertion = Centre(chemin[0]) + sens * le + Droite(sens) * DecalageVoie;
+        }
         // On ne sort pas sur la chaussée au nez d'un autre véhicule (les pompiers, si).
         if (usage != Usage.Pompiers)
             foreach (Voiture autre in voitures)
-                if (!autre.arrivee && (autre.t.position - points[0]).sqrMagnitude < 81f) return null;
+                if ((!autre.arrivee || autre.disparition > 0f) && (autre.t.position - insertion).sqrMagnitude < 81f) return null;
 
         GameObject go;
-        if (depuis != null && depuis.t != null)
+        if (garee)
         {
             // La voiture garée quitte sa place : c'est le même véhicule, il part d'où il est.
             go = depuis.t.gameObject;
             points[0] = go.transform.position;
+            points.Insert(1, insertion);
         }
         else
         {
@@ -505,6 +553,19 @@ public class Circulation : MonoBehaviour
         Voiture v = new Voiture();
         v.genre = genre;
         if (depuis != null) v.age = 0.3f;
+        if (garee)
+        {
+            v.decalage = 1;
+            v.demi = depuis.demi;
+            v.large = depuis.large;
+        }
+        else
+        {
+            Vector2 gabarit = Gabarit(modele);
+            v.large = gabarit.x;
+            v.demi = gabarit.y;
+        }
+        v.fin = chemin[chemin.Count - 1];
         v.t = go.transform;
         v.points = points;
         v.cases = chemin;
@@ -526,6 +587,15 @@ public class Circulation : MonoBehaviour
     }
 
     /// <summary>
+    /// L'itinéraire d'un véhicule : le moins coûteux compte tenu des rues chargées (<see cref="Reseau.Itineraire"/>),
+    /// chaque conducteur l'appréciant un peu à sa façon. Une artère saturée se déleste sur les rues parallèles.
+    /// </summary>
+    static List<Vector2Int> Itineraire(Ville ville, Vector2Int depart, Vector2Int arrivee, bool camion = false)
+    {
+        return Reseau.Itineraire(ville, depart, arrivee, camion, Random.Range(1, 1000000));
+    }
+
+    /// <summary>
     /// Vrai si l'on peut se garer le long de cette case : une rue droite (ni avenue, ni carrefour, ni virage, ni
     /// la route de sortie). « selonX » dit dans quel sens elle court.
     /// </summary>
@@ -541,44 +611,65 @@ public class Circulation : MonoBehaviour
     }
 
     /// <summary>
-    /// Le véhicule arrive : il cherche une place libre le long de la rue, à droite, devant sa destination ou dans
-    /// les trois cases qui la précèdent. S'il en trouve une il s'y range et y reste ; sinon il s'efface.
+    /// À quatre cases de l'arrivée, le véhicule choisit sa place : libre, à droite, devant sa destination ou dans
+    /// les trois cases qui la précèdent, et encore devant lui. Son trajet s'arrête alors à la hauteur de la place,
+    /// dans la file de roulage : il n'a plus qu'à se ranger de côté, sans reculer ni couper la route à personne.
+    /// Pas de place : il va jusqu'au bout et s'efface.
     /// </summary>
-    void SeGarer(Voiture v, Ville ville)
+    void Reserver(Voiture v, Ville ville)
     {
         if ((v.usage != Usage.Habitant && v.usage != Usage.Visiteur) || garees.Count >= MaxGarees || v.cases == null) return;
-        Vector2Int fin = v.cases[v.cases.Count - 1];
-        if (fin.x == Ville.SortieX && fin.y == Ville.SortieY) return;
-        Vector3 cap = v.t.forward;
-        for (int i = v.cases.Count - 1; i >= Mathf.Max(0, v.cases.Count - 4); i--)
+        if (v.fin.x == Ville.SortieX && v.fin.y == Ville.SortieY) return;
+        int dernier = v.cases.Count - 1;
+        for (int i = dernier; i >= Mathf.Max(1, dernier - 3); i--)
         {
+            int rang = i + v.decalage;
+            if (rang < v.prochain || rang >= v.points.Count) break;
             Vector2Int c = v.cases[i];
             bool selonX;
             if (!Stationnable(ville, c, out selonX)) continue;
-            Vector3 axe = selonX ? Vector3.right : Vector3.forward;
-            Vector3 sens = Vector3.Dot(cap, axe) >= 0f ? axe : -axe;
+            Vector3 sens = (Centre(c) - Centre(v.cases[i - 1])).normalized;
+            if ((Mathf.Abs(sens.x) > 0.5f) != selonX) continue;
             Vector3 cote = Droite(sens);
             int coteId = cote.x + cote.z > 0f ? 1 : 0;
             for (int k = 0; k < 2; k++)
             {
                 long cle = ((long)c.x << 24) | ((long)c.y << 8) | (long)(coteId << 1) | (long)k;
                 if (placesPrises.Contains(cle)) continue;
+                Vector3 hauteur = Centre(c) + sens * (k == 0 ? 2.5f : -2.5f);
+                Vector3 aCote = hauteur + cote * DecalageVoie;
+                // Déjà dans cette case : la place doit être encore devant.
+                if (rang == v.prochain && Vector3.Dot(aCote - v.t.position, sens) < 1.5f) continue;
                 placesPrises.Add(cle);
                 v.place = new Garee
                 {
                     cle = cle,
-                    position = Centre(c) + sens * (k == 0 ? 2.5f : -2.5f) + cote * FileDeStationnement,
+                    position = hauteur + cote * FileDeStationnement,
                     orientation = Quaternion.LookRotation(sens),
-                    porte = fin,
+                    porte = v.fin,
                     genre = v.genre,
                     proprietaire = v.proprietaire,
                     visiteur = v.usage == Usage.Visiteur,
-                    depart = Time.time + Random.Range(15f, 45f),
+                    depart = Time.time + Random.Range(18f, 48f),
+                    demi = v.demi,
+                    large = v.large,
                 };
-                v.disparition = 1f;
+                // Le trajet s'arrête à la hauteur de la place.
+                int garde = k == 0 ? rang + 1 : rang;
+                v.points.RemoveRange(garde, v.points.Count - garde);
+                v.points.Add(aCote);
+                v.cases.RemoveRange(i + 1, v.cases.Count - (i + 1));
                 return;
             }
         }
+    }
+
+    /// <summary>Le véhicule n'ira pas jusqu'à la place qu'il avait retenue : elle redevient libre.</summary>
+    void LacherLaPlace(Voiture v)
+    {
+        if (v.place == null) return;
+        placesPrises.Remove(v.place.cle);
+        v.place = null;
     }
 
     void Liberer(Garee g, bool detruire)
@@ -596,7 +687,7 @@ public class Circulation : MonoBehaviour
         {
             if (!g.visiteur || Time.time < g.depart || g.t == null) continue;
             Vector2Int ici = Placement.Case(g.t.position);
-            List<Vector2Int> chemin = Reseau.PlusCourtChemin(ville.Map, ici, sortie);
+            List<Vector2Int> chemin = Itineraire(ville, ici, sortie);
             if (chemin == null || chemin.Count < 2) { g.depart = Time.time + 20f; continue; }
             Voiture v = LancerSur(chemin, g.genre, Usage.Visiteur, Random.Range(14f, 20f), g);
             if (v == null) { g.depart = Time.time + 3f; continue; }
@@ -635,7 +726,7 @@ public class Circulation : MonoBehaviour
     /// <summary>
     /// Transforme une suite de cases en points de passage décalés sur la voie de droite.
     /// Dans un virage, le point est décalé selon la voie d'arrivée et la voie de départ à la fois.
-    /// Le premier et le dernier point sont contre le trottoir : le véhicule quitte sa place et se gare.
+    /// Dans une rue, le trajet commence et finit dans la file de roulage : la file de stationnement reste aux voitures garées.
     /// Sur une avenue il y a deux files par sens : chaque véhicule garde la sienne d'un bout à l'autre.
     /// </summary>
     static List<Vector3> PointsDePassage(List<Vector2Int> chemin, Ville ville, bool aGauche)
@@ -650,7 +741,7 @@ public class Circulation : MonoBehaviour
             if (apres == Vector3.zero) apres = avant;
             bool bout = i == 0 || i == chemin.Count - 1;
             bool avenue = Reseau.EstAvenue(ville.Map, chemin[i].x, chemin[i].y);
-            float voie = avenue ? (aGauche && !bout ? FileDeGauche : FileDeDroite) : bout ? DecalageGare : DecalageVoie;
+            float voie = avenue ? (aGauche && !bout ? FileDeGauche : FileDeDroite) : DecalageVoie;
             Vector3 decalage = Droite(avant) * voie;
             // Virage : les deux voies comptent. Demi-tour sur place (tournée de car) : on reste sur sa voie d'arrivée.
             float angle = Vector3.Dot(avant, apres);
@@ -681,7 +772,7 @@ public class Circulation : MonoBehaviour
             if (v.place != null)
             {
                 v.t.localScale = Vector3.one;
-                v.t.position = Vector3.MoveTowards(v.t.position, v.place.position, 7f * dt);
+                v.t.position = Vector3.MoveTowards(v.t.position, v.place.position, 4f * dt);
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, v.place.orientation, 220f * dt);
                 if ((v.t.position - v.place.position).sqrMagnitude < 0.01f) v.disparition = 0f;
                 return;
@@ -699,6 +790,13 @@ public class Circulation : MonoBehaviour
             v.pause -= dt;
             v.vitesseActuelle = 0f;
             return;
+        }
+
+        // À l'approche, on retient sa place le long de la rue.
+        if (!v.cherche && v.points.Count - v.prochain <= 4)
+        {
+            v.cherche = true;
+            Reserver(v, ville);
         }
 
         // La route a pu être détruite sous les roues.
@@ -739,7 +837,11 @@ public class Circulation : MonoBehaviour
                     }
                 }
                 v.prochain++;
-                if (v.prochain >= v.points.Count) { Terminer(v); SeGarer(v, ville); }
+                if (v.prochain >= v.points.Count)
+                {
+                    Terminer(v);
+                    if (v.place != null) v.disparition = 1f;
+                }
             }
             else
             {
@@ -830,8 +932,11 @@ public class Circulation : MonoBehaviour
     bool Reprendre(Voiture v, Ville ville)
     {
         if (v.arrets != null || !Reseau.EstRoute(ville.Map, v.ici.x, v.ici.y)) return false;
-        List<Vector2Int> chemin = Reseau.PlusCourtChemin(ville.Map, v.ici, v.cases[v.cases.Count - 1]);
+        List<Vector2Int> chemin = Itineraire(ville, v.ici, v.fin);
         if (chemin == null || chemin.Count < 2) return false;
+        LacherLaPlace(v);
+        v.cherche = false;
+        v.decalage = 0;
         v.cases = chemin;
         v.points = PointsDePassage(chemin, ville, v.aGauche);
         v.points[0] = v.t.position;
@@ -852,6 +957,7 @@ public class Circulation : MonoBehaviour
             v.aLArrivee = null;
             if (Pietons.Instance != null && Pietons.Instance.Rapport != null) RapportEssai.Compter(Pietons.Instance.Rapport.vehiculesPerdus, v.usage + " : " + cause);
         }
+        LacherLaPlace(v);
         Terminer(v);
     }
 
@@ -884,23 +990,32 @@ public class Circulation : MonoBehaviour
 
         foreach (Voiture autre in voitures)
         {
-            if (autre == v || autre.arrivee) continue;
+            if (autre == v) continue;
+            // Arrivé, il gêne encore tant qu'il est sur la chaussée : il se range, ou il s'efface.
+            if (autre.arrivee && autre.disparition <= 0f) continue;
             // Il force le passage pour défaire un nœud : il ne regarde plus celui qui le bloquait.
             if (v.passe > 0f && autre == v.ignore) continue;
             Vector3 ecart = autre.t.position - v.t.position;
             float devant = Vector3.Dot(ecart, avant);
             float memeSens = Vector3.Dot(autre.t.forward, avant);
-            // Le véhicule qui précède, dans la même voie.
-            if (devant > 0f && devant <= DistanceDeSecurite && memeSens >= 0.5f && Mathf.Abs(Vector3.Dot(ecart, droite)) <= 1.5f)
+            float aligne = Mathf.Abs(memeSens);
+            // Ce que l'autre occupe devant nous et sur le côté, selon qu'il est dans notre axe ou en travers.
+            float longueur = Mathf.Lerp(autre.large, autre.demi, aligne), largeur = Mathf.Lerp(autre.demi, autre.large, aligne);
+            // Tout véhicule sur notre trajectoire, quel que soit son cap (sauf celui qu'on croise, dans sa file) :
+            // on garde un mètre derrière celui qu'on suit, et on ne s'avance pas dans celui qui passe en travers.
+            // (Celui qui force le passage pour défaire un nœud ne s'arrête plus que derrière qui le précède.)
+            if (devant > 0f && memeSens > -0.7f && (v.passe <= 0f || memeSens >= 0.5f)
+                && Mathf.Abs(Vector3.Dot(ecart, droite)) < v.large + largeur - (memeSens >= 0.5f ? 0.1f : 0.3f))
             {
-                float f = Mathf.Clamp01((devant - 5f) / (DistanceDeSecurite - 5f));
+                float libre = devant - v.demi - longueur;
+                float f = memeSens >= 0.5f ? Mathf.Clamp01((libre - 1f) / 3f) : Mathf.Clamp01((libre - 0.6f) / 2f);
                 if (f < facteur)
                 {
                     facteur = f;
                     if (f < 0.05f) bloqueur = autre;
                 }
             }
-            if (!carrefour || Mathf.Abs(memeSens) >= 0.5f) continue;
+            if (autre.arrivee || !carrefour || aligne >= 0.5f) continue;
             // Priorité à qui est déjà engagé dans le carrefour...
             bool engage = autre.ici == v.vers;
             // ... sinon, premier arrivé, premier servi : on laisse passer qui en est plus près que soi.
@@ -939,8 +1054,39 @@ public class Circulation : MonoBehaviour
 
     #region Contrôle des essais automatiques
 
+    /// <summary>Vrai si les deux gabarits se recouvrent de plus de 0,3 dans les deux sens.</summary>
+    static bool SeChevauchent(Transform a, float demiA, float largeA, Vector3 positionB, Vector3 capB, float demiB, float largeB)
+    {
+        Vector3 ecart = positionB - a.position;
+        if (ecart.sqrMagnitude > 144f) return false;
+        Vector3 avant = a.forward;
+        float aligne = Mathf.Abs(Vector3.Dot(capB, avant));
+        float longueur = Mathf.Lerp(largeB, demiB, aligne), largeur = Mathf.Lerp(demiB, largeB, aligne);
+        return Mathf.Abs(Vector3.Dot(ecart, avant)) < demiA + longueur - 0.3f && Mathf.Abs(Vector3.Dot(ecart, Droite(avant))) < largeA + largeur - 0.3f;
+    }
+
     void Controler(Ville ville, RapportEssai r, float dt)
     {
+        // Mesure des chevauchements : véhicules en mouvement entre eux, et avec les voitures garées.
+        for (int i = 0; i < voitures.Count; i++)
+        {
+            Voiture a = voitures[i];
+            if (a.arrivee || a.age < 0.3f) continue;
+            r.secondesDeRoulage += dt;
+            bool empilee = false, dansUneGaree = false;
+            for (int j = 0; j < voitures.Count && !empilee; j++)
+            {
+                Voiture b = voitures[j];
+                if (b == a || b.age < 0.3f || (b.arrivee && (b.place != null || b.disparition < 0.25f))) continue;
+                empilee = SeChevauchent(a.t, a.demi, a.large, b.t.position, b.t.forward, b.demi, b.large);
+            }
+            // Celle qui vient de quitter sa place en est encore tout près : on ne la compte qu'une fois dans la file.
+            if (a.decalage == 0 || a.prochain > 1)
+                foreach (Garee g in garees)
+                    if (g.t != null && SeChevauchent(a.t, a.demi, a.large, g.position, g.orientation * Vector3.forward, g.demi, g.large)) { dansUneGaree = true; break; }
+            if (empilee) r.secondesEmpilees += dt;
+            if (dansUneGaree) r.secondesDansUneGaree += dt;
+        }
         foreach (Voiture v in voitures)
         {
             if (v.arrivee || v.signalee) continue;
