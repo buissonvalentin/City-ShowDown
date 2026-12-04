@@ -71,7 +71,11 @@ public class EssaisAuto : MonoBehaviour
         };
         yield return new WaitForSecondsRealtime(1.5f);
 
-        FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.ContreLaMontre));
+        string[] arguments = System.Environment.GetCommandLineArgs();
+        bool duel = System.Array.IndexOf(arguments, "-duel") >= 0 && System.Array.IndexOf(arguments, "-duel") + 1 < arguments.Length;
+        // En duel, c'est le départ donné par l'hôte qui lance la partie, chez les deux instances.
+        if (duel) yield return PartieDuel.LancerPourEssai(arguments, numero, vitesse);
+        else FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.ContreLaMontre));
         yield return new WaitForSecondsRealtime(1.5f);
         GameManager gm = FindObjectOfType<GameManager>();
         Ville ville = gm.ville;
@@ -116,6 +120,7 @@ public class EssaisAuto : MonoBehaviour
                     suivi.AppendLine("  mois " + dernierMois + " : " + ville.Population + " habitants, " + Texte.Nombre(ville.Argent) + " en caisse, bonheur " + Texte.Pourcent(ville.Bonheur)
                         + ", " + (pietons != null ? pietons.NombreRecenses + " personnes suivies dont " + pietons.NombreVisibles + " visibles" : "") + ", " + (1f / Mathf.Max(0.001f, image)).ToString("0") + " images/s");
                 if (dernierMois == 40) prochaineCapture = "-a-mois-40";
+                if (duel && dernierMois == 20) prochaineCapture = "-duel-mois-20";
                 if (dernierMois == 80) prochaineCapture = "-b-mois-80";
                 if (dernierMois == 116) prochaineCapture = "-c-fin";
             }
@@ -169,6 +174,27 @@ public class EssaisAuto : MonoBehaviour
         }
         sb.AppendLine("Trafic à la fin : embouteillage " + ville.Embouteillage.ToString("0.0") + " ; sur " + rues + " cases de rue, " + saturees + " saturées, " + chargees + " chargées à plus de 80 %, " + vides + " sans aucun passage");
         ville.CloreLeMandat();
+        if (duel && PartieDuel.Session != null)
+        {
+            // Le score final part vers l'autre instance ; on laisse le temps au sien d'arriver.
+            gm.FinDePartie();
+            float limite = Time.realtimeSinceStartup + 25f;
+            while (!PartieDuel.Session.TousOntFini && Time.realtimeSinceStartup < limite) yield return null;
+            yield return new WaitForSecondsRealtime(4f);
+            yield return Capturer("-duel-fin");
+            SessionDuel session = PartieDuel.Session;
+            sb.AppendLine("DUEL");
+            sb.AppendLine("  Rôle : " + (session.EstHote ? "hôte" : "invité") + ", joueur n° " + session.MonNumero + ", graine " + session.Graine + ", phase " + session.Phase + (session.Motif != null ? " (" + session.Motif + ")" : ""));
+            sb.AppendLine("  Verdicts reçus : " + PartieDuel.VerdictsRecus + " ; mois avec échange à la bourse : " + PartieDuel.MoisAvecEchange + " ; cumul de la bourse : " + Texte.NombreSigne(ville.CumulDeLaBourse)
+                + " ; part migratoire de ×" + PartieDuel.MigrationLaPlusBasse.ToString("0.00") + " à ×" + PartieDuel.MigrationLaPlusHaute.ToString("0.00"));
+            if (session.DernierVerdict != null)
+                foreach (Jalon jalon in session.DernierVerdict.Jalons)
+                    sb.AppendLine("  Jalon « " + Region.NomDuJalon(jalon.Type, ville.Options.NombreDeTours) + " » : " + (jalon.Detenteur < 0 ? "à prendre" : jalon.NomDuDetenteur + " au mois " + jalon.Tour));
+            int rangDuel = 0;
+            foreach (JoueurDeDuel j in session.Classement())
+                sb.AppendLine("  " + (++rangDuel) + ". " + j.Nom + (j.Resume != null ? " : " + j.Resume.Score + " points, " + j.Resume.Population + " habitants, bonheur " + Texte.Pourcent(j.Resume.Bonheur) + ", mois " + j.Resume.Tour + (j.Resume.Termine ? ", mandat clos" : ", pas fini") : " : aucun résumé"));
+            sb.AppendLine("  Mon score local : " + ville.CalculerScore().Total + " (jalons " + ville.CalculerScore().PointsJalons + ")");
+        }
         sb.AppendLine("PHASE 3");
         foreach (Prix prix in ville.PrixDuJury)
             sb.AppendLine("  " + (prix.Secret ? "[secret] " : "") + prix.Nom + " : " + (prix.Obtenu ? "DÉCERNÉ +" + prix.Points : "non décerné") + " (" + prix.Mesure + ")");
@@ -358,7 +384,7 @@ public class JoueurAutomatique
             return Construire(besoinEnergie > 1000000f && v.Argent > 3000000f ? "Centrale à Charbon" : "Parc Eolienne") || Construire("Parc Eolienne");
         }
         if (propre && v.Pollution >= 12f) return Construire("Foret");
-        if (nourritureMax < besoinNourriture)
+        if (nourritureMax < besoinNourriture && !SansFerme)
         {
             if (grandeFerme && besoinNourriture > 3000 && v.Argent > 5000000f && !Possede("Ferme Eau Jé Aime")) return ConstruireLaGrandeFerme();
             return Construire(besoinNourriture > 2500 && v.Argent > 2000000f ? "Ferme t'a Bouc Heu" : "Ferme Bio") || Construire("Ferme Bio");
@@ -427,8 +453,22 @@ public class JoueurAutomatique
         return Construire(riche ? "Immeuble de Luxe" : "Maison Aisée") || Construire("Maison Aisée");
     }
 
+    /// <summary>Duel d'essai : ce maire ne bâtit aucune ferme et compte sur la bourse (« -duel-sans-ferme »).</summary>
+    static readonly bool SansFerme = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-duel-sans-ferme") >= 0;
+
     void ReglerLaProduction()
     {
+        if (v.EnDuel && !SansFerme)
+        {
+            // En duel, tout ce qui dépasse les besoins se vend à la bourse : on produit à plein.
+            foreach (Amenagement a in v.Amenagements)
+            {
+                if (a is Primaire) (a as Primaire).NourritureProduite = (int)(a as Primaire).ProductionMax;
+                else if (a is CompagnieElectricite) (a as CompagnieElectricite).EnergieProduite = (int)(a as CompagnieElectricite).ProductionMax;
+                else if (a is CompagnieEau) (a as CompagnieEau).EauProduite = (int)(a as CompagnieEau).ProductionMax;
+            }
+            return;
+        }
         float prevue = v.Population * 1.25f + 60f;
         float nourriture = prevue * Regles.NourritureParHabitant;
         foreach (Amenagement a in v.Amenagements)

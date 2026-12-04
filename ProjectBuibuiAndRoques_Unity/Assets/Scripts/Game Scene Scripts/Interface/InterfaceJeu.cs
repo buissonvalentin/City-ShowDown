@@ -102,6 +102,7 @@ public partial class InterfaceJeu : MonoBehaviour
         ConstruireRessources();
         ConstruireAlertes();
         ConstruirePlaintes();
+        ConstruireDuel();
         if (GetComponent<Flux>() == null) gameObject.AddComponent<Flux>();
         if (GetComponent<Facades>() == null) gameObject.AddComponent<Facades>();
         ConstruireMenuConstruction();
@@ -473,6 +474,7 @@ public partial class InterfaceJeu : MonoBehaviour
         if (Time.unscaledTime < prochainesPlaintes) return;
         prochainesPlaintes = Time.unscaledTime + 1f;
         SuivreLesBilans();
+        RafraichirDuel();
         RafraichirDemande();
         List<Plaintes.Plainte> liste = Plaintes.Calculer(V, 3);
         encartPlaintes.gameObject.SetActive(liste.Count > 0);
@@ -483,6 +485,125 @@ public partial class InterfaceJeu : MonoBehaviour
             sb.Append("\n<b>").Append(p.nombre).Append(" ").Append(p.qui).Append(p.nombre > 1 ? "s" : "").Append("</b> : ").Append(p.motif);
         textePlaintes.text = sb.ToString();
         encartPlaintes.sizeDelta = new Vector2(350, textePlaintes.preferredHeight + 24f);
+    }
+
+    RectTransform encartDuel;
+    Text texteDuel, libelleAccelerer, libellePauseTactique, libelleImporter;
+    Button boutonPauseTactique;
+
+    /// <summary>
+    /// En duel, tout ce qu'on voit des rivaux tient dans cet encart : les trois jalons, le classement du mois
+    /// (chiffres et tampons, jamais leur carte), les prix de la bourse, et les deux seuls réglages du rythme commun.
+    /// </summary>
+    void ConstruireDuel()
+    {
+        encartDuel = UiRuntime.CreerPanneau(racine, "Duel", UiRuntime.FondLeger, 10);
+        UiRuntime.Placer(encartDuel, new Vector2(0, 0), new Vector2(0, 0), new Vector2(14, 132), new Vector2(232, 300));
+        texteDuel = UiRuntime.CreerTexte(encartDuel, "Texte", "", 15, TextAnchor.UpperLeft, UiRuntime.Clair);
+        texteDuel.horizontalOverflow = HorizontalWrapMode.Wrap;
+        texteDuel.verticalOverflow = VerticalWrapMode.Overflow;
+        texteDuel.raycastTarget = false;
+        UiRuntime.Placer(texteDuel.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -8), new Vector2(322, 200));
+        encartDuel.GetComponent<Image>().raycastTarget = true;
+        Infobulle.Ajouter(encartDuel, "<b>Duel</b>\nChaque maire bâtit sa ville de son côté, sur la même graine. Trois choses vous relient :\n"
+            + "<b>Jalons</b> : le premier à franchir un cap rafle " + Equilibrage.PointsParJalon + " points et le verrouille pour les autres.\n"
+            + "<b>Bourse régionale</b> : vos surplus d'eau, d'électricité et de nourriture se vendent aux villes en pénurie, d'autant plus cher que la demande dépasse l'offre (jusqu'à "
+            + Equilibrage.TensionMaxDeLaBourse + " fois le prix en ville). Ce qui vous manque est acheté de même, si vous importez.\n"
+            + "<b>Arrivées</b> : les nouveaux habitants vont de préférence vers la ville la plus heureuse et la moins taxée (de ×" + Equilibrage.MigrationMin + " à ×" + Equilibrage.MigrationMax + ").");
+        Button accelerer = UiRuntime.CreerBouton(encartDuel, "Accelerer", "", 14, () =>
+        {
+            SessionDuel s = PartieDuel.Session;
+            if (s != null && s.Moi != null) s.Voter(!s.Moi.VeutAccelerer);
+        }, UiRuntime.FondSurvol);
+        UiRuntime.Placer(accelerer.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0, 0), new Vector2(10, 10), new Vector2(104, 34));
+        libelleAccelerer = accelerer.GetComponentInChildren<Text>();
+        Infobulle.Ajouter(accelerer, "<b>Accélérer ×2</b>\nLa partie ne passe en ×2 que si tous les maires présents le cochent. Il suffit qu'un seul décoche pour revenir en ×1.");
+        boutonPauseTactique = UiRuntime.CreerBouton(encartDuel, "PauseTactique", "", 14, () =>
+        {
+            if (PartieDuel.Session != null) PartieDuel.Session.DemanderLaPause();
+        }, UiRuntime.FondSurvol);
+        UiRuntime.Placer(boutonPauseTactique.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0, 0), new Vector2(120, 10), new Vector2(116, 34));
+        libellePauseTactique = boutonPauseTactique.GetComponentInChildren<Text>();
+        Infobulle.Ajouter(boutonPauseTactique, "<b>Pause tactique</b>\nUn seul joker par maire et par mandat : " + Equilibrage.SecondesDePauseTactique + " secondes d'arrêt pour tout le salon. On peut construire pendant ce temps.");
+        Button importer = UiRuntime.CreerBouton(encartDuel, "Importer", "", 14, () => V.ImporteEnDuel = !V.ImporteEnDuel, UiRuntime.FondSurvol);
+        UiRuntime.Placer(importer.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0, 0), new Vector2(242, 10), new Vector2(94, 34));
+        libelleImporter = importer.GetComponentInChildren<Text>();
+        Infobulle.Ajouter(importer, "<b>Importer</b>\nQuand la ville manque d'eau, d'électricité ou de nourriture, elle achète à la bourse ce que les autres ont en trop, au prix du marché. Coupez l'import si les prix s'envolent et que vous préférez tenir la pénurie.");
+        encartDuel.gameObject.SetActive(false);
+    }
+
+    static string NomDeTampon(int tampon)
+    {
+        return tampon == 0 ? "florissant" : tampon == 1 ? "sous tension" : "";
+    }
+
+    void RafraichirDuel()
+    {
+        SessionDuel s = PartieDuel.Session;
+        bool visible = PartieDuel.Lancee && s != null && !FinAffichee;
+        encartDuel.gameObject.SetActive(visible);
+        if (!visible) return;
+        Ville v = V;
+        string bleu = UiRuntime.Hex(UiRuntime.Bleu), gris = UiRuntime.Hex(UiRuntime.Gris), vert = UiRuntime.Hex(UiRuntime.Vert), rouge = UiRuntime.Hex(UiRuntime.Rouge);
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        if (PartieDuel.EnPauseTactique)
+            sb.Append("<color=").Append(rouge).Append("><b>PAUSE TACTIQUE de ").Append(PartieDuel.AuteurDeLaPause).Append(" : ").Append(PartieDuel.SecondesDePause).Append(" s</b></color>\n");
+        else if (s.Phase == PhaseDeDuel.Rompue)
+            sb.Append("<color=").Append(rouge).Append(">").Append(s.Motif).Append("</color>\n");
+        sb.Append("<color=").Append(bleu).Append("><b>Jalons</b>  (+").Append(Equilibrage.PointsParJalon).Append(" points au premier)</color>");
+        VerdictRegional verdict = v.DernierVerdict;
+        if (verdict == null) sb.Append("\n<color=").Append(gris).Append(">annoncés à la fin du premier mois</color>");
+        else
+            foreach (Jalon j in verdict.Jalons)
+            {
+                sb.Append("\n");
+                if (j.Detenteur < 0) sb.Append("○ ").Append(j.Nom);
+                else if (j.Detenteur == s.MonNumero) sb.Append("<color=").Append(vert).Append(">● ").Append(j.Nom).Append(" : à vous</color>");
+                else sb.Append("<color=").Append(gris).Append(">● ").Append(j.Nom).Append(" : ").Append(j.NomDuDetenteur).Append("</color>");
+            }
+        sb.Append("\n<color=").Append(bleu).Append("><b>Maires</b></color>");
+        int rang = 0;
+        foreach (JoueurDeDuel j in s.Classement())
+        {
+            rang++;
+            bool moi = j.Numero == s.MonNumero;
+            sb.Append("\n").Append(rang).Append(". ").Append(moi ? "<b>" + j.Nom + " (vous)</b>" : j.Nom);
+            if (!j.Present) sb.Append(" <color=").Append(gris).Append(">(parti)</color>");
+            if (j.Resume == null) continue;
+            sb.Append("  <b>").Append(Texte.Nombre(moi ? v.CalculerScore().Total : j.Resume.Score)).Append("</b>");
+            sb.Append("\n     <color=").Append(gris).Append(">").Append(Texte.Nombre(moi ? v.Population : j.Resume.Population)).Append(" hab.  ·  ").Append(Texte.Pourcent(moi ? v.Bonheur : j.Resume.Bonheur));
+            string tampon = NomDeTampon(j.Resume.Tampon);
+            if (tampon.Length > 0) sb.Append("  ·  ").Append(tampon);
+            if (j.Resume.Termine) sb.Append("  ·  mandat clos");
+            sb.Append("</color>");
+        }
+        if (verdict != null)
+        {
+            string[] noms = { "eau", "élec.", "nourr." };
+            float[] enVille = { Equilibrage.PrixEau, Equilibrage.PrixEnergie, Equilibrage.PrixNourriture };
+            sb.Append("\n<color=").Append(bleu).Append("><b>Bourse</b></color>  <color=").Append(gris).Append(">prix, en parts du prix en ville</color>\n");
+            for (int r = 0; r < 3; r++)
+            {
+                float coef = verdict.Prix[r] / enVille[r];
+                bool tendu = verdict.Demande[r] > 0f;
+                sb.Append(r > 0 ? "  ·  " : "").Append(noms[r]).Append(" ");
+                sb.Append(tendu ? "<color=" + (coef > 1.5f ? rouge : UiRuntime.Hex(UiRuntime.Orange)) + "><b>×" + coef.ToString("0.0") + "</b></color>" : "<color=" + gris + ">calme</color>");
+            }
+            sb.Append("\nCe mois : ").Append(v.ArgentDeLaBourse != 0f ? Texte.NombreSigne(v.ArgentDeLaBourse) : "aucun échange")
+                .Append("  ·  arrivées <color=").Append(v.PartMigratoire >= 1f ? vert : rouge).Append(">×").Append(v.PartMigratoire.ToString("0.00")).Append("</color>");
+        }
+        texteDuel.text = sb.ToString();
+        float hauteur = texteDuel.preferredHeight + 62f;
+        encartDuel.sizeDelta = new Vector2(346, hauteur);
+        texteDuel.rectTransform.sizeDelta = new Vector2(322, hauteur - 60f);
+        int votes = 0, presents = 0;
+        foreach (JoueurDeDuel j in s.Joueurs) if (j.Present) { presents++; if (j.VeutAccelerer) votes++; }
+        bool jeVote = s.Moi != null && s.Moi.VeutAccelerer;
+        libelleAccelerer.text = (jeVote ? "☑" : "☐") + " ×2  (" + votes + "/" + presents + ")";
+        bool joker = s.Moi != null && !s.Moi.JokerUtilise && s.Phase == PhaseDeDuel.EnJeu;
+        libellePauseTactique.text = joker ? "Pause " + Equilibrage.SecondesDePauseTactique + " s" : "Pause jouée";
+        boutonPauseTactique.interactable = joker && !PartieDuel.EnPauseTactique;
+        libelleImporter.text = v.ImporteEnDuel ? "Import : oui" : "Import : non";
     }
 
     int bilansVus = -1;

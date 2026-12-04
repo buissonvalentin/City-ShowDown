@@ -56,6 +56,7 @@ public class GameManager : MonoBehaviour {
         records = new MeilleursScores(CheminRecords);
         Config = Manager.ConfigChoisie ?? ConfigPartie.Pour(ModeDeJeu.ContreLaMontre);
         Installer(Ville.NouvellePartie(Config));
+        if (PartieDuel.Lancee) ville.EntrerEnDuel(PartieDuel.Session.MonNumero);
         hud = gameObject.AddComponent<InterfaceJeu>();
         gameObject.AddComponent<Circulation>();
         gameObject.AddComponent<Pietons>();
@@ -70,6 +71,12 @@ public class GameManager : MonoBehaviour {
         string consigne = Config.AUneLimiteDeTemps
             ? Config.Nom + " : appuyez sur Lecture pour lancer le chrono."
             : Config.Nom + " : construisez librement, sans chrono.";
+        if (PartieDuel.Lancee)
+        {
+            // En duel, personne n'attend personne : le chrono part pour tous au signal de l'hôte.
+            consigne = "Duel : " + PartieDuel.Session.NombreDePresents + " maires sur la même graine. Le chrono est lancé pour tous.";
+            ville.Play();
+        }
         Notifier(consigne);
     }
 
@@ -116,6 +123,17 @@ public class GameManager : MonoBehaviour {
         ville.CalculRessourcesProduite();
         ville.CalculLogements();
 
+        if (PartieDuel.Lancee && !PartieTerminee)
+        {
+            // Ni pause libre ni vitesse à soi : le rythme est celui du salon.
+            if (ville.JeuEnPause) ville.Play();
+            vitesse = PartieDuel.VitesseDEssai ?? PartieDuel.Session.Vitesse;
+            if (PartieDuel.EnPauseTactique)
+            {
+                Time.timeScale = 0f;
+                return;
+            }
+        }
         Time.timeScale = PartieTerminee || ville.JeuEnPause ? 1f : vitesse;
         if (PartieTerminee || ville.JeuEnPause) return;
 
@@ -126,6 +144,7 @@ public class GameManager : MonoBehaviour {
         {
             tempsDepuisDernierTour -= Equilibrage.DureeTourSecondes;
             ville.Tour();
+            PartieDuel.ApresLeTour(ville);
         }
 
         if (Config.AUneLimiteDeTemps)
@@ -169,6 +188,7 @@ public class GameManager : MonoBehaviour {
 
     public void Pause()
     {
+        if (PartieDuel.Lancee && !PartieTerminee) return;
         ville.Pause();
     }
 
@@ -185,11 +205,14 @@ public class GameManager : MonoBehaviour {
         // Le jury rend son verdict avant le décompte : ses prix entrent dans le score.
         ville.CloreLeMandat();
         ScoreFinal = ville.CalculerScore();
+        bool duel = PartieDuel.Lancee;
+        // Le score final part vers les autres maires ; un duel ne touche ni aux records ni aux courbes fantômes du solo.
+        if (duel) PartieDuel.ApresLeTour(ville);
         int ancienRecord = records.Meilleur(Config.Mode);
-        NouveauRecord = Config.ScoreEnregistre && records.Proposer(Config.Mode, ScoreFinal.Total);
+        NouveauRecord = !duel && Config.ScoreEnregistre && records.Proposer(Config.Mode, ScoreFinal.Total);
         // La tentative précédente sur cette graine, s'il y en a une ; celle-ci la remplace pour la prochaine fois.
         Fantome precedent = null;
-        if (Config.AUneLimiteDeTemps && !SansFantome)
+        if (Config.AUneLimiteDeTemps && !SansFantome && !duel)
         {
             string chemin = Fantome.Chemin(DossierFantomes, Config.Mode, ville.Options.Graine);
             precedent = Fantome.Charger(chemin);

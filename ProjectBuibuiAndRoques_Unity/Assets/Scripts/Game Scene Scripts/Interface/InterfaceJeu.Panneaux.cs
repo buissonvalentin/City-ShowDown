@@ -770,6 +770,9 @@ public partial class InterfaceJeu
             finCourbes[k] = go.AddComponent<RawImage>();
             UiRuntime.Placer(finCourbes[k].rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(710 + k * 170, -560), new Vector2(160, 104));
         }
+        finClassement = Encre(boite, "Classement", 16, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(710, -538), new Vector2(500, 128));
+        finClassement.lineSpacing = 1.08f;
+        finClassement.gameObject.SetActive(false);
         Text legendeCourbes = Encre(boite, "LegendeCourbes", 15, TextAnchor.MiddleLeft, UiRuntime.Gris, new Vector2(710, -668), new Vector2(500, 52));
         legendeCourbes.font = UiRuntime.PoliceManuscrite;
         legendeFantome = legendeCourbes;
@@ -784,7 +787,7 @@ public partial class InterfaceJeu
         ecranFin.gameObject.SetActive(false);
     }
 
-    Text legendeFantome;
+    Text legendeFantome, finClassement;
     Coroutine revelation;
 
     void RejouerLaGraine()
@@ -847,6 +850,7 @@ public partial class InterfaceJeu
 
     static void RetourAuMenu()
     {
+        PartieDuel.Quitter();
         Time.timeScale = 1f;
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
@@ -896,11 +900,58 @@ public partial class InterfaceJeu
             : precedent != null ? "Au crayon, en pointillés : votre tentative précédente sur cette graine (" + Texte.Nombre(precedent.Score) + " points)."
             : "Première partie sur cette graine : rejouez-la pour comparer vos courbes, mois par mois.";
         finRejouer.gameObject.SetActive(config.AUneLimiteDeTemps);
+        // En duel, le classement des maires prend la place des courbes.
+        bool duel = PartieDuel.Lancee && PartieDuel.Session != null;
+        for (int k = 0; k < 3; k++)
+        {
+            finCourbes[k].gameObject.SetActive(!duel);
+            finTitresCourbes[k].gameObject.SetActive(!duel);
+        }
+        finClassement.gameObject.SetActive(duel);
+        if (duel)
+        {
+            finRejouer.gameObject.SetActive(false);
+            finRecord.text = "Duel à " + PartieDuel.Session.Joueurs.Count;
+            finRecord.color = UiRuntime.Gris;
+        }
 
         ecranFin.gameObject.SetActive(true);
         ecranFin.SetAsLastSibling();
+        if (duel) StartCoroutine(SuivreLeClassement());
         if (revelation != null) StopCoroutine(revelation);
         revelation = StartCoroutine(ReveleLeJury(v, score));
+    }
+
+    /// <summary>Les scores des autres maires arrivent à mesure qu'ils closent leur mandat : le classement se complète tout seul.</summary>
+    System.Collections.IEnumerator SuivreLeClassement()
+    {
+        while (FinAffichee && PartieDuel.Session != null)
+        {
+            SessionDuel s = PartieDuel.Session;
+            string gris = UiRuntime.Hex(UiRuntime.Gris);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            int rang = 0, enCours = 0;
+            foreach (JoueurDeDuel j in s.Classement())
+            {
+                rang++;
+                bool moi = j.Numero == s.MonNumero;
+                if (rang > 1) sb.Append("\n");
+                sb.Append(rang).Append(". ").Append(moi ? "<b>" + j.Nom + " (vous)</b>" : "<b>" + j.Nom + "</b>");
+                if (j.Resume == null) { sb.Append("  <color=").Append(gris).Append(">pas de nouvelles</color>"); continue; }
+                bool clos = j.Resume.Termine;
+                if (!clos && j.Present) enCours++;
+                sb.Append("   ").Append(Texte.Nombre(j.Resume.Score)).Append(" points   <color=").Append(gris).Append(">")
+                    .Append(Texte.Nombre(j.Resume.Population)).Append(" hab.  ·  ").Append(Texte.Pourcent(j.Resume.Bonheur));
+                int jalons = 0;
+                if (s.DernierVerdict != null) foreach (Jalon jalon in s.DernierVerdict.Jalons) if (jalon.Detenteur == j.Numero) jalons++;
+                if (jalons > 0) sb.Append("  ·  ").Append(jalons).Append(jalons > 1 ? " jalons" : " jalon");
+                sb.Append(clos ? "" : j.Present ? "  ·  joue encore (mois " + j.Resume.Tour + ")" : "  ·  parti au mois " + j.Resume.Tour).Append("</color>");
+            }
+            finClassement.text = sb.ToString();
+            legendeFantome.text = enCours > 0 ? "Classement provisoire : " + enCours + (enCours > 1 ? " maires jouent encore." : " maire joue encore.")
+                : "Classement final du duel. Les villes des autres maires n'ont pas été vues : seuls leurs chiffres ont voyagé.";
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
     }
 
     /// <summary>
@@ -937,7 +988,7 @@ public partial class InterfaceJeu
         finLegende.text =
             "Population " + Texte.Nombre(score.PointsPopulation) + "  ·  caisse " + Texte.Nombre(score.PointsArgent) + "  ·  revenu " + Texte.Nombre(score.PointsRevenu) + "\n"
             + "Bonheur " + Texte.Nombre(score.PointsBonheur) + "  ·  défis " + score.DefisRemportes + "/" + v.Defis.Count + " : " + Texte.Nombre(score.PointsDefis)
-            + "  ·  demandes " + Texte.Nombre(score.PointsDemandes) + (score.PointsPromesses > 0 ? "  ·  promesses " + Texte.Nombre(score.PointsPromesses) : "") + "\n"
+            + "  ·  demandes " + Texte.Nombre(score.PointsDemandes) + (score.PointsPromesses > 0 ? "  ·  promesses " + Texte.Nombre(score.PointsPromesses) : "") + (score.PointsJalons > 0 ? "  ·  jalons " + Texte.Nombre(score.PointsJalons) : "") + "\n"
             + "<b>Jury " + score.PrixObtenus + "/" + v.PrixDuJury.Count + " : " + Texte.Nombre(score.PointsJury) + " points</b>";
     }
 

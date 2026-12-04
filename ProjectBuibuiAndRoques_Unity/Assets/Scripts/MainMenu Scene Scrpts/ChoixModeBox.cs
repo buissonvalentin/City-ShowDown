@@ -35,12 +35,12 @@ public class ChoixModeBox : MonoBehaviour
     void Construire()
     {
         RectTransform racine = GetComponent<RectTransform>();
-        UiRuntime.Placer(racine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -50), new Vector2(900, 640));
+        UiRuntime.Placer(racine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -50), new Vector2(900, 710));
 
         panneau = UiRuntime.CreerPanneau(racine, "Fond", UiRuntime.FondSombre);
         UiRuntime.Etirer(panneau, 0, 0);
 
-        Text titre = UiRuntime.CreerTexte(panneau, "Titre", "Partie solo : choisissez un mode", 30, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        Text titre = UiRuntime.CreerTexte(panneau, "Titre", "Choisissez un mode", 30, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Placer(titre.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(860, 50));
 
         Button retour = UiRuntime.CreerBouton(panneau, "Retour", "Retour", 22, Fermer);
@@ -100,6 +100,14 @@ public class ChoixModeBox : MonoBehaviour
             Lancer(ConfigPartie.Pour(ModeDeJeu.BacASable));
         }, UiRuntime.FondSurvol);
         UiRuntime.Placer(tuto.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(840, 60));
+        y -= 68f;
+
+        Button duel = UiRuntime.CreerBouton(panneau, "ModeDuel", "Duel : deux à quatre maires sur la même graine, chacun sa ville", 22, () =>
+        {
+            gameObject.SetActive(false);
+            SalonDuelBox.Ouvrir(transform.parent, boiteAReafficher);
+        }, UiRuntime.FondSurvol);
+        UiRuntime.Placer(duel.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(840, 60));
     }
 
     void Lancer(ConfigPartie config)

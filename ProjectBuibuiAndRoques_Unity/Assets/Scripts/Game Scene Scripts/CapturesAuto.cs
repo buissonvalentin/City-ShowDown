@@ -93,6 +93,21 @@ public class CapturesAuto : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.5f);
         yield return Capturer("02-choix-du-mode");
 
+        // Le salon du duel : avant d'y entrer, puis ouvert en tant qu'hôte (personne ne s'y connecte).
+        ChoixModeBox choix = FindObjectOfType<ChoixModeBox>();
+        if (choix != null)
+        {
+            choix.gameObject.SetActive(false);
+            SalonDuelBox salonDuel = SalonDuelBox.Ouvrir(choix.transform.parent, null);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capturer("02b-salon-duel");
+            PartieDuel.Heberger("Capture", ModeDeJeu.Sprint);
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capturer("02c-salon-ouvert");
+            PartieDuel.Quitter();
+            salonDuel.gameObject.SetActive(false);
+        }
+
         // Partie en sprint, avec le tutoriel
         Tutoriel.Demande = true;
         FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.Sprint));
