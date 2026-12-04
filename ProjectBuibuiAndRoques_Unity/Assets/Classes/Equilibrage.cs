@@ -252,6 +252,31 @@ namespace ProjectRoquesAndBuiBui
         public const int DureeBonusTours = 16;
         public const float VersementAideUE = 600000f;
 
+        // ----- Trimestres, décrets, cartes de l'UE, promesses -----
+        /// <summary>Bonheur qu'il faut au bilan pour un tampon « mandat florissant ».</summary>
+        public const int BonheurFlorissant = 60;
+        /// <summary>Arrivées d'habitants pendant le trimestre qui suit un tampon « florissant ».</summary>
+        public const float ImmigrationFlorissante = 1.15f;
+        public const float MontantDeLEmprunt = 1500000f;
+        /// <summary>Ce que l'emprunt d'urgence coûte au total, en part de son montant.</summary>
+        public const float CoutDeLEmprunt = 1.2f;
+        public const float RemboursementMensuel = 150000f;
+        public const int MoisDeRavitaillement = 6;
+        public const float CoutDuRavitaillement = 300000f;
+        public const int MoisDeTreve = 6;
+        public const float BonheurDeLaTreve = 8f;
+        public const float ImpotCedePourLaTreve = 0.2f;
+        public const float VersementFondsDeCohesion = 250000f;
+        /// <summary>Le fonds de cohésion n'est proposé qu'aux villes dont la caisse est sous ce seuil.</summary>
+        public const float CaissePourLeFondsDeCohesion = 3000000f;
+        public const float BouchonsEvitesParLePlan = 0.3f;
+        public const float PollutionEviteeParLePacte = 0.25f;
+        public const float BonheurDuFondsSocial = 6f;
+        public const float RecettesEnZoneFranche = 1.15f;
+        public const float EntretienEpargne = 0.2f;
+        public const int BonheurOuvrierPromis = 60;
+        public const float PointsParPromesse = 250f;
+
         // ----- Score -----
         public const float PointsParHabitant = 1f;
         public const float EurosParPointArgent = 20000f;

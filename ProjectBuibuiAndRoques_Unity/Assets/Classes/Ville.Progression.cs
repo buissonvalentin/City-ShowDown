@@ -176,6 +176,14 @@ namespace ProjectRoquesAndBuiBui
         {
             if (toursDeMalus > 0 && --toursDeMalus == 0) malusMoral = 0f;
 
+            // La crise sur laquelle portait une promesse a été remise (une autre est passée devant) : le pari tombe.
+            Promesse enJeu = PromesseEnCours;
+            if (enJeu != null && enJeu.Echeance != prochainEvenement)
+            {
+                enJeu.Etat = EtatPromesse.Declinee;
+                Annoncer("La crise annoncée n'a pas eu lieu : la promesse tombe, sans gain ni sanction.");
+            }
+
             if (evenement != null)
             {
                 evenement.ToursRestants--;
@@ -195,12 +203,20 @@ namespace ProjectRoquesAndBuiBui
             {
                 annonceFaitePour = prochainEvenement;
                 Annoncer("Alerte — " + NomDeLAnnonce + " dans " + MoisAvantLEvenement + " mois. " + ConseilAvantLEvenement);
+                ProposerUnePromesse(TypeDuProchainEvenement);
             }
 
             if (!options.Evenements || prochainEvenement < 0 || numeroTour < prochainEvenement || population < 50) return;
             // Pas de nouvel événement dans les derniers mois : il n'aurait pas le temps de se jouer.
             if (options.NombreDeTours > 0 && numeroTour > options.NombreDeTours - 6) return;
-            DeclencherEvenement(TypeDuProchainEvenement);
+            TypeEvenement attendu = TypeDuProchainEvenement;
+            if (JugerLaPromesse(attendu))
+            {
+                // La ville était prête : la crise est évitée, la suivante viendra plus tard.
+                prochainEvenement = numeroTour + 9 + Hasard(numeroTour, 8);
+                return;
+            }
+            DeclencherEvenement(attendu);
             NoterLEvenement(evenement.Type);
         }
 
@@ -358,7 +374,7 @@ namespace ProjectRoquesAndBuiBui
 
         float CoefficientEntretien
         {
-            get { return FinDeMandat ? Equilibrage.EntretienFinDeMandat : 1f; }
+            get { return (FinDeMandat ? Equilibrage.EntretienFinDeMandat : 1f) * (CarteEnVigueur(TypeCarte.EntretienMutualise) ? 1f - Equilibrage.EntretienEpargne : 1f); }
         }
 
         void AnnoncerFinDeMandat()

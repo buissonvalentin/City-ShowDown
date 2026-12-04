@@ -46,13 +46,13 @@ public partial class InterfaceJeu
         // Boutons d'ouverture, en bas à droite
         RectTransform barre = UiRuntime.CreerPanneau(racine, "BarrePanneaux", UiRuntime.Fond, 20);
         UiRuntime.Placer(barre, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 14), new Vector2(372, 104));
-        string[] noms = { "Ville", "Lois", "Bonus", "Journal" };
+        string[] noms = { "Ville", "Lois", "Mandat", "Journal" };
         string[] icones = { "Stats", "FileDocument", "Star", "List" };
         string[] aides =
         {
             "<b>Ville</b>\nPopulation par classe, ressources, bonheur et réglage des impôts.",
             "<b>Lois</b>\nOnze lois, chacune avec un effet et une contrepartie.",
-            "<b>Bonus</b>\nDes coups de pouce temporaires, payés en points de bonus.",
+            "<b>Mandat</b>\nLe bilan de chaque trimestre, les cartes de l'Union européenne et les décrets d'urgence.",
             "<b>Journal</b>\nLes derniers événements de la ville.",
         };
         for (int i = 0; i < noms.Length; i++)
@@ -98,7 +98,7 @@ public partial class InterfaceJeu
 
         ConstruireVille(NouveauPanneau("Ville", "Ville"));
         ConstruireLois(NouveauPanneau("Lois", "Lois"));
-        ConstruireBonus(NouveauPanneau("Bonus", "Bonus"));
+        ConstruireMandat(NouveauPanneau("Mandat", "Mandat"));
         ConstruireDefis(NouveauPanneau("Defis", "Défis"));
         listeJournal = NouveauPanneau("Journal", "Journal");
     }
@@ -145,7 +145,7 @@ public partial class InterfaceJeu
         foreach (KeyValuePair<string, Button> paire in boutonsPanneau)
             UiRuntime.Teinter(paire.Value, paire.Key == panneauOuvert ? UiRuntime.Selection : new Color(1, 1, 1, 0.001f));
         if (panneauOuvert == null) return;
-        List<Action> actions = panneauOuvert == "Ville" ? miseAJourVille : panneauOuvert == "Lois" ? miseAJourLois : panneauOuvert == "Bonus" ? miseAJourBonus : panneauOuvert == "Defis" ? miseAJourDefis : null;
+        List<Action> actions = panneauOuvert == "Ville" ? miseAJourVille : panneauOuvert == "Lois" ? miseAJourLois : panneauOuvert == "Mandat" ? miseAJourBonus : panneauOuvert == "Defis" ? miseAJourDefis : null;
         if (actions != null) foreach (Action a in actions) a();
     }
 
@@ -313,6 +313,104 @@ public partial class InterfaceJeu
                 libelle.text = loi.Active ? "Abroger  ·  " + Texte.Nombre(loi.PrixAnnulation) : "Adopter  ·  " + Texte.Nombre(loi.PrixLoi);
                 UiRuntime.Teinter(bouton, loi.Active ? UiRuntime.FondSurvol : UiRuntime.Accent);
                 bouton.interactable = V.Argent >= (loi.Active ? loi.PrixAnnulation : loi.PrixLoi);
+            });
+        }
+    }
+
+    /// <summary>
+    /// Le mandat en quatre trimestres : le tampon du dernier bilan, les cartes de l'UE (trois proposées, une retenue)
+    /// et les décrets d'urgence. Dans le bac à sable, sans trimestres, on retrouve les anciens bonus.
+    /// </summary>
+    void ConstruireMandat(RectTransform liste)
+    {
+        if (V.DureeDuTrimestre <= 0)
+        {
+            ConstruireBonus(liste);
+            return;
+        }
+        Text etat = SousTitre(liste, "");
+        Text detail = Note(liste, "");
+        miseAJourBonus.Add(() =>
+        {
+            Ville v = V;
+            BilanDeTrimestre b = v.DernierBilan;
+            etat.text = "Trimestre " + v.Trimestre + " sur 4" + (b == null ? "" : "   ·   " + (b.Tampon == TamponDeTrimestre.Florissant
+                ? Colore("MANDAT FLORISSANT", UiRuntime.Vert) : Colore("MANDAT SOUS TENSION", UiRuntime.Rouge)));
+            string suite = v.MoisAvantLeBilan > 0 ? "Prochain bilan dans " + v.MoisAvantLeBilan + " mois." : "Dernier trimestre : c'est la fin du mandat qui jugera.";
+            if (b == null)
+                detail.text = "À la fin de chacun des trois premiers trimestres, un bilan tamponne la ville. Florissant (bonheur d'au moins " + Equilibrage.BonheurFlorissant
+                    + " %, comptes dans le vert, population en hausse) : les arrivées augmentent de " + Mathf.RoundToInt((Equilibrage.ImmigrationFlorissante - 1f) * 100f)
+                    + " % pendant un trimestre. Sous tension : un décret d'urgence devient disponible. " + suite;
+            else if (b.Tampon == TamponDeTrimestre.Florissant)
+                detail.text = "Bilan du trimestre " + b.Numero + " : la ville fait envie." + (v.MoisFlorissants > 0 ? " Arrivées d'habitants +" + Mathf.RoundToInt((Equilibrage.ImmigrationFlorissante - 1f) * 100f) + " % encore " + v.MoisFlorissants + " mois." : "") + " " + suite;
+            else
+                detail.text = "Bilan du trimestre " + b.Numero + " : " + string.Join(", ", b.Reproches.ToArray()) + ". " + suite;
+        });
+
+        SousTitre(liste, "Cartes de l'Union européenne");
+        Text noteCartes = Note(liste, "");
+        miseAJourBonus.Add(() =>
+        {
+            Ville v = V;
+            string enVigueur = v.CarteActive != null
+                ? "En vigueur : " + Colore("<b>" + v.CarteActive.Nom + "</b>", UiRuntime.Vert) + ", encore " + v.MoisDeCarteRestants + " mois. " + v.CarteActive.Effet
+                : "Aucune carte en vigueur.";
+            noteCartes.text = enVigueur + "\n" + (v.CartesProposees.Count > 0
+                ? "Trois cartes sont proposées, choisies d'après l'état de la ville : <b>une seule</b> peut être retenue, pour " + v.DureeDuTrimestre + " mois" + (v.CarteActive != null ? " (elle remplace la carte en vigueur)" : "") + ". L'offre tient jusqu'au prochain bilan."
+                : v.MoisAvantLeBilan > 0 ? "Prochain tirage avec le bilan, dans " + v.MoisAvantLeBilan + " mois." : "Plus de tirage d'ici la fin du mandat.");
+        });
+        for (int k = 0; k < 3; k++)
+        {
+            int index = k;
+            Text titre, description;
+            Button bouton;
+            RectTransform bloc = Bloc(liste, "Carte" + k, "", out titre, out description, out bouton);
+            Text libelle = bouton.GetComponentInChildren<Text>();
+            libelle.text = "Retenir cette carte";
+            bouton.onClick.AddListener(() =>
+            {
+                if (index < V.CartesProposees.Count) V.RetenirLaCarte(V.CartesProposees[index].Type);
+                RafraichirPanneau();
+            });
+            miseAJourBonus.Add(() =>
+            {
+                bool proposee = index < V.CartesProposees.Count;
+                bloc.gameObject.SetActive(proposee);
+                if (!proposee) return;
+                ProjectRoquesAndBuiBui.Carte c = V.CartesProposees[index];
+                titre.text = c.Nom;
+                description.text = c.Effet + (c.Pourquoi != null ? "\n" + Colore("Proposée parce que : " + c.Pourquoi + ".", UiRuntime.Orange) : "");
+            });
+        }
+
+        SousTitre(liste, "Décrets d'urgence");
+        Text noteDecrets = Note(liste, "");
+        miseAJourBonus.Add(() =>
+        {
+            Ville v = V;
+            noteDecrets.text = v.DecretDisponible ? Colore("Mandat sous tension : un décret, au choix, peut être pris d'ici le prochain bilan.", UiRuntime.Orange)
+                : v.DecretPris != null ? "Le décret de ce trimestre est pris."
+                : "Réservés aux trimestres « sous tension » : un seul décret, une seule fois par trimestre."
+                + (v.DetteDUrgence > 0f ? "" : "");
+            if (v.DetteDUrgence > 0f) noteDecrets.text += " Emprunt d'urgence : reste " + Texte.Nombre(v.DetteDUrgence) + " à rembourser.";
+        });
+        foreach (Decret modele in Ville.Decrets)
+        {
+            TypeDecret type = modele.Type;
+            Text titre, description;
+            Button bouton;
+            Bloc(liste, modele.Nom, modele.Effet + "\n" + Colore("En échange : " + modele.Contrepartie, UiRuntime.Gris), out titre, out description, out bouton);
+            Text libelle = bouton.GetComponentInChildren<Text>();
+            bouton.onClick.AddListener(() =>
+            {
+                V.Decreter(type);
+                RafraichirPanneau();
+            });
+            miseAJourBonus.Add(() =>
+            {
+                bool pris = V.DecretPris != null && V.DecretPris.Value == type;
+                libelle.text = pris ? "Décret pris" : "Décréter";
+                bouton.interactable = V.DecretDisponible;
             });
         }
     }
@@ -624,11 +722,11 @@ public partial class InterfaceJeu
         finChapeau = Encre(boite, "Chapeau", 19, TextAnchor.UpperLeft, UiRuntime.Bleu, new Vector2(34, -204), new Vector2(640, 76));
         finChapeau.font = UiRuntime.PoliceManuscrite;
         Filet(boite, 34, -284, 640, 1);
-        finBreves = Encre(boite, "Breves", 17, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -294), new Vector2(640, 232));
-        finBreves.lineSpacing = 1.12f;
-        Filet(boite, 34, -530, 640, 1);
-        finPortrait = Encre(boite, "Portrait", 17, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -540), new Vector2(640, 150));
-        finPortrait.lineSpacing = 1.12f;
+        finBreves = Encre(boite, "Breves", 16, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -292), new Vector2(640, 284));
+        finBreves.lineSpacing = 1.05f;
+        Filet(boite, 34, -580, 640, 1);
+        finPortrait = Encre(boite, "Portrait", 16, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -588), new Vector2(640, 102));
+        finPortrait.lineSpacing = 1.05f;
         finFluidite = Encre(boite, "Fluidite", 17, TextAnchor.MiddleLeft, UiRuntime.Gris, new Vector2(34, -694), new Vector2(640, 30));
         finExemplaire = UiRuntime.CreerPanneau(boite, "Exemplaire", new Color(0, 0, 0, 0), 0);
         UiRuntime.Placer(finExemplaire, new Vector2(0, 1), new Vector2(0, 1), new Vector2(456, -688), new Vector2(204, 40));
@@ -765,7 +863,7 @@ public partial class InterfaceJeu
         finGraine.text = config.AUneLimiteDeTemps ? "graine n° " + v.Options.Graine : "";
         finDetail.text = "<b>" + g.Manchette + "</b>";
         finChapeau.text = g.Chapeau;
-        finBreves.text = string.Join("\n\n", g.Breves.ToArray());
+        finBreves.text = string.Join("\n<size=7> </size>\n", g.Breves.ToArray());
         finPortrait.text = g.Portrait != null ? "<b>Portrait : " + g.TitreDuPortrait + ".</b> " + g.Portrait : "<b>Portrait.</b> Aucun habitant n'a été suivi pendant ce mandat.";
         finFluidite.text = "Fluidité du réseau : <b>" + g.Fluidite + " %</b> de trajets sans blocage";
         finExemplaire.gameObject.SetActive(g.CirculationExemplaire);
@@ -839,7 +937,7 @@ public partial class InterfaceJeu
         finLegende.text =
             "Population " + Texte.Nombre(score.PointsPopulation) + "  ·  caisse " + Texte.Nombre(score.PointsArgent) + "  ·  revenu " + Texte.Nombre(score.PointsRevenu) + "\n"
             + "Bonheur " + Texte.Nombre(score.PointsBonheur) + "  ·  défis " + score.DefisRemportes + "/" + v.Defis.Count + " : " + Texte.Nombre(score.PointsDefis)
-            + "  ·  demandes " + Texte.Nombre(score.PointsDemandes) + "\n"
+            + "  ·  demandes " + Texte.Nombre(score.PointsDemandes) + (score.PointsPromesses > 0 ? "  ·  promesses " + Texte.Nombre(score.PointsPromesses) : "") + "\n"
             + "<b>Jury " + score.PrixObtenus + "/" + v.PrixDuJury.Count + " : " + Texte.Nombre(score.PointsJury) + " points</b>";
     }
 

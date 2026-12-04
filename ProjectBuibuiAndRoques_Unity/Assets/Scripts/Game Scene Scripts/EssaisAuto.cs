@@ -175,6 +175,13 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("  Rues : " + ville.Rues.Trajets + " trajets dont " + ville.Rues.TrajetsBloques + " bloqués (fluidité " + ville.Rues.Fluidite + " %), " + ville.Rues.PartAPied + " % des trajets vers le travail à pied");
         Gazette gazette = ville.RedigerLaGazette();
         sb.AppendLine("  Gazette : " + gazette.Manchette + " | " + gazette.TitreDuPortrait + " : " + gazette.Portrait);
+        System.Collections.Generic.List<string> tampons = new System.Collections.Generic.List<string>();
+        foreach (BilanDeTrimestre bilan in ville.Bilans) tampons.Add("T" + bilan.Numero + " " + (bilan.Tampon == TamponDeTrimestre.Florissant ? "florissant" : "sous tension (" + string.Join(", ", bilan.Reproches.ToArray()) + ")"));
+        sb.AppendLine("  Trimestres : " + (tampons.Count > 0 ? string.Join(" ; ", tampons.ToArray()) : "aucun bilan"));
+        sb.AppendLine("  Cartes de l'UE retenues : " + (ville.CartesRetenues.Count > 0 ? string.Join(", ", ville.CartesRetenues.ConvertAll(c => c.ToString()).ToArray()) : "aucune"));
+        foreach (Promesse promesse in ville.Promesses)
+            sb.AppendLine("  Promesse (" + promesse.Crise + ", mois " + promesse.Echeance + ") : " + promesse.Texte + " -> " + promesse.Etat);
+        if (ville.Promesses.Count == 0) sb.AppendLine("  Promesses : aucune proposée");
         sb.AppendLine("PHASE 2");
         sb.AppendLine("  Pointages du matin : " + rapport.matins + " matins, " + rapport.pointages + " personnes attendues, " + rapport.retards + " en retard (" + (rapport.pointages > 0 ? (100f * rapport.retards / rapport.pointages).ToString("0") : "0") + " %), " + rapport.employeursPenalises + " journées d'employeur sous 75 % de ponctualité");
         sb.AppendLine("  Sorties culturelles du soir : " + rapport.sortiesDuSoir + " dont " + rapport.sortiesDuSoirEnVoiture + " en voiture ; camions de commerce partis pendant la soirée : " + rapport.livraisonsDuSoir);
@@ -304,6 +311,10 @@ public class JoueurAutomatique
 
     public void JouerUnMois()
     {
+        // Le mandat : une carte dès qu'elles sont proposées, un décret si le bilan le permet, et toutes les promesses.
+        if (v.CartesProposees.Count > 0) v.RetenirLaCarte(v.CartesProposees[0].Type);
+        if (v.DecretDisponible) v.Decreter(v.Argent < 1000000f ? TypeDecret.EmpruntDUrgence : TypeDecret.TreveSociale);
+        if (v.PromesseEnCours != null && v.PromesseEnCours.Etat == EtatPromesse.Proposee) v.Promettre();
         actions = clics;
         for (int garde = 0; garde < 30 && actions > 0; garde++)
             if (!UneAction()) break;

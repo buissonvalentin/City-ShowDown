@@ -204,10 +204,27 @@ namespace ProjectRoquesAndBuiBui
             if (!options.Societe) return;
             Demande d = DemandeEnCours;
             if (d != null) VerifierLaDemande(d);
+            if (DureeDuTrimestre > 0)
+            {
+                // Mandat à trimestres : les demandes tombent entre les bilans (mois 20, 50 et 85 sur 120),
+                // pour ne pas se mêler au tirage des cartes. Si personne n'a rien à demander, on réessaie cinq mois.
+                int n = options.NombreDeTours;
+                int[] prevus = { n * 20 / 120, n * 50 / 120, n * 85 / 120 };
+                int rang = 0;
+                while (rang < 3 && numeroTour >= prevus[rang]) rang++;
+                if (rang > demandesLancees)
+                {
+                    if (numeroTour - prevus[rang - 1] > 5) demandesLancees = rang;
+                    else if (DemandeEnCours == null && population >= 50 && ProposerUneDemande() != null) demandesLancees = rang;
+                }
+                return;
+            }
             int quart = options.NombreDeTours / 4;
             if (DemandeEnCours == null && quart > 0 && numeroTour % quart == 0 && numeroTour < options.NombreDeTours - 3 && population >= 50)
                 ProposerUneDemande();
         }
+
+        int demandesLancees;
 
         bool ACote<T>(Amenagement logement, int rayon) where T : Amenagement
         {

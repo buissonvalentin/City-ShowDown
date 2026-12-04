@@ -34,6 +34,8 @@ namespace ProjectRoquesAndBuiBui
         public bool Societe;
         /// <summary>Trois Prix du Jury d'urbanisme tirés pour la partie, décernés à la fin du mandat.</summary>
         public bool Jury;
+        /// <summary>Mandat en quatre trimestres : bilans tamponnés, décrets d'urgence, cartes de l'UE, promesses ; demandes d'habitants aux mois 20, 50 et 85.</summary>
+        public bool Trimestres;
         /// <summary>Graine du relief et des événements : une même graine redonne la même partie.</summary>
         public int Graine;
         /// <summary>Durée de la partie en mois (0 si elle n'a pas de fin).</summary>
@@ -93,6 +95,7 @@ namespace ProjectRoquesAndBuiBui
                 FinDeMandat = chrono,
                 Societe = chrono,
                 Jury = chrono,
+                Trimestres = chrono,
                 Graine = graine,
                 NombreDeTours = c.NombreDeTours,
             };

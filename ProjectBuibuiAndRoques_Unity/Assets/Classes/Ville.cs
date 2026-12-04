@@ -317,6 +317,8 @@ namespace ProjectRoquesAndBuiBui
         public bool ActiverBonus(string nomBonus)
         {
             Bonus b = TrouverBonus(nomBonus);
+            // Dans un mandat à trimestres, les coups de pouce passent par les cartes de l'UE.
+            if (options.Trimestres) return false;
             if (b == null || b.Active || b.DureeBonus <= 0 || quotaPointBonus < b.CoutBonus) return false;
             b.Active = true;
             quotaPointBonus -= b.CoutBonus;
@@ -333,7 +335,16 @@ namespace ProjectRoquesAndBuiBui
         bool BonusActif(string nomBonus)
         {
             Bonus b = TrouverBonus(nomBonus);
-            return b != null && b.Active;
+            if (b != null && b.Active) return true;
+            // Quatre des anciens bonus vivent aussi comme cartes de l'UE (le versement a sa propre carte, moins généreuse).
+            switch (nomBonus)
+            {
+                case BonusTheShow: return CarteEnVigueur(TypeCarte.GrandEvenement);
+                case BonusEcole: return CarteEnVigueur(TypeCarte.ReformeDeLEcole);
+                case BonusAideDeficit: return CarteEnVigueur(TypeCarte.FiletBudgetaire);
+                case BonusRessources: return CarteEnVigueur(TypeCarte.RessourcesGaranties) || RavitaillementEnCours;
+                default: return false;
+            }
         }
 
         void DecompterBonus()
@@ -380,6 +391,7 @@ namespace ProjectRoquesAndBuiBui
             CalculRevenu();
             argent += revenu;
             DecompterBonus();
+            GererLesTrimestres();
             GererDemandes();
             VerifierDefis();
             VerifierObjectifs();
@@ -467,7 +479,7 @@ namespace ProjectRoquesAndBuiBui
             {
                 // L'élan va de 0 (bonheur tout juste suffisant) à 1 (ville très heureuse).
                 float elan = Math.Min(1f, (bonheurClasse - Equilibrage.BonheurMinPourArriver) / (Equilibrage.BonheurArriveeMax - Equilibrage.BonheurMinPourArriver));
-                float attrait = 0.75f + attractivite / 200f;
+                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat;
                 float flux = Equilibrage.ArriveesDeBase * (0.5f + 0.5f * elan) + populationTotale * Equilibrage.TauxArriveeMax * elan;
                 int candidats = (int)(flux * part * attrait);
                 int arrivees = Math.Max(0, Math.Min(candidats, capacite - pop));
@@ -615,6 +627,7 @@ namespace ProjectRoquesAndBuiBui
             // Chaque case de forêt laissée debout absorbe un peu de pollution.
             emissions -= map.NombreDeForets * Equilibrage.AbsorptionParCaseDeForet;
             float ressentie = emissions / (1f + population / Equilibrage.PopulationDeDilution);
+            if (CarteEnVigueur(TypeCarte.PacteVert)) ressentie *= 1f - Equilibrage.PollutionEviteeParLePacte;
             pollution = Math.Max(0f, Math.Min(100f, ressentie));
         }
 
@@ -818,7 +831,8 @@ namespace ProjectRoquesAndBuiBui
             malusCommun = embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage + malusMoral
                 + (EvenementActif(TypeEvenement.Greve) ? Equilibrage.MoralPerduGreve : 0f)
                 + (GreveDeborde ? Equilibrage.MoralPerduGreveQuiDeborde : 0f)
-                + (EvenementActif(TypeEvenement.Canicule) && !AUnHopital ? Equilibrage.MoralPerduCanicule : 0f);
+                + (EvenementActif(TypeEvenement.Canicule) && !AUnHopital ? Equilibrage.MoralPerduCanicule : 0f)
+                + SanctionDePromesse - BonheurDeLaTreve;
 
             // Ce que chaque classe attend en propre. Les commerces couvrent la population selon leur niveau.
             int niveauxCommerce = 0;
@@ -833,6 +847,7 @@ namespace ProjectRoquesAndBuiBui
             besoinsAisee += BonheurDesDemandes(ClasseSocial.aisee);
             besoinsMoyenne += BonheurDesDemandes(ClasseSocial.moyenne);
             besoinsOuvriere += BonheurDesDemandes(ClasseSocial.ouvriere);
+            if (CarteEnVigueur(TypeCarte.FondsSocial)) besoinsOuvriere += Equilibrage.BonheurDuFondsSocial;
 
             bonheurAisee = BonheurClasse(services + besoinsAisee + agrementAisee * Equilibrage.BonheurParPointDAgrement - malusCommun, populationAisee, personneChomageAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, coefLois, penurieGrave);
             bonheurMoyenne = BonheurClasse(services + besoinsMoyenne + agrementMoyenne * Equilibrage.BonheurParPointDAgrement - malusCommun, populationMoyenne, personneChomageMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, coefLois, penurieGrave);
@@ -975,17 +990,18 @@ namespace ProjectRoquesAndBuiBui
                 // À l'arrêt faute de camion : ni impôt, ni ventes.
                 if (ALArret(b)) continue;
                 bool greve = EvenementActif(TypeEvenement.Greve);
+                float zoneFranche = CarteEnVigueur(TypeCarte.ZoneFranche) ? Equilibrage.RecettesEnZoneFranche : 1f;
 
                 IEmployable e = b as IEmployable;
                 if (e != null && !greve)
                 {
                     int employes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
-                    total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise * Productivite(b);
+                    total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise * Productivite(b) * zoneFranche;
                 }
 
                 Bureau bureau = b as Bureau;
                 if (bureau != null && !greve)
-                    total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise) * Productivite(b);
+                    total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise) * Productivite(b) * zoneFranche;
 
                 Commercant commerce = b as Commercant;
                 if (commerce != null)
@@ -993,9 +1009,9 @@ namespace ProjectRoquesAndBuiBui
             }
 
             // Impôts sur le revenu : seuls les habitants qui travaillent en paient.
-            total += (populationAisee - personneChomageAisee) * Equilibrage.SalaireAisee * coefImpotAisee / 100f;
-            total += (populationMoyenne - personneChomageMoyenne) * Equilibrage.SalaireMoyenne * coefImpotMoyenne / 100f;
-            total += (populationOuvriere - personneChomageOuvriere) * Equilibrage.SalaireOuvriere * coefImpotOuvriere / 100f;
+            total += (populationAisee - personneChomageAisee) * Equilibrage.SalaireAisee * coefImpotAisee / 100f * ImpotPendantLaTreve;
+            total += (populationMoyenne - personneChomageMoyenne) * Equilibrage.SalaireMoyenne * coefImpotMoyenne / 100f * ImpotPendantLaTreve;
+            total += (populationOuvriere - personneChomageOuvriere) * Equilibrage.SalaireOuvriere * coefImpotOuvriere / 100f * ImpotPendantLaTreve;
 
             // Eau, électricité, nourriture
             total += BilanRessource(eauProduite, eauConsomme, Equilibrage.CoutEau, Equilibrage.PrixEau, Equilibrage.ExportEau);
@@ -1020,6 +1036,7 @@ namespace ProjectRoquesAndBuiBui
 
             if (BonusActif(BonusAideDeficit) && total < 0) total = 0;
             if (BonusActif(BonusAideVersement)) total += Equilibrage.VersementAideUE;
+            if (CarteEnVigueur(TypeCarte.FondsDeCohesion)) total += Equilibrage.VersementFondsDeCohesion;
 
             revenu = total;
         }

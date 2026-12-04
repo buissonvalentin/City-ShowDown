@@ -63,7 +63,9 @@ namespace ProjectRoquesAndBuiBui
         public float Culture;
         public float Attractivite;
         // Règles optionnelles et progression de la partie
-        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat, Societe, Jury;
+        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat, Societe, Jury, Trimestres;
+        /// <summary>Trimestres, cartes, décrets et promesses (null dans une ancienne sauvegarde).</summary>
+        public EtatMandat Mandat;
         public int Graine;
         public int NombreDeTours;
         public int PopulationMax;
@@ -100,7 +102,8 @@ namespace ProjectRoquesAndBuiBui
             e.Culture = v.Culture;
             e.Attractivite = v.Attractivite;
             OptionsPartie o = v.Options;
-            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat; e.Societe = o.Societe; e.Jury = o.Jury;
+            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat; e.Societe = o.Societe; e.Jury = o.Jury; e.Trimestres = o.Trimestres;
+            e.Mandat = v.CapturerLeMandat();
             e.Graine = o.Graine;
             e.NombreDeTours = o.NombreDeTours;
             e.PopulationMax = v.PopulationMax;
@@ -171,7 +174,7 @@ namespace ProjectRoquesAndBuiBui
 
             v.TempsRestant = TempsRestant;
             v.NumeroTour = NumeroTour;
-            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Societe = Societe, Jury = Jury, Graine = Graine, NombreDeTours = NombreDeTours });
+            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Societe = Societe, Jury = Jury, Trimestres = Trimestres, Graine = Graine, NombreDeTours = NombreDeTours });
             v.QuotaPointBonus = QuotaPointBonus;
             v.Argent = Argent;
             v.Revenu = Revenu;
@@ -214,6 +217,7 @@ namespace ProjectRoquesAndBuiBui
 
             v.Argent = Argent;
             v.RestaurerProgression(PopulationMax, Evenement, EvenementToursRestants, ProchainEvenement, EtatsObjectifs);
+            v.RestaurerLeMandat(Mandat);
             v.CalculLogements();
             v.CalculRessourcesConsomme();
             v.CalculRessourcesProduite();

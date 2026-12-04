@@ -267,6 +267,7 @@ namespace ProjectRoquesAndBuiBui
                     bloque += part * Math.Max(0f, Math.Min(1f, pire - 1f));
                 }
             embouteillage = total > 0f ? 100f * bloque / total : 0f;
+            if (CarteEnVigueur(TypeCarte.PlanMobilite)) embouteillage *= 1f - Equilibrage.BouchonsEvitesParLePlan;
         }
 
         /// <summary>Nombre de tranches entre lesquelles chaque bâtiment répartit son trafic.</summary>

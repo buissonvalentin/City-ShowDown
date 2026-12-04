@@ -21,10 +21,13 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>Prix du Jury décernés à la clôture du mandat (rien avant).</summary>
         public int PrixObtenus { get; private set; }
         public int PointsJury { get; private set; }
+        /// <summary>Promesses tenues devant une crise annoncée.</summary>
+        public int PromessesTenues { get; private set; }
+        public int PointsPromesses { get; private set; }
 
         public int Total
         {
-            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes + PointsJury); }
+            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes + PointsJury + PointsPromesses); }
         }
 
         public static Score Calculer(Ville v)
@@ -44,6 +47,8 @@ namespace ProjectRoquesAndBuiBui
             s.PointsDemandes = (int)Math.Round(s.DemandesTenues * Equilibrage.PointsParDemande);
             s.PrixObtenus = v.PrixObtenus;
             s.PointsJury = v.PointsDuJury;
+            s.PromessesTenues = v.PromessesTenues;
+            s.PointsPromesses = (int)Math.Round(s.PromessesTenues * Equilibrage.PointsParPromesse);
             return s;
         }
     }

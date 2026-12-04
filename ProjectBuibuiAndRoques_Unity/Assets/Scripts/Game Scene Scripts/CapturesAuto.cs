@@ -270,7 +270,14 @@ public class CapturesAuto : MonoBehaviour
         gm = FindObjectOfType<GameManager>();
         yield return Capturer("09-partie-rechargee");
 
-        foreach (string panneau in new[] { "Ville", "Lois", "Bonus", "Defis" })
+        // Un bilan de trimestre, pour voir le tampon, les cartes de l'UE et les décrets.
+        if (gm.ville.DureeDuTrimestre > 0 && gm.ville.Bilans.Count < 3)
+        {
+            gm.ville.RendreLeBilan();
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return Capturer("10-bilan-de-trimestre");
+        }
+        foreach (string panneau in new[] { "Ville", "Lois", "Mandat", "Defis" })
         {
             ui.OuvrirPanneau(panneau);
             yield return new WaitForSecondsRealtime(0.4f);

@@ -472,6 +472,7 @@ public partial class InterfaceJeu : MonoBehaviour
     {
         if (Time.unscaledTime < prochainesPlaintes) return;
         prochainesPlaintes = Time.unscaledTime + 1f;
+        SuivreLesBilans();
         RafraichirDemande();
         List<Plaintes.Plainte> liste = Plaintes.Calculer(V, 3);
         encartPlaintes.gameObject.SetActive(liste.Count > 0);
@@ -482,6 +483,49 @@ public partial class InterfaceJeu : MonoBehaviour
             sb.Append("\n<b>").Append(p.nombre).Append(" ").Append(p.qui).Append(p.nombre > 1 ? "s" : "").Append("</b> : ").Append(p.motif);
         textePlaintes.text = sb.ToString();
         encartPlaintes.sizeDelta = new Vector2(350, textePlaintes.preferredHeight + 24f);
+    }
+
+    int bilansVus = -1;
+    RectTransform tamponDeBilan;
+    Text texteDuTampon;
+    float tamponJusqua;
+
+    /// <summary>Quand un bilan de trimestre tombe : le tampon s'affiche quelques secondes et le panneau Mandat s'ouvre sur les cartes.</summary>
+    void SuivreLesBilans()
+    {
+        if (tamponDeBilan != null && tamponDeBilan.gameObject.activeSelf && Time.unscaledTime > tamponJusqua) tamponDeBilan.gameObject.SetActive(false);
+        int n = V.Bilans.Count;
+        if (n == bilansVus) return;
+        bool auChargement = bilansVus < 0 || n < bilansVus;
+        bilansVus = n;
+        if (auChargement || n == 0 || FinAffichee) return;
+        BilanDeTrimestre b = V.DernierBilan;
+        bool florissant = b.Tampon == TamponDeTrimestre.Florissant;
+        Color encre = florissant ? UiRuntime.Vert : UiRuntime.Rouge;
+        if (tamponDeBilan == null)
+        {
+            tamponDeBilan = UiRuntime.CreerPanneau(racine, "TamponDeBilan", new Color(0.97f, 0.94f, 0.86f, 0.92f), 0);
+            UiRuntime.Placer(tamponDeBilan, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-120, -250), new Vector2(560, 96));
+            tamponDeBilan.localRotation = Quaternion.Euler(0, 0, -5f);
+            tamponDeBilan.GetComponent<Image>().raycastTarget = false;
+            texteDuTampon = UiRuntime.CreerTexte(tamponDeBilan, "Texte", "", 36, TextAnchor.MiddleCenter, encre);
+            texteDuTampon.raycastTarget = false;
+            UiRuntime.Etirer(texteDuTampon.rectTransform, 8, 4);
+            foreach (Vector4 cote in new[] { new Vector4(0, 0, 560, 4), new Vector4(0, -92, 560, 4), new Vector4(0, 0, 4, 96), new Vector4(556, 0, 4, 96) })
+            {
+                RectTransform trait = UiRuntime.CreerPanneau(tamponDeBilan, "Trait", encre, 0);
+                UiRuntime.Placer(trait, new Vector2(0, 1), new Vector2(0, 1), new Vector2(cote.x, cote.y), new Vector2(cote.z, cote.w));
+                trait.GetComponent<Image>().raycastTarget = false;
+            }
+        }
+        foreach (Image trait in tamponDeBilan.GetComponentsInChildren<Image>(true))
+            if (trait.name == "Trait") trait.color = encre;
+        texteDuTampon.color = encre;
+        texteDuTampon.text = "<size=18>BILAN DU TRIMESTRE " + b.Numero + "</size>\n<b>" + (florissant ? "MANDAT FLORISSANT" : "MANDAT SOUS TENSION") + "</b>";
+        tamponDeBilan.gameObject.SetActive(true);
+        tamponDeBilan.SetAsLastSibling();
+        tamponJusqua = Time.unscaledTime + 6f;
+        OuvrirPanneau("Mandat");
     }
 
     struct Alerte
@@ -529,6 +573,32 @@ public partial class InterfaceJeu : MonoBehaviour
         int aLArret = v.BatimentsALArret;
         if (aLArret > 0)
             liste.Add(new Alerte { texte = aLArret + (aLArret > 1 ? " bâtiments à l'arrêt" : " bâtiment à l'arrêt"), aide = "<b>Livraisons en retard</b>\nCommerces, usines et fermes vivent de leurs camions, que l'on voit rouler entre la sortie de la ville et leur porte. Quand un camion n'arrive pas (bouchon, détour trop long), le bâtiment s'arrête et ne rapporte plus rien. Élargissez les rues saturées ou ouvrez un autre accès.", panneau = "Journal", couleur = UiRuntime.Rouge });
+        if (v.CartesProposees.Count > 0)
+            liste.Add(new Alerte { texte = "Cartes de l'UE : une à retenir", aide = "<b>Cartes de l'Union européenne</b>\nTrois cartes sont proposées d'après l'état de la ville. Une seule peut être retenue, pour " + v.DureeDuTrimestre + " mois ; l'offre tient jusqu'au prochain bilan. Cliquez pour les voir.", panneau = "Mandat", couleur = UiRuntime.Bleu });
+        if (v.DecretDisponible)
+            liste.Add(new Alerte { texte = "Mandat sous tension : un décret possible", aide = "<b>Décret d'urgence</b>\nLe dernier bilan a tamponné la ville « sous tension ». Un décret, au choix parmi trois (emprunt, ravitaillement, trêve sociale), peut être pris une fois d'ici le prochain bilan. Cliquez pour les voir.", panneau = "Mandat", couleur = UiRuntime.Orange });
+        Promesse promesse = v.PromesseEnCours;
+        if (promesse != null)
+        {
+            int resteAvant = Mathf.Max(0, promesse.Echeance - v.NumeroTour);
+            string enjeu = "\n<b>Tenue</b> : la crise n'a pas lieu et le score gagne " + Equilibrage.PointsParPromesse + " points.\n<b>Trahie</b> : la crise arrive et coûte " + promesse.Sanction + " points de bonheur de plus tant qu'elle dure.";
+            if (promesse.Etat == EtatPromesse.Proposee)
+                liste.Add(new Alerte
+                {
+                    texte = "Promesse possible  ·  clic : s'engager",
+                    aide = "<b>Promettre : " + promesse.Texte + " avant le mois " + promesse.Echeance + "</b> (dans " + resteAvant + " mois)" + enjeu + "\nSans engagement, la crise arrive comme prévu, sans rien de plus. <b>Cliquez ici</b> pour vous engager.",
+                    couleur = UiRuntime.Bleu,
+                    action = () => V.Promettre(),
+                });
+            else
+                liste.Add(new Alerte
+                {
+                    texte = "Promesse engagée (" + resteAvant + " mois)",
+                    aide = "<b>Promis : " + promesse.Texte + " avant le mois " + promesse.Echeance + "</b>" + enjeu,
+                    panneau = "Journal",
+                    couleur = UiRuntime.Orange,
+                });
+        }
         if (v.EvenementAnnonce != TypeEvenement.Aucun)
         {
             string annonce = v.NomDeLAnnonce;

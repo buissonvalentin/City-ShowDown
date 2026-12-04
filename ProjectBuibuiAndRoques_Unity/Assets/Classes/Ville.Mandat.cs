@@ -313,6 +313,7 @@ namespace ProjectRoquesAndBuiBui
         {
             if (MandatClos) return;
             MandatClos = true;
+            SolderLaDette();
             foreach (Prix p in PrixDuJury) p.Obtenu = Merite(p, out p.Mesure);
         }
 
@@ -411,6 +412,19 @@ namespace ProjectRoquesAndBuiBui
                     + ". Le bonheur n'est jamais descendu sous " + Texte.Pourcent(Math.Min(bonheurLePlusBas, bonheur)) + ".");
             }
             else g.Breves.Add("<b>Un mandat sans histoire.</b> Ni canicule, ni grève, ni incendie : rien n'est venu troubler la ville.");
+
+            if (bilans.Count > 0)
+            {
+                List<string> tampons = new List<string>();
+                foreach (BilanDeTrimestre b in bilans) tampons.Add(b.Tampon == TamponDeTrimestre.Florissant ? "florissant" : "sous tension");
+                List<string> cartes = new List<string>();
+                foreach (TypeCarte c in cartesRetenues) cartes.Add("« " + Modele(c).Nom + " »");
+                int trahies = 0;
+                foreach (Promesse p in promesses) if (p.Etat == EtatPromesse.Trahie) trahies++;
+                g.Breves.Add("<b>Le mandat, trimestre après trimestre.</b> " + string.Join(", puis ", tampons.ToArray()) + "."
+                    + (cartes.Count > 0 ? " Cartes de l'UE retenues : " + string.Join(", ", cartes.ToArray()) + "." : " Aucune carte de l'UE retenue.")
+                    + (PromessesTenues + trahies > 0 ? " " + Pluriel(PromessesTenues, "promesse tenue", "promesses tenues") + ", " + Pluriel(trahies, "trahie", "trahies") + "." : ""));
+            }
 
             Registre r = Registre;
             g.Breves.Add("<b>Carnet de la ville.</b> " + Pluriel(r.Arrivees, "arrivée suivie", "arrivées suivies") + ", " + Pluriel(r.Demenagements, "déménagement", "déménagements") + ", "
