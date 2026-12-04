@@ -365,6 +365,15 @@ public class Circulation : MonoBehaviour
         if (proprietaire != null)
             foreach (Garee g in garees)
                 if (g.proprietaire == proprietaire && Mathf.Abs(g.porte.x - depart.x) + Mathf.Abs(g.porte.y - depart.y) <= 4) { sienne = g; break; }
+        // Elle part de la case où elle est garée, pas de la porte : sinon elle couperait à travers le pâté de
+        // maisons (ou la file de stationnement) pour rejoindre le début du trajet.
+        if (sienne != null && sienne.t != null)
+        {
+            Vector2Int place = Placement.Case(sienne.t.position);
+            List<Vector2Int> depuisLaPlace = place == but ? null : Itineraire(ville, place, but);
+            if (depuisLaPlace != null && depuisLaPlace.Count >= 2) chemin = depuisLaPlace;
+            else sienne = null;
+        }
         string genre = sienne != null ? sienne.genre : classe == ClasseSocial.ouvriere && Random.value < 0.45f ? "utilitaire" : "voiture";
         Voiture v = LancerSur(chemin, genre, Usage.Habitant, Random.Range(14f, 19f), sienne);
         if (v == null) return Depart.Plein;
