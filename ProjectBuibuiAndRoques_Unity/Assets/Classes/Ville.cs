@@ -385,6 +385,7 @@ namespace ProjectRoquesAndBuiBui
             VerifierObjectifs();
             AnnoncerFinDeMandat();
             populationMax = Math.Max(populationMax, population);
+            TenirLHistorique();
         }
 
         void Annoncer(string message)

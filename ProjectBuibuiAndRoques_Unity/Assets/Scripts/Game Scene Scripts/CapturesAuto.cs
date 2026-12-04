@@ -494,7 +494,7 @@ public class CapturesAuto : MonoBehaviour
         souris.enabled = true;
 
         gm.FinDePartie();
-        yield return new WaitForSecondsRealtime(1f);
+        yield return new WaitForSecondsRealtime(4.5f);
         yield return Capturer("13-fin-de-partie");
         File.WriteAllText(Path.Combine(dossier, "bilan.txt"),
             "population " + gm.ville.Population + "\nvoitures " + FindObjectOfType<Circulation>().NombreDeVoitures + "\namenagements " + gm.ville.Amenagements.Count + "\n");

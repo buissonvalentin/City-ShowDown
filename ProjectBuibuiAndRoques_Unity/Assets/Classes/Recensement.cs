@@ -17,6 +17,8 @@ namespace ProjectRoquesAndBuiBui
         public int Numero;
         /// <summary>Dernier changement dans sa vie (arrivée, déménagement, embauche, emploi perdu) et sa cause.</summary>
         public string Histoire;
+        /// <summary>Mois de son arrivée, et ce qu'elle a vécu depuis : la gazette de fin de mandat le raconte.</summary>
+        public int Arrivee, Demenagements, EmploisPerdus, Greves, Evenements;
     }
 
     /// <summary>
@@ -336,6 +338,7 @@ namespace ProjectRoquesAndBuiBui
                 loges[nouveau] = (loges.ContainsKey(nouveau) ? loges[nouveau] : 0) + 1;
                 h.Logement = nouveau;
                 h.Histoire = "a déménagé " + mois + " : " + cause;
+                h.Demenagements++;
                 Demenagements++;
             }
             // La classe a moins d'habitants : les derniers arrivés repartent.
@@ -354,6 +357,7 @@ namespace ProjectRoquesAndBuiBui
                 h.Cle = "h" + h.Numero;
                 h.Nom = Recensement.NomPour(h.Numero);
                 h.Histoire = "en ville depuis le mois " + v.NumeroTour;
+                h.Arrivee = v.NumeroTour;
                 habitants.Add(h);
                 membres.Add(h);
                 Arrivees++;
@@ -388,6 +392,7 @@ namespace ProjectRoquesAndBuiBui
                 }
                 h.Histoire = "a perdu son emploi " + mois + " : " + Pourquoi(h.Emploi, debout, "« " + h.Emploi.Nom.Trim() + " » a réduit ses effectifs");
                 h.Emploi = null;
+                h.EmploisPerdus++;
                 EmploisPerdus++;
             }
             // Plus de chômage dans la classe : les derniers embauchés perdent leur poste.
@@ -398,6 +403,7 @@ namespace ProjectRoquesAndBuiBui
                 pourvus[h.Emploi]--;
                 h.Histoire = "a perdu son emploi " + mois + " : l'emploi recule dans sa classe";
                 h.Emploi = null;
+                h.EmploisPerdus++;
                 employes--;
                 EmploisPerdus++;
             }

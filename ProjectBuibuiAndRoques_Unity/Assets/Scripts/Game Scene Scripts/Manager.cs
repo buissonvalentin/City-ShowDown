@@ -17,10 +17,15 @@ public class Manager : MonoBehaviour {
 
     /// <summary>Graine imposée (captures automatiques) ; sinon chaque partie tire la sienne.</summary>
     public static int? GraineForcee;
+    /// <summary>Graine saisie par le joueur pour la prochaine partie (elle ne sert qu'une fois).</summary>
+    public static int? GraineChoisie;
+    /// <summary>Partie à relancer dès le retour au menu : même mode, même graine (« Rejouer cette graine »).</summary>
+    public static ConfigPartie ARelancer;
 
     public void StartGame(ConfigPartie config)
     {
-        int graine = GraineForcee ?? new System.Random().Next(1, 1000000);
+        int graine = GraineForcee ?? GraineChoisie ?? new System.Random().Next(1, 1000000);
+        GraineChoisie = null;
         ConfigChoisie = ConfigPartie.PourJouer(config.Mode, graine);
         // cacher menu
         // afficher game gameobject
@@ -35,6 +40,13 @@ public class Manager : MonoBehaviour {
         string[] arguments = System.Environment.GetCommandLineArgs();
         if (System.Array.IndexOf(arguments, "-captures") < 0 && System.Array.IndexOf(arguments, "-essai") < 0)
             Affichage.Appliquer(Settings.pleinEcran);
+        if (ARelancer != null)
+        {
+            ConfigPartie config = ARelancer;
+            ARelancer = null;
+            GraineChoisie = config.Options.Graine;
+            StartGame(config);
+        }
     }
 
     void Update()

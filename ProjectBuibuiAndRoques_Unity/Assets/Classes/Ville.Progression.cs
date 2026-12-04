@@ -201,6 +201,7 @@ namespace ProjectRoquesAndBuiBui
             // Pas de nouvel événement dans les derniers mois : il n'aurait pas le temps de se jouer.
             if (options.NombreDeTours > 0 && numeroTour > options.NombreDeTours - 6) return;
             DeclencherEvenement(TypeDuProchainEvenement);
+            NoterLEvenement(evenement.Type);
         }
 
         /// <summary>Déclenche un événement (aussi utilisé par les tests).</summary>

@@ -9,6 +9,7 @@ using ProjectRoquesAndBuiBui;
 public class ChoixModeBox : MonoBehaviour
 {
     RectTransform panneau;
+    InputField champGraine;
     GameObject boiteAReafficher;
 
     /// <summary>Ouvre la fenêtre par-dessus le canvas du menu principal.</summary>
@@ -43,7 +44,24 @@ public class ChoixModeBox : MonoBehaviour
         UiRuntime.Placer(titre.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(860, 50));
 
         Button retour = UiRuntime.CreerBouton(panneau, "Retour", "Retour", 22, Fermer);
-        UiRuntime.Placer(retour.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(220, 44));
+        UiRuntime.Placer(retour.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-250, 16), new Vector2(220, 44));
+
+        // Graine facultative : la même graine redonne la même carte, les mêmes événements et les mêmes Prix du Jury.
+        Text libelle = UiRuntime.CreerTexte(panneau, "LibelleGraine", "Graine (facultatif)", 20, TextAnchor.MiddleRight, UiRuntime.Gris);
+        UiRuntime.Placer(libelle.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(70, 16), new Vector2(260, 44));
+        RectTransform cadre = UiRuntime.CreerPanneau(panneau, "Graine", UiRuntime.FondLeger, 10);
+        UiRuntime.Placer(cadre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(300, 16), new Vector2(180, 44));
+        Text saisie = UiRuntime.CreerTexte(cadre, "Texte", "", 22, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        UiRuntime.Etirer(saisie.rectTransform, 8, 4);
+        saisie.supportRichText = false;
+        Text indice = UiRuntime.CreerTexte(cadre, "Indice", "au hasard", 20, TextAnchor.MiddleCenter, new Color(0, 0, 0, 0.35f));
+        UiRuntime.Etirer(indice.rectTransform, 8, 4);
+        champGraine = cadre.gameObject.AddComponent<InputField>();
+        champGraine.textComponent = saisie;
+        champGraine.placeholder = indice;
+        champGraine.contentType = InputField.ContentType.IntegerNumber;
+        champGraine.characterLimit = 6;
+        Infobulle.Ajouter(champGraine, "<b>Graine</b>\nUn nombre de 1 à 999 999. La même graine redonne la même carte, les mêmes événements et les mêmes Prix du Jury : rejouez-la pour comparer vos courbes à celles de votre tentative précédente. Vide : tirée au hasard.");
     }
 
     void Rafraichir()
@@ -86,6 +104,8 @@ public class ChoixModeBox : MonoBehaviour
 
     void Lancer(ConfigPartie config)
     {
+        int graine;
+        Manager.GraineChoisie = champGraine != null && int.TryParse(champGraine.text, out graine) && graine > 0 ? graine : (int?)null;
         gameObject.SetActive(false);
         FindObjectOfType<Manager>().StartGame(config);
     }

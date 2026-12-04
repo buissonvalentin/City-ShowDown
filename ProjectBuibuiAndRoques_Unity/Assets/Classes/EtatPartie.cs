@@ -63,7 +63,7 @@ namespace ProjectRoquesAndBuiBui
         public float Culture;
         public float Attractivite;
         // Règles optionnelles et progression de la partie
-        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat, Societe;
+        public bool Relief, Evenements, Objectifs, Paliers, FinDeMandat, Societe, Jury;
         public int Graine;
         public int NombreDeTours;
         public int PopulationMax;
@@ -100,7 +100,7 @@ namespace ProjectRoquesAndBuiBui
             e.Culture = v.Culture;
             e.Attractivite = v.Attractivite;
             OptionsPartie o = v.Options;
-            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat; e.Societe = o.Societe;
+            e.Relief = o.Relief; e.Evenements = o.Evenements; e.Objectifs = o.Objectifs; e.Paliers = o.Paliers; e.FinDeMandat = o.FinDeMandat; e.Societe = o.Societe; e.Jury = o.Jury;
             e.Graine = o.Graine;
             e.NombreDeTours = o.NombreDeTours;
             e.PopulationMax = v.PopulationMax;
@@ -171,7 +171,7 @@ namespace ProjectRoquesAndBuiBui
 
             v.TempsRestant = TempsRestant;
             v.NumeroTour = NumeroTour;
-            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Societe = Societe, Graine = Graine, NombreDeTours = NombreDeTours });
+            v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Societe = Societe, Jury = Jury, Graine = Graine, NombreDeTours = NombreDeTours });
             v.QuotaPointBonus = QuotaPointBonus;
             v.Argent = Argent;
             v.Revenu = Revenu;

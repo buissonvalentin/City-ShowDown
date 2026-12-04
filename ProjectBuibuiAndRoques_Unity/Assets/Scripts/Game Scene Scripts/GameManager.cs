@@ -39,6 +39,14 @@ public class GameManager : MonoBehaviour {
     InterfaceJeu hud;
     int dernierNombreAmenagements = -1;
 
+    public static string DossierFantomes
+    {
+        get { return Path.Combine(Application.persistentDataPath, "fantomes"); }
+    }
+
+    /// <summary>Vrai pour les parties automatiques : elles ne laissent pas de trace à rejouer.</summary>
+    public static bool SansFantome;
+
     public static string CheminRecords
     {
         get { return Path.Combine(Application.persistentDataPath, "records.txt"); }
@@ -174,10 +182,21 @@ public class GameManager : MonoBehaviour {
         if (PartieTerminee) return;
         PartieTerminee = true;
         ville.Pause();
+        // Le jury rend son verdict avant le décompte : ses prix entrent dans le score.
+        ville.CloreLeMandat();
         ScoreFinal = ville.CalculerScore();
         int ancienRecord = records.Meilleur(Config.Mode);
         NouveauRecord = Config.ScoreEnregistre && records.Proposer(Config.Mode, ScoreFinal.Total);
-        if (hud != null) hud.AfficherFinDePartie(Config, ScoreFinal, ancienRecord, NouveauRecord);
+        // La tentative précédente sur cette graine, s'il y en a une ; celle-ci la remplace pour la prochaine fois.
+        Fantome precedent = null;
+        if (Config.AUneLimiteDeTemps && !SansFantome)
+        {
+            string chemin = Fantome.Chemin(DossierFantomes, Config.Mode, ville.Options.Graine);
+            precedent = Fantome.Charger(chemin);
+            try { ville.Trace(ScoreFinal.Total).Sauver(chemin); }
+            catch (IOException) { }
+        }
+        if (hud != null) hud.AfficherFinDePartie(Config, ScoreFinal, ancienRecord, NouveauRecord, precedent);
     }
 
     public void LoadGame(Ville v)

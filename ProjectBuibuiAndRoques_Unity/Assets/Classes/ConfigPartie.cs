@@ -32,6 +32,8 @@ namespace ProjectRoquesAndBuiBui
         public bool FinDeMandat;
         /// <summary>Tensions sociales : embourgeoisement des quartiers ouvriers, grèves qui débordent, demandes d'habitants.</summary>
         public bool Societe;
+        /// <summary>Trois Prix du Jury d'urbanisme tirés pour la partie, décernés à la fin du mandat.</summary>
+        public bool Jury;
         /// <summary>Graine du relief et des événements : une même graine redonne la même partie.</summary>
         public int Graine;
         /// <summary>Durée de la partie en mois (0 si elle n'a pas de fin).</summary>
@@ -90,6 +92,7 @@ namespace ProjectRoquesAndBuiBui
                 Paliers = chrono,
                 FinDeMandat = chrono,
                 Societe = chrono,
+                Jury = chrono,
                 Graine = graine,
                 NombreDeTours = c.NombreDeTours,
             };

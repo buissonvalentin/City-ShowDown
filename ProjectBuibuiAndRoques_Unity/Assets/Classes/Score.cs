@@ -18,10 +18,13 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>Demandes d'habitants tenues dans les temps.</summary>
         public int DemandesTenues { get; private set; }
         public int PointsDemandes { get; private set; }
+        /// <summary>Prix du Jury décernés à la clôture du mandat (rien avant).</summary>
+        public int PrixObtenus { get; private set; }
+        public int PointsJury { get; private set; }
 
         public int Total
         {
-            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes); }
+            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes + PointsJury); }
         }
 
         public static Score Calculer(Ville v)
@@ -39,6 +42,8 @@ namespace ProjectRoquesAndBuiBui
             s.PointsDefis = (int)Math.Round(s.DefisRemportes * Equilibrage.PointsParDefi);
             s.DemandesTenues = v.DemandesTenues;
             s.PointsDemandes = (int)Math.Round(s.DemandesTenues * Equilibrage.PointsParDemande);
+            s.PrixObtenus = v.PrixObtenus;
+            s.PointsJury = v.PointsDuJury;
             return s;
         }
     }

@@ -26,6 +26,7 @@ public class EssaisAuto : MonoBehaviour
         int i = System.Array.IndexOf(args, "-essai");
         int j = System.Array.IndexOf(args, "-rapport");
         if (i < 0 || j < 0 || i + 1 >= args.Length || j + 1 >= args.Length) return;
+        GameManager.SansFantome = true;
         GameObject go = new GameObject("EssaisAuto");
         DontDestroyOnLoad(go);
         EssaisAuto e = go.AddComponent<EssaisAuto>();
@@ -167,6 +168,13 @@ public class EssaisAuto : MonoBehaviour
             if (ville.ChargeEn(r.PosX, r.PosY) <= 0f) vides++;
         }
         sb.AppendLine("Trafic à la fin : embouteillage " + ville.Embouteillage.ToString("0.0") + " ; sur " + rues + " cases de rue, " + saturees + " saturées, " + chargees + " chargées à plus de 80 %, " + vides + " sans aucun passage");
+        ville.CloreLeMandat();
+        sb.AppendLine("PHASE 3");
+        foreach (Prix prix in ville.PrixDuJury)
+            sb.AppendLine("  " + (prix.Secret ? "[secret] " : "") + prix.Nom + " : " + (prix.Obtenu ? "DÉCERNÉ +" + prix.Points : "non décerné") + " (" + prix.Mesure + ")");
+        sb.AppendLine("  Rues : " + ville.Rues.Trajets + " trajets dont " + ville.Rues.TrajetsBloques + " bloqués (fluidité " + ville.Rues.Fluidite + " %), " + ville.Rues.PartAPied + " % des trajets vers le travail à pied");
+        Gazette gazette = ville.RedigerLaGazette();
+        sb.AppendLine("  Gazette : " + gazette.Manchette + " | " + gazette.TitreDuPortrait + " : " + gazette.Portrait);
         sb.AppendLine("PHASE 2");
         sb.AppendLine("  Pointages du matin : " + rapport.matins + " matins, " + rapport.pointages + " personnes attendues, " + rapport.retards + " en retard (" + (rapport.pointages > 0 ? (100f * rapport.retards / rapport.pointages).ToString("0") : "0") + " %), " + rapport.employeursPenalises + " journées d'employeur sous 75 % de ponctualité");
         sb.AppendLine("  Sorties culturelles du soir : " + rapport.sortiesDuSoir + " dont " + rapport.sortiesDuSoirEnVoiture + " en voiture ; camions de commerce partis pendant la soirée : " + rapport.livraisonsDuSoir);

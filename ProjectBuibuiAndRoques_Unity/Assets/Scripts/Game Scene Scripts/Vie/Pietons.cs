@@ -171,6 +171,7 @@ public class Pietons : MonoBehaviour
     public void Secours(string cause)
     {
         TeleportationsDeSecours++;
+        if (GameManager.VilleActive != null) GameManager.VilleActive.Rues.TrajetsBloques++;
         if (Rapport != null) RapportEssai.Compter(Rapport.secours, cause);
     }
 
@@ -538,6 +539,8 @@ public class Pietons : MonoBehaviour
             if (!attendus.TryGetValue(a, out suivis)) { a.Ponctualite = 1f; continue; }
             enRetard.TryGetValue(a, out retard);
             ville.NoterLaPonctualite(a, 1f - retard / (float)suivis, retard, suivis);
+            ville.Rues.Pointages += suivis;
+            ville.Rues.Retards += retard;
             if (Rapport != null)
             {
                 Rapport.pointages += suivis;
@@ -563,7 +566,12 @@ public class Pietons : MonoBehaviour
     /// </summary>
     bool Aller(Personne p, Ville ville, Amenagement de, Amenagement vers, Etat aPied, Etat enVoiture, int marcheMax)
     {
-        if (Partir(p, ville, de, vers, aPied, marcheMax)) return true;
+        if (Partir(p, ville, de, vers, aPied, marcheMax))
+        {
+            ville.Rues.Trajets++;
+            if (aPied == Etat.VersLeTravail) ville.Rues.AuTravailAPied++;
+            return true;
+        }
         Refus refus = p.refus;
         if (refus == Refus.Loin && Circulation.Instance != null)
         {
@@ -577,6 +585,8 @@ public class Pietons : MonoBehaviour
                 p.dans = null;
                 p.auVolant = 0f;
                 if (Rapport != null) Rapport.trajetsEnVoiture++;
+                ville.Rues.Trajets++;
+                if (enVoiture == Etat.EnVoitureVersLeTravail) ville.Rues.AuTravailEnVoiture++;
                 return true;
             }
             refus = depart == Circulation.Depart.Plein ? Refus.Plein : Refus.Impossible;
