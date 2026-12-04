@@ -46,14 +46,15 @@ public partial class InterfaceJeu
         // Boutons d'ouverture, en bas à droite
         RectTransform barre = UiRuntime.CreerPanneau(racine, "BarrePanneaux", UiRuntime.Fond, 20);
         UiRuntime.Placer(barre, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 14), new Vector2(372, 104));
-        string[] noms = { "Ville", "Lois", "Mandat", "Journal" };
-        string[] icones = { "Stats", "FileDocument", "Star", "List" };
+        string[] noms = { "Ville", "Lois", "Mandat", "Journal", "Aide" };
+        string[] icones = { "Stats", "FileDocument", "Star", "List", "Info" };
         string[] aides =
         {
             "<b>Ville</b>\nPopulation par classe, ressources, bonheur et réglage des impôts.",
             "<b>Lois</b>\nOnze lois, chacune avec un effet et une contrepartie.",
             "<b>Mandat</b>\nLe bilan de chaque trimestre, les cartes de l'Union européenne et les décrets d'urgence.",
             "<b>Journal</b>\nLes derniers événements de la ville.",
+            "<b>Aide</b>\nLa légende : ce que veut dire chaque pictogramme du bandeau, des cartes et des bulles.",
         };
         for (int i = 0; i < noms.Length; i++)
         {
@@ -61,7 +62,7 @@ public partial class InterfaceJeu
             Sprite sprite = Icone(icones[i]);
             bool pictogramme = true;
             RectTransform b = UiRuntime.CreerVide(barre, nom);
-            UiRuntime.Placer(b, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12 + i * 88, 0), new Vector2(84, 92));
+            UiRuntime.Placer(b, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8 + i * 72, 0), new Vector2(68, 92));
             Image fond = b.gameObject.AddComponent<Image>();
             fond.sprite = UiRuntime.Arrondi(14);
             fond.type = Image.Type.Sliced;
@@ -75,7 +76,7 @@ public partial class InterfaceJeu
                 UiRuntime.Etirer(picto.rectTransform, 13, 13);
             }
             Text libelle = UiRuntime.CreerTexte(b, "Libelle", nom, 17, TextAnchor.MiddleCenter, UiRuntime.Clair);
-            UiRuntime.Placer(libelle.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(84, 24));
+            UiRuntime.Placer(libelle.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(72, 24));
             bouton.onClick.AddListener(() => BasculerPanneau(nom));
             Infobulle.Ajouter(bouton, aides[i]);
             boutonsPanneau[nom] = bouton;
@@ -101,6 +102,48 @@ public partial class InterfaceJeu
         ConstruireMandat(NouveauPanneau("Mandat", "Mandat"));
         ConstruireDefis(NouveauPanneau("Defis", "Défis"));
         listeJournal = NouveauPanneau("Journal", "Journal");
+        ConstruireAide(NouveauPanneau("Aide", "Légende"));
+    }
+
+    void LigneDAide(Transform liste, string icone, Color couleur, string texte)
+    {
+        RectTransform ligne = UiRuntime.CreerVide(liste, "Legende");
+        Image rond = UiRuntime.CreerIcone(ligne, "Rond", UiRuntime.Cercle, UiRuntime.FondLeger);
+        UiRuntime.Placer(rond.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(34, 34));
+        Image picto = UiRuntime.CreerIcone(rond.transform, "Picto", Icone(icone), couleur);
+        UiRuntime.Etirer(picto.rectTransform, 7, 7);
+        Text t = UiRuntime.CreerTexte(ligne, "Texte", texte, 16, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        UiRuntime.Etirer(t.rectTransform, 0, 0);
+        t.rectTransform.offsetMin = new Vector2(46, 0);
+        UiRuntime.Hauteur(ligne, texte.Length > 52 ? 44 : 36);
+    }
+
+    /// <summary>La légende du jeu : chaque pictogramme et ce qu'il veut dire, en une ligne.</summary>
+    void ConstruireAide(RectTransform liste)
+    {
+        SousTitre(liste, "Le bandeau du haut");
+        LigneDAide(liste, "Coin", UiRuntime.Or, "<b>Caisse</b>, et dessous ce que la ville gagne ou perd par mois.");
+        LigneDAide(liste, "MultiPlayer", UiRuntime.Bleu, "<b>Habitants</b>, et dessous les places de logement.");
+        LigneDAide(liste, "SmileyHappy", UiRuntime.Vert, "<b>Bonheur</b>. Sous " + Equilibrage.BonheurMinPourArriver + " % plus personne n'arrive ; sous " + Equilibrage.BonheurDepart + " % on s'en va.");
+        LigneDAide(liste, "Book", UiRuntime.Bleu, "<b>Culture</b> : écoles, cinémas, lieux de vie.");
+        LigneDAide(liste, "Location", UiRuntime.Orange, "<b>Attractivité</b> : parcs, monuments, hôtels.");
+        LigneDAide(liste, "Water", UiRuntime.Bleu, "<b>Eau, électricité, nourriture</b> : consommé / produit. La barre se remplit avec l'usage ; rouge, il en manque.");
+        LigneDAide(liste, "Hammer", UiRuntime.Gris, "<b>Emploi</b> : habitants sans travail, ou emplois offerts sur une carte.");
+        LigneDAide(liste, "Cloud", UiRuntime.Orange, "<b>Pollution</b> : pèse sur le bonheur et l'attractivité.");
+        SousTitre(liste, "Les bulles sur la carte");
+        LigneDAide(liste, "Chat", UiRuntime.Bleu, "<b>Demande d'un habitant</b> et son délai. Un clic l'ouvre et y mène.");
+        LigneDAide(liste, "Chainlink", UiRuntime.Rouge, "<b>Sans route</b> : le bâtiment ne sert à rien tant qu'aucune route ne passe devant son entrée.");
+        LigneDAide(liste, "Sandclock", UiRuntime.Orange, "<b>À l'arrêt</b> : son camion de livraison n'arrive pas.");
+        SousTitre(liste, "Les cartes de construction");
+        LigneDAide(liste, "SmileyHappy", UiRuntime.Vert, "<b>Valorise</b> les logements à ce nombre de cases (zone verte au sol).");
+        LigneDAide(liste, "SmileyUnhappy", UiRuntime.Rouge, "<b>Gêne</b> les logements à ce nombre de cases (zone rouge au sol).");
+        LigneDAide(liste, "Crown", UiRuntime.Or, "Logement de la <b>classe aisée</b>.");
+        LigneDAide(liste, "Home", UiRuntime.Bleu, "Logement de la <b>classe moyenne</b>.");
+        LigneDAide(liste, "Wrench", UiRuntime.Gris, "Logement de la <b>classe ouvrière</b>.");
+        Note(liste, "Carte pâle : trop chère pour l'instant. Carte hachurée « verrouillé » : survolez-la pour savoir quand elle se débloque.");
+        SousTitre(liste, "Sur la carte");
+        Note(liste, "Cliquez un bâtiment : son rayon d'effet s'affiche au sol, les logements gênés en rouge, valorisés en vert. À la pose, ces logements sourient ou grimacent un instant.");
     }
 
     RectTransform NouveauPanneau(string nom, string titre)
@@ -600,8 +643,10 @@ public partial class InterfaceJeu
 
         RectTransform entete = UiRuntime.CreerVide(fiche, "Entete");
         UiRuntime.Hauteur(entete, 44);
-        ficheLogo = UiRuntime.CreerIcone(entete, "Logo", null, Color.white);
-        UiRuntime.Placer(ficheLogo.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(42, 42));
+        Image rondFiche = UiRuntime.CreerIcone(entete, "Logo", UiRuntime.Cercle, UiRuntime.FondLeger);
+        UiRuntime.Placer(rondFiche.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(42, 42));
+        ficheLogo = UiRuntime.CreerIcone(rondFiche.transform, "Picto", null, UiRuntime.Clair);
+        UiRuntime.Etirer(ficheLogo.rectTransform, 9, 9);
         ficheNom = UiRuntime.CreerTexte(entete, "Nom", "", 24, TextAnchor.MiddleLeft, UiRuntime.Clair);
         UiRuntime.Etirer(ficheNom.rectTransform, 0, 0);
         ficheNom.rectTransform.offsetMin = new Vector2(52, 0);
@@ -647,7 +692,8 @@ public partial class InterfaceJeu
         if (a == amenagementFiche && fiche.gameObject.activeSelf) return;
         amenagementFiche = a;
         ficheNom.text = a.Nom.Trim();
-        ficheLogo.sprite = Icone(Fiche.Logo(a));
+        ficheLogo.sprite = Icone(Fiche.Pictogramme(a));
+        ficheLogo.color = Fiche.Teinte(a);
         ficheLogo.enabled = ficheLogo.sprite != null;
 
         for (int i = ficheReglages.childCount - 1; i >= 0; i--) Destroy(ficheReglages.GetChild(i).gameObject);
@@ -795,13 +841,32 @@ public partial class InterfaceJeu
         Filet(boite, 30, -106, 1180, 1);
 
         // Colonne de gauche : la manchette et les articles.
-        finDetail = Encre(boite, "Manchette", 34, TextAnchor.LowerLeft, UiRuntime.Clair, new Vector2(34, -112), new Vector2(640, 86));
+        finDetail = Encre(boite, "Manchette", 36, TextAnchor.MiddleLeft, UiRuntime.Clair, new Vector2(34, -112), new Vector2(640, 84));
         finDetail.lineSpacing = 0.95f;
         finChapeau = Encre(boite, "Chapeau", 19, TextAnchor.UpperLeft, UiRuntime.Bleu, new Vector2(34, -204), new Vector2(640, 76));
         finChapeau.font = UiRuntime.PoliceManuscrite;
-        Filet(boite, 34, -284, 640, 1);
-        finBreves = Encre(boite, "Breves", 16, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -292), new Vector2(640, 284));
-        finBreves.lineSpacing = 1.05f;
+        finChapeau.gameObject.SetActive(false);
+        // Les quatre chiffres du mandat, lisibles de loin : un pictogramme, une valeur, un mot.
+        string[] iconesCles = { "MultiPlayer", "SmileyHappy", "Coin", "Trophy" };
+        string[] motsCles = { "habitants", "de bonheur", "en caisse", "défis" };
+        Color[] encresCles = { UiRuntime.Bleu, UiRuntime.Vert, UiRuntime.Or, UiRuntime.Orange };
+        for (int k = 0; k < 4; k++)
+        {
+            RectTransform tuile = UiRuntime.CreerPanneau(boite, "Chiffre" + k, UiRuntime.Fond, 10);
+            UiRuntime.Placer(tuile, new Vector2(0, 1), new Vector2(0, 1), new Vector2(34 + k * 162, -202), new Vector2(154, 76));
+            Image picto = UiRuntime.CreerIcone(tuile, "Icone", Icone(iconesCles[k]), encresCles[k]);
+            UiRuntime.Placer(picto.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(34, 34));
+            finChiffres[k] = UiRuntime.CreerTexte(tuile, "Valeur", "", 28, TextAnchor.MiddleLeft, UiRuntime.Clair);
+            UiRuntime.Placer(finChiffres[k].rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(52, -8), new Vector2(98, 36));
+            finChiffres[k].resizeTextForBestFit = true;
+            finChiffres[k].resizeTextMinSize = 16;
+            finChiffres[k].resizeTextMaxSize = 28;
+            Text mot = UiRuntime.CreerTexte(tuile, "Mot", motsCles[k], 15, TextAnchor.MiddleLeft, UiRuntime.Gris);
+            UiRuntime.Placer(mot.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(52, 8), new Vector2(98, 22));
+        }
+        Filet(boite, 34, -288, 640, 1);
+        finBreves = Encre(boite, "Breves", 17, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -298), new Vector2(640, 278));
+        finBreves.lineSpacing = 1.08f;
         Filet(boite, 34, -580, 640, 1);
         finPortrait = Encre(boite, "Portrait", 16, TextAnchor.UpperLeft, UiRuntime.Clair, new Vector2(34, -588), new Vector2(640, 102));
         finPortrait.lineSpacing = 1.05f;
@@ -866,6 +931,15 @@ public partial class InterfaceJeu
     }
 
     Text legendeFantome, finClassement;
+    readonly Text[] finChiffres = new Text[4];
+
+    /// <summary>Le premier mot en gras d'une brève passe à l'encre bleue : on repère le sujet avant de lire.</summary>
+    static string AccrocheEnBleu(string breve)
+    {
+        int debut = breve.IndexOf("<b>"), fin = breve.IndexOf("</b>");
+        if (debut < 0 || fin < debut) return breve;
+        return breve.Substring(0, debut) + "<b><color=" + UiRuntime.Hex(UiRuntime.Bleu) + ">" + breve.Substring(debut + 3, fin - debut - 3) + "</color></b>" + breve.Substring(fin + 4);
+    }
     Coroutine revelation;
 
     void RejouerLaGraine()
@@ -945,7 +1019,15 @@ public partial class InterfaceJeu
         finGraine.text = "";
         finDetail.text = "<b>" + g.Manchette + "</b>";
         finChapeau.text = g.Chapeau;
-        finBreves.text = string.Join("\n<size=7> </size>\n", g.Breves.ToArray());
+        List<string> breves = new List<string>();
+        foreach (string breve in g.Breves) breves.Add(AccrocheEnBleu(breve));
+        finBreves.text = string.Join("\n<size=7> </size>\n", breves.ToArray());
+        finChiffres[0].text = Texte.Nombre(v.Population);
+        finChiffres[1].text = Texte.Pourcent(v.Bonheur);
+        finChiffres[1].color = v.Bonheur >= Equilibrage.BonheurMinPourArriver ? UiRuntime.Vert : UiRuntime.Rouge;
+        finChiffres[2].text = Fiche.Court(Mathf.Max(0f, v.Argent));
+        finChiffres[2].color = v.Argent >= 0 ? UiRuntime.Clair : UiRuntime.Rouge;
+        finChiffres[3].text = v.NombreDefisRemportes + " / " + v.Defis.Count;
         finPortrait.text = g.Portrait != null ? "<b>Portrait : " + g.TitreDuPortrait + ".</b> " + g.Portrait : "<b>Portrait.</b> Aucun habitant n'a été suivi pendant ce mandat.";
         finFluidite.text = "Fluidité du réseau : <b>" + g.Fluidite + " %</b> de trajets sans blocage";
         finExemplaire.gameObject.SetActive(g.CirculationExemplaire);
@@ -1063,11 +1145,13 @@ public partial class InterfaceJeu
         }
         yield return new WaitForSecondsRealtime(0.5f);
         finScore.text = Texte.Nombre(score.Total);
+        string or = UiRuntime.Hex(UiRuntime.Or);
+        System.Func<int, string, string> ligne = (points, quoi) => "<b><color=" + or + ">+" + Texte.Nombre(points) + "</color></b> " + quoi;
         finLegende.text =
-            "Population " + Texte.Nombre(score.PointsPopulation) + "  ·  caisse " + Texte.Nombre(score.PointsArgent) + "  ·  revenu " + Texte.Nombre(score.PointsRevenu) + "\n"
-            + "Bonheur " + Texte.Nombre(score.PointsBonheur) + "  ·  défis " + score.DefisRemportes + "/" + v.Defis.Count + " : " + Texte.Nombre(score.PointsDefis)
-            + "  ·  demandes " + Texte.Nombre(score.PointsDemandes) + (score.PointsPromesses > 0 ? "  ·  promesses " + Texte.Nombre(score.PointsPromesses) : "") + (score.PointsJalons > 0 ? "  ·  jalons " + Texte.Nombre(score.PointsJalons) : "") + "\n"
-            + "<b>Jury " + score.PrixObtenus + "/" + v.PrixDuJury.Count + " : " + Texte.Nombre(score.PointsJury) + " points</b>";
+            ligne(score.PointsPopulation, "habitants") + "    " + ligne(score.PointsBonheur, "bonheur") + "    " + ligne(score.PointsArgent, "caisse") + "    " + ligne(score.PointsRevenu, "revenu") + "\n"
+            + ligne(score.PointsDefis, "défis (" + score.DefisRemportes + "/" + v.Defis.Count + ")") + "    " + ligne(score.PointsDemandes, "demandes")
+            + (score.PointsPromesses > 0 ? "    " + ligne(score.PointsPromesses, "promesses") : "") + (score.PointsJalons > 0 ? "    " + ligne(score.PointsJalons, "jalons") : "") + "\n"
+            + ligne(score.PointsJury, "jury (" + score.PrixObtenus + "/" + v.PrixDuJury.Count + ")");
     }
 
     #endregion

@@ -451,7 +451,15 @@ public class CapturesAuto : MonoBehaviour
         // Demande d'un habitant du registre.
         Demande demande = gm.ville.ProposerUneDemande();
         yield return new WaitForSecondsRealtime(1.6f);
+        yield return new WaitForSecondsRealtime(0.8f);
         yield return Capturer("12d-demande");
+        if (demande != null && InterfaceJeu.Instance != null)
+        {
+            InterfaceJeu.Instance.MontrerLaDemande();
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capturer("12d2-demande-ouverte");
+            InterfaceJeu.Instance.MontrerLaDemande();
+        }
         phase2 += "demande : " + (demande != null ? demande.Texte + " (échéance mois " + demande.Echeance + ")" : "aucune") + "\n";
 
         // Façades : l'état réel d'abord, puis les deux décors imposés pour les voir.

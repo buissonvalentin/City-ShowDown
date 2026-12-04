@@ -39,17 +39,17 @@ public static class Croquis
 
         // Le filtre de la vue de jeu, réglé « dessin » : plus de couleur, un lavis pâle, le trait appuyé.
         Etalonnage filtre = go.AddComponent<Etalonnage>();
-        filtre.saturation = 0.25f;
+        filtre.saturation = 0.95f;
         filtre.contraste = 1f;
         filtre.vertVersOlive = 0f;
         filtre.vignette = 0f;
         filtre.teinte = Color.white;
         filtre.ombres = new Color(0f, 0f, 0f, 0f);
-        filtre.lavis = 0.62f;
+        filtre.lavis = 0.06f;
         filtre.trait = 1f;
         filtre.aretes = 1f;
         filtre.estompe = 0f;
-        filtre.hachures = 0.5f;
+        filtre.hachures = 0.2f;
         filtre.grain = 0.04f;
         go.SetActive(true);
     }

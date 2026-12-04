@@ -399,6 +399,7 @@ public class MouseRayCast : MonoBehaviour {
         pose.name = amenagementPose.Nom;
         Habillage.Installer(pose, amenagementPose);
         Memoriser(new List<Amenagement> { amenagementPose });
+        if (Bulles.Instance != null) Bulles.Instance.Reagir(amenagementPose);
         if (amenagementSpawner != null) amenagementSpawner.GetComponent<AmenagementSpawner>().Spawn(pose.transform);
         if (!amenagementPose.EstConnecte)
             gameManager.Notifier("« " + amenagementPose.Nom.Trim() + " » n'est pas relié : une route qui mène à la sortie doit passer devant " + (amenagementPose.Entrees.Length > 1 ? "chacune de ses entrées" : "son entrée") + " (cases marquées au sol).");
@@ -808,7 +809,7 @@ public class MouseRayCast : MonoBehaviour {
     {
         selection = null;
         dalleSelection.gameObject.SetActive(false);
-        if (outil == Outil.Aucun) MontrerLesEntrees(null);
+        if (outil == Outil.Aucun) { MontrerLesEntrees(null); CacherLesZones(); }
         if (menu != null) menu.CacherInfoAmenagement();
     }
 
@@ -1060,6 +1061,8 @@ public class MouseRayCast : MonoBehaviour {
         {
             if (Input.GetKeyDown(settings.shortcutKeyRotate)) TournerSelection();
             MontrerLesEntrees(a);
+            // Son rayon d'effet au sol, et les logements qu'il gêne (rouge) ou valorise (vert).
+            MontrerLesZones(a);
         }
     }
 

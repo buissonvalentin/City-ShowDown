@@ -98,6 +98,7 @@ public partial class InterfaceJeu : MonoBehaviour
         souris = FindObjectOfType<MouseRayCast>(true);
         Canvas canvas = UiRuntime.CreerCanvas(transform, "Interface", 10);
         racine = canvas.transform;
+        gameObject.AddComponent<Bulles>().Installer(this, racine);
 
         ConstruireBandeau();
         ConstruireRessources();
@@ -362,6 +363,7 @@ public partial class InterfaceJeu : MonoBehaviour
         RafraichirRessource(texteEau, jaugeEau, v.EauProduite, v.EauConsomme, UiRuntime.Bleu);
         RafraichirRessource(texteEnergie, jaugeEnergie, v.EnergieProduite, v.EnergieConsomme, UiRuntime.Orange);
         RafraichirRessource(texteNourriture, jaugeNourriture, v.NourritureProduite, v.NourritureConsomme, UiRuntime.Vert);
+        RafraichirEmploiEtPollution();
 
         Objectif objectif = v.ObjectifEnCours;
         panneauObjectif.gameObject.SetActive(objectif != null && !gameManager.PartieTerminee);
@@ -382,23 +384,32 @@ public partial class InterfaceJeu : MonoBehaviour
     /// <summary>Deuxième ligne du bandeau : eau, électricité, nourriture, chacune avec sa couverture des besoins.</summary>
     void ConstruireRessources()
     {
-        PetitePastille("Eau", 14, "Water", UiRuntime.Bleu, out texteEau, out jaugeEau,
-            () => "<b>Eau</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.EauProduite) + "\nConsommée : " + Texte.Nombre(V.EauConsomme) + "\nLes habitants en consomment " + Equilibrage.EauParHabitant + " chacun ; les fermes, les usines et les centrales aussi.");
-        PetitePastille("Electricite", 290, "Energy", UiRuntime.Orange, out texteEnergie, out jaugeEnergie,
+        PetitePastille("Eau", 14, 236, "Water", UiRuntime.Bleu, out texteEau, out jaugeEau,
+            () => "<b>Eau</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.EauProduite) + "\nConsommée : " + Texte.Nombre(V.EauConsomme) + "\nLes habitants en consomment " + Equilibrage.EauParHabitant + " chacun ; les fermes, les usines et les centrales aussi.\nLes stations d'eau règlent seules leur production sur les besoins.");
+        PetitePastille("Electricite", 256, 236, "Energy", UiRuntime.Orange, out texteEnergie, out jaugeEnergie,
             () => "<b>Électricité</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.EnergieProduite) + "\nConsommée : " + Texte.Nombre(V.EnergieConsomme) + "\nVent du mois : " + Texte.Pourcent(100f * V.Vent) + " (les éoliennes donnent entre " + Mathf.Round(Equilibrage.ProductionEolienneMin * 100f) + " et 100 % selon le vent).\nUne centrale a besoin de son personnel pour tourner à plein.");
-        PetitePastille("Nourriture", 566, "Leaf", UiRuntime.Vert, out texteNourriture, out jaugeNourriture,
+        PetitePastille("Nourriture", 498, 236, "Leaf", UiRuntime.Vert, out texteNourriture, out jaugeNourriture,
             () => "<b>Nourriture</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.NourritureProduite) + "\nConsommée : " + Texte.Nombre(V.NourritureConsomme) + "\nUne ferme récolte moitié moins sans personnel, et moins encore si la ville manque d'eau.");
+        Image inutile;
+        PetitePastille("Emploi", 740, 206, "Hammer", UiRuntime.Gris, out texteEmploi, out inutile,
+            () => "<b>Emploi</b>\n" + (V.PersonneChomage > 0 ? Texte.Nombre(V.PersonneChomage) + " habitants sans emploi :\n" + DetailChomage(V, true) : "Tout le monde travaille.") + "\nChaque classe a ses emplois : les cartes du menu Emplois disent qui chaque bâtiment embauche. Sans emploi, une classe est moins heureuse et ne paie pas d'impôt.");
+        inutile.rectTransform.parent.gameObject.SetActive(false);
+        PetitePastille("Pollution", 952, 194, "Cloud", UiRuntime.Gris, out textePollution, out jaugePollution,
+            () => "<b>Pollution : " + Texte.Nombre(V.Pollution) + " sur 100</b>\nElle retire " + Texte.Nombre(V.Pollution * Equilibrage.BonheurPerduParPointDePollution) + " points de bonheur et " + Texte.Nombre(V.Pollution * Equilibrage.AttractivitePerdueParPointDePollution) + " points d'attractivité.\nCentrale à charbon et usines en sont la cause ; parcs et forêts l'absorbent. Elle se dilue quand la ville grandit.");
     }
 
-    void PetitePastille(string nom, float x, string icone, Color couleur, out Text valeur, out Image jauge, System.Func<string> aide)
+    Text texteEmploi, textePollution;
+    Image jaugePollution;
+
+    void PetitePastille(string nom, float x, float largeur, string icone, Color couleur, out Text valeur, out Image jauge, System.Func<string> aide)
     {
         RectTransform p = UiRuntime.CreerPanneau(racine, nom, UiRuntime.Fond, 14);
-        UiRuntime.Placer(p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -88), new Vector2(268, 52));
+        UiRuntime.Placer(p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -88), new Vector2(largeur, 52));
         p.GetComponent<Image>().raycastTarget = true;
         Image i = UiRuntime.CreerIcone(p, "Icone", Icone(icone), couleur);
         UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(26, 26));
         valeur = UiRuntime.CreerTexte(p, "Valeur", "", 17, TextAnchor.MiddleLeft, UiRuntime.Clair);
-        UiRuntime.Placer(valeur.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(50, -8), new Vector2(210, 24));
+        UiRuntime.Placer(valeur.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(50, -8), new Vector2(largeur - 58, 24));
         valeur.horizontalOverflow = HorizontalWrapMode.Overflow;
         jauge = CreerJauge(p, couleur);
         RectTransform fond = jauge.rectTransform.parent.GetComponent<RectTransform>();
@@ -406,6 +417,23 @@ public partial class InterfaceJeu : MonoBehaviour
         fond.offsetMax = new Vector2(-16, 16);
         Infobulle.Ajouter(p, aide);
         reperes[nom] = p;
+    }
+
+    void RafraichirEmploiEtPollution()
+    {
+        Ville v = V;
+        int chomeurs = v.PersonneChomage;
+        bool grave = chomeurs > v.Population * 0.15f;
+        texteEmploi.text = v.Population == 0 ? "—" : chomeurs == 0 ? "plein emploi" : Texte.Nombre(chomeurs) + " sans emploi";
+        texteEmploi.color = chomeurs == 0 ? UiRuntime.Vert : grave ? UiRuntime.Rouge : UiRuntime.Clair;
+        // Le texte tient toute la hauteur : pas de jauge sous l'emploi.
+        texteEmploi.rectTransform.anchoredPosition = new Vector2(50, -14);
+        float pollution = v.Pollution;
+        textePollution.text = pollution < 1f ? "air pur" : "pollution " + Texte.Nombre(pollution);
+        Color c = pollution >= 40f ? UiRuntime.Rouge : pollution >= 15f ? UiRuntime.Orange : UiRuntime.Vert;
+        textePollution.color = pollution >= 15f ? c : UiRuntime.Clair;
+        jaugePollution.color = c;
+        Remplir(jaugePollution, pollution / 100f);
     }
 
     /// <summary>Grand nombre en abrégé : 1,2 M, 87 k.</summary>
@@ -422,9 +450,9 @@ public partial class InterfaceJeu : MonoBehaviour
         bool garanti = V.RessourcesGaranties;
         bool penurie = besoin > produit && !garanti;
         float usage = produit > 0f ? besoin / produit : besoin > 0f ? 1f : 0f;
-        texte.text = Abrege(besoin) + " / " + Abrege(produit)
-            + (penurie ? "  <color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">manque " + Abrege(besoin - produit) + "</color>"
-            : garanti && besoin > produit ? "  <color=" + UiRuntime.Hex(UiRuntime.Vert) + ">couvert</color>" : "");
+        // En pénurie, un seul chiffre : ce qui manque. Le détail reste dans l'infobulle.
+        texte.text = penurie ? "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>manque " + Abrege(besoin - produit) + "</b></color>"
+            : Abrege(besoin) + " / " + Abrege(produit) + (garanti && besoin > produit ? "  <color=" + UiRuntime.Hex(UiRuntime.Vert) + ">couvert</color>" : "");
         jauge.color = penurie ? UiRuntime.Rouge : usage > 0.9f ? UiRuntime.Orange : couleur;
         Remplir(jauge, Mathf.Clamp01(usage));
     }
@@ -501,10 +529,24 @@ public partial class InterfaceJeu : MonoBehaviour
         reperes["Demande"] = encartDemande;
     }
 
+    bool demandeOuverte;
+
+    /// <summary>Clic sur la bulle d'une demande : la caméra va chez l'habitant et l'encart dit ce qu'il demande.</summary>
+    public void MontrerLaDemande()
+    {
+        Demande d = V.DemandeEnCours;
+        if (d == null) return;
+        demandeOuverte = !demandeOuverte;
+        if (demandeOuverte && d.Qui != null && souris != null) souris.AllerVoir(d.Qui.Logement);
+        RafraichirDemande();
+    }
+
     void RafraichirDemande()
     {
         Demande d = V.DemandeEnCours;
-        bool montree = d != null && panneauOuvert == null;
+        if (d == null) demandeOuverte = false;
+        // La demande vit dans sa bulle, sur la carte ; l'encart ne s'ouvre que lorsqu'on clique la bulle.
+        bool montree = d != null && demandeOuverte && panneauOuvert == null;
         encartDemande.gameObject.SetActive(montree);
         if (!montree) return;
         int reste = Mathf.Max(0, d.Echeance - V.NumeroTour);
@@ -970,6 +1012,10 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Placer(boutonAnnuler.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 106, 0), new Vector2(72, 72));
         Infobulle.Ajouter(boutonAnnuler, "<b>Annuler la dernière pose</b> (Ctrl + Z)\nLe bâtiment ou le tracé de route disparaît et son prix est rendu en entier. Possible jusqu'à la fin du mois ; ensuite il reste la démolition, qui rend " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix.");
         reperes["Annuler"] = boutonAnnuler.GetComponent<RectTransform>();
+        // Rien à annuler : le bouton pâlit, sans virer au gris sombre.
+        ColorBlock teintesAnnuler = boutonAnnuler.colors;
+        teintesAnnuler.disabledColor = new Color(0.97f, 0.94f, 0.86f, 0.45f);
+        boutonAnnuler.colors = teintesAnnuler;
 
         Button tampon = UiRuntime.CreerBoutonIcone(barre, "Tampon", Icone("Warning"), () => { FermerPlateau(); souris.ToggleTampon(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(tampon.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 190, 0), new Vector2(72, 72));
@@ -1035,7 +1081,7 @@ public partial class InterfaceJeu : MonoBehaviour
         if (plateaux.TryGetValue(famille, out plateau)) return plateau;
 
         RectTransform fond = UiRuntime.CreerPanneau(racine, "Plateau " + famille, UiRuntime.Fond, 18);
-        UiRuntime.Placer(fond, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 126), new Vector2(200, 196));
+        UiRuntime.Placer(fond, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 126), new Vector2(200, 222));
         RectTransform zone = UiRuntime.CreerVide(fond, "Zone");
         UiRuntime.Etirer(zone, 12, 12);
         zone.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0);
@@ -1071,7 +1117,7 @@ public partial class InterfaceJeu : MonoBehaviour
     void CreerCarte(RectTransform plateau, Amenagement modele, BanqueInterface.Batiment entree)
     {
         RectTransform c = UiRuntime.CreerPanneau(plateau, modele.Nom, Color.white, 12);
-        c.sizeDelta = new Vector2(168, 172);
+        c.sizeDelta = new Vector2(168, 198);
         Button bouton = c.gameObject.AddComponent<Button>();
         UiRuntime.Teinter(bouton, UiRuntime.FondLeger);
 
@@ -1082,12 +1128,44 @@ public partial class InterfaceJeu : MonoBehaviour
         // Teinte sépia : une vieille photo collée dans le carnet.
         // Un croquis au crayon du modèle 3D ; à défaut, l'ancienne photo.
         Sprite croquis = Croquis.De(entree.prefab);
-        Image photo = UiRuntime.CreerIcone(cadre, "Photo", croquis != null ? croquis : entree.photo, croquis != null ? new Color(0.97f, 0.93f, 0.84f) : new Color(0.94f, 0.86f, 0.72f));
+        Image photo = UiRuntime.CreerIcone(cadre, "Photo", croquis != null ? croquis : entree.photo, croquis != null ? Color.white : new Color(0.94f, 0.86f, 0.72f));
         photo.preserveAspect = false;
         UiRuntime.Etirer(photo.rectTransform, 0, 0);
 
-        Image logo = UiRuntime.CreerIcone(c, "Logo", Icone(Fiche.Logo(modele)), new Color(0.86f, 0.80f, 0.70f));
-        UiRuntime.Placer(logo.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-2, -2), new Vector2(40, 40));
+        // La sorte de bâtiment : un pictogramme à l'encre sur une pastille de papier.
+        Image logo = UiRuntime.CreerIcone(c, "Logo", UiRuntime.Cercle, UiRuntime.FondLeger);
+        UiRuntime.Placer(logo.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-3, -3), new Vector2(36, 36));
+        logo.raycastTarget = false;
+        Image sorte = UiRuntime.CreerIcone(logo.transform, "Picto", Icone(Fiche.Pictogramme(modele)), Fiche.Teinte(modele));
+        UiRuntime.Etirer(sorte.rectTransform, 8, 8);
+        sorte.raycastTarget = false;
+
+        // Sous le croquis, l'essentiel en chiffres : ce qu'il apporte, ses emplois, ce qu'il fait au voisinage.
+        List<Fiche.Picto> pictos = Fiche.Pictos(modele);
+        List<RectTransform> puces = new List<RectTransform>();
+        float largeurPuces = 0f;
+        foreach (Fiche.Picto picto in pictos)
+        {
+            RectTransform puce = UiRuntime.CreerVide(c, "Chiffre");
+            Image dessin = UiRuntime.CreerIcone(puce, "Icone", Icone(picto.icone), picto.couleur);
+            dessin.raycastTarget = false;
+            UiRuntime.Placer(dessin.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(17, 17));
+            Text chiffre = UiRuntime.CreerTexte(puce, "Valeur", picto.texte, 15, TextAnchor.MiddleLeft, picto.couleur);
+            chiffre.horizontalOverflow = HorizontalWrapMode.Overflow;
+            chiffre.raycastTarget = false;
+            float l = 21f + chiffre.preferredWidth;
+            UiRuntime.Placer(chiffre.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(l - 20f, 22));
+            puce.sizeDelta = new Vector2(l, 22);
+            puces.Add(puce);
+            largeurPuces += l;
+        }
+        float xPuce = -(largeurPuces + 9f * Mathf.Max(0, puces.Count - 1)) / 2f;
+        foreach (RectTransform puce in puces)
+        {
+            float l = puce.sizeDelta.x;
+            UiRuntime.Placer(puce, new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(xPuce, 64), new Vector2(l, 22));
+            xPuce += l + 9f;
+        }
 
         Text nom = UiRuntime.CreerTexte(c, "Nom", modele.Nom.Trim(), 15, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Placer(nom.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(160, 30));
@@ -1195,6 +1273,8 @@ public partial class InterfaceJeu : MonoBehaviour
         }
         UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
         boutonAnnuler.interactable = souris.PeutAnnuler;
+        Transform flecheAnnuler = boutonAnnuler.transform.Find("Icone");
+        if (flecheAnnuler != null) flecheAnnuler.GetComponent<Image>().color = souris.PeutAnnuler ? UiRuntime.Clair : new Color(0.17f, 0.16f, 0.19f, 0.30f);
         UiRuntime.Teinter(fondAmelioration.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Amelioration ? new Color(0.62f, 0.80f, 0.56f) : UiRuntime.FondLeger);
         UiRuntime.Teinter(fondTampon.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Tampon ? new Color(0.90f, 0.62f, 0.56f) : UiRuntime.FondLeger);
     }

@@ -57,6 +57,95 @@ public static class Fiche
         return "";
     }
 
+    /// <summary>Pictogramme à l'encre qui dit, d'un coup d'œil, à quelle sorte appartient un aménagement.</summary>
+    public static string Pictogramme(Amenagement a)
+    {
+        Logement l = a as Logement;
+        if (l != null) return l.Classe == ClasseSocial.aisee ? "Crown" : l.Classe == ClasseSocial.moyenne ? "Home" : "Wrench";
+        if (a is Primaire) return "Leaf";
+        if (a is CompagnieEau || a is StationEpuration) return "Water";
+        if (a is CompagnieElectricite) return "Energy";
+        if (a is CompagnieTransport || a is GareRoutiere) return "Compass";
+        if (a is Usine) return "Hammer";
+        if (a is Commercant) return "ShoppingCart";
+        if (a is Bureau) return "FileDocument";
+        if (a is Culture) return "Book";
+        if (a is Tourisme) return "Camera";
+        if (a is Caserne) return "Fire";
+        if (a is Hopital) return "Heart";
+        if (a is Banque) return "Coin";
+        if (a is BatimentAdministratif) return "Flag";
+        if (a is Route) return "Map";
+        return "Star";
+    }
+
+    /// <summary>Couleur de crayon de ce pictogramme : la même partout où le type apparaît.</summary>
+    public static Color Teinte(Amenagement a)
+    {
+        Logement l = a as Logement;
+        if (l != null) return l.Classe == ClasseSocial.aisee ? UiRuntime.Or : l.Classe == ClasseSocial.moyenne ? UiRuntime.Bleu : UiRuntime.Gris;
+        if (a is Primaire) return UiRuntime.Vert;
+        if (a is CompagnieEau || a is StationEpuration || a is Bureau || a is Culture) return UiRuntime.Bleu;
+        if (a is CompagnieElectricite || a is Tourisme) return UiRuntime.Orange;
+        if (a is Commercant || a is Banque) return UiRuntime.Or;
+        if (a is Caserne || a is Hopital || a is BatimentAdministratif) return UiRuntime.Rouge;
+        return UiRuntime.Clair;
+    }
+
+    /// <summary>Un chiffre et son pictogramme : l'essentiel d'un bâtiment sans une phrase.</summary>
+    public struct Picto
+    {
+        public string icone, texte;
+        public Color couleur;
+        public Picto(string icone, string texte, Color couleur) { this.icone = icone; this.texte = texte; this.couleur = couleur; }
+    }
+
+    /// <summary>Grand nombre en abrégé : 2 M, 87 k.</summary>
+    public static string Court(float n)
+    {
+        if (n >= 1000000f) return (n / 1000000f).ToString("0.#").Replace('.', ',') + " M";
+        if (n >= 1000f) return (n / 1000f).ToString("0.#").Replace('.', ',') + " k";
+        return Mathf.RoundToInt(n).ToString();
+    }
+
+    /// <summary>
+    /// Les trois chiffres qui résument un bâtiment sur sa carte : ce qu'il apporte (logés, production, culture,
+    /// attractivité), ses emplois, puis ce qu'il coûte au voisinage (pollution, gêne) ou ce qu'il lui offre.
+    /// </summary>
+    public static List<Picto> Pictos(Amenagement a)
+    {
+        List<Picto> liste = new List<Picto>();
+        Logement l = a as Logement;
+        if (l != null) liste.Add(new Picto("MultiPlayer", l.CapaciteMax.ToString(), UiRuntime.Bleu));
+        Primaire ferme = a as Primaire;
+        if (ferme != null) liste.Add(new Picto("Leaf", "+" + Court(ferme.ProductionMax), UiRuntime.Vert));
+        CompagnieEau eau = a as CompagnieEau;
+        if (eau != null) liste.Add(new Picto("Water", "+" + Court(eau.ProductionMax), UiRuntime.Bleu));
+        CompagnieElectricite elec = a as CompagnieElectricite;
+        if (elec != null) liste.Add(new Picto("Energy", "+" + Court(elec.ProductionMax), UiRuntime.Orange));
+        Culture culture = a as Culture;
+        if (culture != null) liste.Add(new Picto("Book", "+" + culture.NiveauCulture, UiRuntime.Bleu));
+        Tourisme tourisme = a as Tourisme;
+        if (tourisme != null) liste.Add(new Picto("Location", "+" + tourisme.ImpactTourisme, UiRuntime.Orange));
+
+        int emplois = 0;
+        Entreprise e = a as Entreprise;
+        if (ferme != null) emplois = ferme.NbrEmployeMaxAise + ferme.NbrEmployeMaxMoyenne + ferme.NbrEmployeMaxOuvriere;
+        else if (e != null) emplois = e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere;
+        Bureau bureau = a as Bureau;
+        if (bureau != null) emplois = bureau.MaxPlacesDisponible * (Equilibrage.EmploisAisesParPlace + Equilibrage.EmploisMoyensParPlace);
+        if (emplois > 0) liste.Add(new Picto("Hammer", emplois.ToString(), UiRuntime.Gris));
+
+        if (a.Pollution > 0) liste.Add(new Picto("Cloud", "+" + a.Pollution, UiRuntime.Rouge));
+        else if (a.Pollution < 0) liste.Add(new Picto("Cloud", "−" + (-a.Pollution), UiRuntime.Vert));
+        int nuisance = Ville.RayonDeNuisance(a);
+        if (nuisance > 0) liste.Add(new Picto("SmileyUnhappy", nuisance.ToString(), UiRuntime.Rouge));
+        int agrement = Ville.RayonDAgrement(a);
+        if (agrement > 0) liste.Add(new Picto("SmileyHappy", agrement.ToString(), UiRuntime.Vert));
+        if (liste.Count > 3) liste.RemoveRange(3, liste.Count - 3);
+        return liste;
+    }
+
     public static string NomClasse(ClasseSocial c)
     {
         return c == ClasseSocial.aisee ? "aisée" : c == ClasseSocial.moyenne ? "moyenne" : "ouvrière";
