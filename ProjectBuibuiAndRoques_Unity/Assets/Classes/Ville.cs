@@ -382,6 +382,7 @@ namespace ProjectRoquesAndBuiBui
             CalculTrafic();
             CalculVoisinage();
             CalculGentrification();
+            ReglerLaProduction();
             CalculRessourcesConsomme();
             CalculRessourcesProduite();
             CalculPollution();
@@ -399,6 +400,80 @@ namespace ProjectRoquesAndBuiBui
             AnnoncerFinDeMandat();
             populationMax = Math.Max(populationMax, population);
             TenirLHistorique();
+        }
+
+        /// <summary>
+        /// Quand elle est allumée (le jeu l'allume, les tests non), les fermes et les compagnies des eaux suivent
+        /// d'elles-mêmes les besoins de la ville, avec une petite marge : le joueur n'a plus de curseur à tenir.
+        /// </summary>
+        public bool ProductionAutomatique { get; set; }
+
+        void ReglerLaProduction()
+        {
+            if (!ProductionAutomatique) return;
+            float marge = EnDuel ? Equilibrage.MargeDeProductionEnDuel : Equilibrage.MargeDeProduction;
+            float nourriture = (int)(population * Equilibrage.NourritureParHabitant) * marge + 20f;
+            foreach (Amenagement a in amenagements)
+            {
+                Primaire p = a as Primaire;
+                if (p == null || !a.EstConnecte) continue;
+                float voulu = Math.Max(0f, nourriture) / Math.Max(0.3f, Rendement(p));
+                p.NourritureProduite = (int)Math.Max(p.ProductionMin, Math.Min(p.ProductionMax, (float)Math.Ceiling(voulu)));
+                nourriture -= ProductionReelle(p);
+            }
+            // L'eau vient après : l'irrigation des fermes dépend de ce qu'elles récoltent.
+            float eau = population * Equilibrage.EauParHabitant;
+            if (EvenementActif(TypeEvenement.Canicule)) eau *= Equilibrage.EauPendantCanicule;
+            foreach (Amenagement a in amenagements)
+                if (a.EstConnecte) eau += EauConsommeePar(a);
+            eau = eau * marge + 20f;
+            foreach (Amenagement a in amenagements)
+            {
+                CompagnieEau c = a as CompagnieEau;
+                if (c == null || !a.EstConnecte) continue;
+                c.EauProduite = (int)Math.Max(c.ProductionMin, Math.Min(c.ProductionMax, (float)Math.Ceiling(Math.Max(0f, eau))));
+                eau -= c.EauProduite;
+            }
+        }
+
+        /// <summary>
+        /// Refait les comptes du mois en cours sans faire avancer le temps : après un décret, une carte ou un
+        /// changement d'impôt, le joueur voit l'effet tout de suite au lieu d'attendre le mois suivant.
+        /// </summary>
+        public void RafraichirLesComptes()
+        {
+            ReglerLaProduction();
+            CalculRessourcesConsomme();
+            CalculRessourcesProduite();
+            CalculBonheur();
+            CalculRevenu();
+        }
+
+        /// <summary>Vrai quand une carte ou un décret couvre l'eau, l'électricité et la nourriture : aucune pénurie ne compte.</summary>
+        public bool RessourcesGaranties { get { return BonusActif(BonusRessources); } }
+
+        /// <summary>Ce que rapporte chaque impôt ce mois-ci : classe aisée, moyenne, ouvrière, entreprises.</summary>
+        public float[] RecettesDesImpots()
+        {
+            float[] r = new float[4];
+            r[0] = (populationAisee - personneChomageAisee) * Equilibrage.SalaireAisee * coefImpotAisee / 100f * ImpotPendantLaTreve;
+            r[1] = (populationMoyenne - personneChomageMoyenne) * Equilibrage.SalaireMoyenne * coefImpotMoyenne / 100f * ImpotPendantLaTreve;
+            r[2] = (populationOuvriere - personneChomageOuvriere) * Equilibrage.SalaireOuvriere * coefImpotOuvriere / 100f * ImpotPendantLaTreve;
+            bool greve = EvenementActif(TypeEvenement.Greve);
+            float zoneFranche = CarteEnVigueur(TypeCarte.ZoneFranche) ? Equilibrage.RecettesEnZoneFranche : 1f;
+            if (!greve)
+                foreach (Amenagement a in amenagements)
+                {
+                    Batiment b = a as Batiment;
+                    if (b == null || !b.EstConnecte || ALArret(b)) continue;
+                    IEmployable e = b as IEmployable;
+                    if (e != null)
+                        r[3] += (e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere) * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise * Productivite(b) * zoneFranche;
+                    Bureau bureau = b as Bureau;
+                    if (bureau != null)
+                        r[3] += bureau.PlacesOccupees * Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise * Productivite(b) * zoneFranche;
+                }
+            return r;
         }
 
         void Annoncer(string message)

@@ -77,6 +77,7 @@ public partial class InterfaceJeu : MonoBehaviour
         public GameObject prefab;
         public Text prix;
         public Image voile;
+        public GameObject verrou;
     }
 
     /// <summary>Élément de l'interface désigné par un nom, pour que le tutoriel puisse le montrer.</summary>
@@ -178,7 +179,7 @@ public partial class InterfaceJeu : MonoBehaviour
         Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nRevenu du mois : impôts, loyers et ventes, moins l'entretien des bâtiments et le coût des lois.\nLe score compte 1 point par " + Texte.Nombre(Equilibrage.EurosParPointArgent) + " en caisse et 1 point par " + Texte.Nombre(Equilibrage.EurosParPointRevenu) + " de revenu mensuel.");
 
         RectTransform pop = CreerPastille(racine, "Population", 290, 262, "MultiPlayer", UiRuntime.Bleu, out textePopulation, out texteLogements);
-        Infobulle.Ajouter(pop, () => "<b>Population</b>\nDe nouveaux habitants arrivent chaque mois s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %.\nEn dessous de " + Equilibrage.BonheurDepart + " %, ils repartent.\nChômage : " + Texte.Nombre(V.PersonneChomage) + " personnes." + TexteFreins());
+        Infobulle.Ajouter(pop, () => "<b>Population</b>\nDe nouveaux habitants arrivent chaque mois s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %.\nEn dessous de " + Equilibrage.BonheurDepart + " %, ils repartent.\nChômage : " + DetailChomage(V, false) + "." + TexteFreins());
 
         RectTransform bonheur = CreerPastille(racine, "Bonheur", 560, 190, "SmileyHappy", UiRuntime.Vert, out texteBonheur, out inutile);
         jaugeBonheur = CreerJauge(bonheur, UiRuntime.Vert);
@@ -265,6 +266,24 @@ public partial class InterfaceJeu : MonoBehaviour
         return texte;
     }
 
+    /// <summary>Qui est au chômage : par classe, en une ligne (alerte) ou en trois (infobulle).</summary>
+    static string DetailChomage(Ville v, bool enLignes)
+    {
+        string[] noms = { "aisés", "moyens", "ouvriers" };
+        int[] chomeurs = { v.PersonneChomageAisee, v.PersonneChomageMoyenne, v.PersonneChomageOuvriere };
+        int[] population = { v.PopulationAisee, v.PopulationMoyenne, v.PopulationOuvriere };
+        List<string> parts = new List<string>();
+        for (int i = 0; i < 3; i++)
+        {
+            if (chomeurs[i] <= 0 && !enLignes) continue;
+            string taux = population[i] > 0 ? " (" + Texte.Pourcent(100f * chomeurs[i] / population[i]) + ")" : "";
+            parts.Add(enLignes ? "Classe " + (i == 0 ? "aisée" : i == 1 ? "moyenne" : "ouvrière") + " : " + Texte.Nombre(chomeurs[i]) + " sans emploi sur " + Texte.Nombre(population[i]) + taux
+                : Texte.Nombre(chomeurs[i]) + " " + noms[i]);
+        }
+        if (parts.Count == 0) return "personne";
+        return string.Join(enLignes ? "\n" : ", ", parts.ToArray());
+    }
+
     string DetailBonheur()
     {
         string texte = "<b>Bonheur : " + Texte.Pourcent(V.Bonheur) + "</b>";
@@ -290,7 +309,7 @@ public partial class InterfaceJeu : MonoBehaviour
 
     void BasculerPause()
     {
-        if (V.JeuEnPause) gameManager.Play(); else gameManager.Pause();
+        gameManager.BasculerLaPause();
     }
 
     void OuvrirMenuPause()
@@ -364,11 +383,11 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireRessources()
     {
         PetitePastille("Eau", 14, "Water", UiRuntime.Bleu, out texteEau, out jaugeEau,
-            () => "<b>Eau</b>\nProduite : " + Texte.Nombre(V.EauProduite) + "\nConsommée : " + Texte.Nombre(V.EauConsomme) + "\nLes habitants en consomment " + Equilibrage.EauParHabitant + " chacun ; les fermes, les usines et les centrales aussi.");
+            () => "<b>Eau</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.EauProduite) + "\nConsommée : " + Texte.Nombre(V.EauConsomme) + "\nLes habitants en consomment " + Equilibrage.EauParHabitant + " chacun ; les fermes, les usines et les centrales aussi.");
         PetitePastille("Electricite", 290, "Energy", UiRuntime.Orange, out texteEnergie, out jaugeEnergie,
-            () => "<b>Électricité</b>\nProduite : " + Texte.Nombre(V.EnergieProduite) + "\nConsommée : " + Texte.Nombre(V.EnergieConsomme) + "\nVent du mois : " + Texte.Pourcent(100f * V.Vent) + " (les éoliennes donnent entre " + Mathf.Round(Equilibrage.ProductionEolienneMin * 100f) + " et 100 % selon le vent).\nUne centrale a besoin de son personnel pour tourner à plein.");
+            () => "<b>Électricité</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.EnergieProduite) + "\nConsommée : " + Texte.Nombre(V.EnergieConsomme) + "\nVent du mois : " + Texte.Pourcent(100f * V.Vent) + " (les éoliennes donnent entre " + Mathf.Round(Equilibrage.ProductionEolienneMin * 100f) + " et 100 % selon le vent).\nUne centrale a besoin de son personnel pour tourner à plein.");
         PetitePastille("Nourriture", 566, "Leaf", UiRuntime.Vert, out texteNourriture, out jaugeNourriture,
-            () => "<b>Nourriture</b>\nProduite : " + Texte.Nombre(V.NourritureProduite) + "\nConsommée : " + Texte.Nombre(V.NourritureConsomme) + "\nUne ferme récolte moitié moins sans personnel, et moins encore si la ville manque d'eau.");
+            () => "<b>Nourriture</b>  ·  consommée / produite\nProduite : " + Texte.Nombre(V.NourritureProduite) + "\nConsommée : " + Texte.Nombre(V.NourritureConsomme) + "\nUne ferme récolte moitié moins sans personnel, et moins encore si la ville manque d'eau.");
     }
 
     void PetitePastille(string nom, float x, string icone, Color couleur, out Text valeur, out Image jauge, System.Func<string> aide)
@@ -399,11 +418,15 @@ public partial class InterfaceJeu : MonoBehaviour
 
     void RafraichirRessource(Text texte, Image jauge, float produit, float besoin, Color couleur)
     {
-        float couverture = besoin > 0f ? produit / besoin : 1f;
-        bool penurie = couverture < 1f;
-        texte.text = Abrege(produit) + " / " + Abrege(besoin) + (penurie ? "  <color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">" + Texte.Pourcent(100f * couverture) + "</color>" : "");
-        jauge.color = penurie ? UiRuntime.Rouge : couleur;
-        Remplir(jauge, besoin > 0f ? Mathf.Clamp01(couverture) : 0f);
+        // Consommé sur produit : la jauge montre la part de la production déjà prise. Pleine et rouge, c'est la pénurie.
+        bool garanti = V.RessourcesGaranties;
+        bool penurie = besoin > produit && !garanti;
+        float usage = produit > 0f ? besoin / produit : besoin > 0f ? 1f : 0f;
+        texte.text = Abrege(besoin) + " / " + Abrege(produit)
+            + (penurie ? "  <color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">manque " + Abrege(besoin - produit) + "</color>"
+            : garanti && besoin > produit ? "  <color=" + UiRuntime.Hex(UiRuntime.Vert) + ">couvert</color>" : "");
+        jauge.color = penurie ? UiRuntime.Rouge : usage > 0.9f ? UiRuntime.Orange : couleur;
+        Remplir(jauge, Mathf.Clamp01(usage));
     }
 
     #endregion
@@ -422,6 +445,23 @@ public partial class InterfaceJeu : MonoBehaviour
         pile.childForceExpandWidth = false;
         pile.childAlignment = TextAnchor.UpperLeft;
         reperes["Alertes"] = zoneAlertes;
+
+        enteteAlertes = UiRuntime.CreerBouton(zoneAlertes, "Entete", "", 16, () => { alertesRepliees = !alertesRepliees; RafraichirAlertes(); }, UiRuntime.FondLeger);
+        UiRuntime.Hauteur(enteteAlertes, 30);
+        enteteAlertes.GetComponent<RectTransform>().sizeDelta = new Vector2(250, 30);
+        Infobulle.Ajouter(enteteAlertes, "Replie ou déplie la colonne des alertes. Les plus graves sont en haut ; cliquez une alerte pour agir ou aller voir.");
+        puceSuite = UiRuntime.CreerBouton(zoneAlertes, "Suite", "", 16, () => { alertesToutes = !alertesToutes; RafraichirAlertes(); }, UiRuntime.FondLeger);
+        UiRuntime.Hauteur(puceSuite, 30);
+        puceSuite.GetComponent<RectTransform>().sizeDelta = new Vector2(250, 30);
+    }
+
+    const int AlertesMontrees = 5;
+    Button enteteAlertes, puceSuite;
+    bool alertesRepliees, alertesToutes;
+
+    static int Gravite(Color c)
+    {
+        return c == UiRuntime.Rouge ? 0 : c == UiRuntime.Orange ? 1 : 2;
     }
 
     /// <summary>
@@ -452,6 +492,10 @@ public partial class InterfaceJeu : MonoBehaviour
         texteDemande.verticalOverflow = VerticalWrapMode.Overflow;
         texteDemande.raycastTarget = false;
         UiRuntime.Etirer(texteDemande.rectTransform, 16, 10);
+        encartDemande.GetComponent<Image>().raycastTarget = true;
+        Button voirDemande = encartDemande.gameObject.AddComponent<Button>();
+        voirDemande.transition = Selectable.Transition.None;
+        voirDemande.onClick.AddListener(() => { Demande d = V.DemandeEnCours; if (d != null && d.Qui != null && souris != null) souris.AllerVoir(d.Qui.Logement); });
         Infobulle.Ajouter(encartDemande, "Une demande d'un habitant suivi, deux ou trois fois par mandat. Rien d'obligatoire : si vous y répondez dans les temps, sa classe gagne " + Equilibrage.BonheurParDemandeTenue + " points de bonheur pendant " + Equilibrage.MoisDeBonheurParDemande + " mois et votre score " + Equilibrage.PointsParDemande + " points. Sinon elle tombe, sans sanction.");
         encartDemande.gameObject.SetActive(false);
         reperes["Demande"] = encartDemande;
@@ -460,10 +504,11 @@ public partial class InterfaceJeu : MonoBehaviour
     void RafraichirDemande()
     {
         Demande d = V.DemandeEnCours;
-        encartDemande.gameObject.SetActive(d != null);
-        if (d == null) return;
+        bool montree = d != null && panneauOuvert == null;
+        encartDemande.gameObject.SetActive(montree);
+        if (!montree) return;
         int reste = Mathf.Max(0, d.Echeance - V.NumeroTour);
-        texteDemande.text = "<color=" + UiRuntime.Hex(UiRuntime.Bleu) + ">Demande d'un habitant :</color>\n" + d.Texte + "\n<i>encore " + reste + " mois  ·  +" + Equilibrage.PointsParDemande + " points, facultatif</i>";
+        texteDemande.text = "<color=" + UiRuntime.Hex(UiRuntime.Bleu) + ">Demande d'un habitant :</color>\n" + d.Texte + "\n<i>encore " + reste + " mois  ·  +" + Equilibrage.PointsParDemande + " points  ·  clic : voir où</i>";
         encartDemande.sizeDelta = new Vector2(350, texteDemande.preferredHeight + 24f);
         float y = -148f - (encartPlaintes.gameObject.activeSelf ? encartPlaintes.sizeDelta.y + 14f : 0f);
         encartDemande.anchoredPosition = new Vector2(-14, y);
@@ -477,8 +522,9 @@ public partial class InterfaceJeu : MonoBehaviour
         RafraichirDuel();
         RafraichirDemande();
         List<Plaintes.Plainte> liste = Plaintes.Calculer(V, 3);
-        encartPlaintes.gameObject.SetActive(liste.Count > 0);
-        if (liste.Count == 0) return;
+        bool montrees = liste.Count > 0 && panneauOuvert == null;
+        encartPlaintes.gameObject.SetActive(montrees);
+        if (!montrees) return;
         System.Text.StringBuilder sb = new System.Text.StringBuilder();
         sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append(">On se plaint :</color>");
         foreach (Plaintes.Plainte p in liste)
@@ -505,7 +551,7 @@ public partial class InterfaceJeu : MonoBehaviour
         texteDuel.raycastTarget = false;
         UiRuntime.Placer(texteDuel.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -8), new Vector2(322, 200));
         encartDuel.GetComponent<Image>().raycastTarget = true;
-        Infobulle.Ajouter(encartDuel, "<b>Duel</b>\nChaque maire bâtit sa ville de son côté, sur la même graine. Trois choses vous relient :\n"
+        Infobulle.Ajouter(encartDuel, "<b>Duel</b>\nChaque maire bâtit sa ville de son côté, sur la même carte. Trois choses vous relient :\n"
             + "<b>Jalons</b> : le premier à franchir un cap rafle " + Equilibrage.PointsParJalon + " points et le verrouille pour les autres.\n"
             + "<b>Bourse régionale</b> : vos surplus d'eau, d'électricité et de nourriture se vendent aux villes en pénurie, d'autant plus cher que la demande dépasse l'offre (jusqu'à "
             + Equilibrage.TensionMaxDeLaBourse + " fois le prix en ville). Ce qui vous manque est acheté de même, si vous importez.\n"
@@ -595,6 +641,7 @@ public partial class InterfaceJeu : MonoBehaviour
         texteDuel.text = sb.ToString();
         float hauteur = texteDuel.preferredHeight + 62f;
         encartDuel.sizeDelta = new Vector2(346, hauteur);
+        encartDuel.anchoredPosition = new Vector2(14, fiche != null && fiche.gameObject.activeSelf ? fiche.anchoredPosition.y + fiche.rect.height + 12f : 132f);
         texteDuel.rectTransform.sizeDelta = new Vector2(322, hauteur - 60f);
         int votes = 0, presents = 0;
         foreach (JoueurDeDuel j in s.Joueurs) if (j.Present) { presents++; if (j.VeutAccelerer) votes++; }
@@ -626,7 +673,7 @@ public partial class InterfaceJeu : MonoBehaviour
         if (tamponDeBilan == null)
         {
             tamponDeBilan = UiRuntime.CreerPanneau(racine, "TamponDeBilan", new Color(0.97f, 0.94f, 0.86f, 0.92f), 0);
-            UiRuntime.Placer(tamponDeBilan, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-120, -250), new Vector2(560, 96));
+            UiRuntime.Placer(tamponDeBilan, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-40, -300), new Vector2(560, 96));
             tamponDeBilan.localRotation = Quaternion.Euler(0, 0, -5f);
             tamponDeBilan.GetComponent<Image>().raycastTarget = false;
             texteDuTampon = UiRuntime.CreerTexte(tamponDeBilan, "Texte", "", 36, TextAnchor.MiddleCenter, encre);
@@ -661,21 +708,22 @@ public partial class InterfaceJeu : MonoBehaviour
     {
         List<Alerte> liste = new List<Alerte>();
         Ville v = V;
-        int nonRelies = 0;
+        List<Amenagement> nonRelies = new List<Amenagement>();
         foreach (Amenagement a in v.Amenagements)
-            if (a is Batiment && !a.EstConnecte) nonRelies++;
-        if (nonRelies > 0)
-            liste.Add(new Alerte { texte = nonRelies + (nonRelies > 1 ? " bâtiments non reliés" : " bâtiment non relié"), aide = "Un bâtiment doit toucher une route qui rejoint la sortie de la ville, sinon il ne sert à rien. Cliquez pour prendre l'outil Route.", famille = "Routes", couleur = UiRuntime.Rouge });
+            if (a is Batiment && !a.EstConnecte) nonRelies.Add(a);
+        if (nonRelies.Count > 0)
+            liste.Add(new Alerte { texte = nonRelies.Count + (nonRelies.Count > 1 ? " bâtiments non reliés" : " bâtiment non relié") + "  ·  clic : voir", aide = "Un bâtiment doit toucher une route qui rejoint la sortie de la ville, sinon il ne sert à rien.\n<b>Cliquez</b> pour aller le voir" + (nonRelies.Count > 1 ? " (un nouveau clic passe au suivant)" : "") + " : les cases où la route doit passer sont marquées au sol.", couleur = UiRuntime.Rouge, action = () => AllerAuSuivant(nonRelies) });
         if (v.Population > 0)
         {
-            if (v.EauProduite < v.EauConsomme)
+            bool garanti = v.RessourcesGaranties;
+            if (v.EauProduite < v.EauConsomme && !garanti)
                 liste.Add(new Alerte { texte = "Pénurie d'eau", aide = "La ville consomme " + Texte.Nombre(v.EauConsomme) + " d'eau et n'en produit que " + Texte.Nombre(v.EauProduite) + ". Construisez une compagnie des eaux.", famille = "Ressources", couleur = UiRuntime.Rouge });
-            if (v.EnergieProduite < v.EnergieConsomme)
+            if (v.EnergieProduite < v.EnergieConsomme && !garanti)
                 liste.Add(new Alerte { texte = "Pénurie d'électricité", aide = "La ville consomme " + Texte.Nombre(v.EnergieConsomme) + " d'électricité et n'en produit que " + Texte.Nombre(v.EnergieProduite) + ". Construisez des éoliennes ou une centrale.", famille = "Ressources", couleur = UiRuntime.Rouge });
-            if (v.NourritureProduite < v.NourritureConsomme)
+            if (v.NourritureProduite < v.NourritureConsomme && !garanti)
                 liste.Add(new Alerte { texte = "Pénurie de nourriture", aide = "La ville consomme " + Texte.Nombre(v.NourritureConsomme) + " de nourriture et n'en produit que " + Texte.Nombre(v.NourritureProduite) + ". Construisez une ferme.", famille = "Ressources", couleur = UiRuntime.Rouge });
             if (v.PersonneChomage > v.Population * 0.15f)
-                liste.Add(new Alerte { texte = "Chômage élevé : " + Texte.Nombre(v.PersonneChomage), aide = "Trop d'habitants sans emploi : le bonheur baisse. Construisez des usines, des commerces ou des bureaux.", famille = "Emplois", couleur = UiRuntime.Orange });
+                liste.Add(new Alerte { texte = "Chômage : " + DetailChomage(v, false), aide = "<b>Chômage : " + Texte.Nombre(v.PersonneChomage) + " personnes</b>\n" + DetailChomage(v, true) + "\nChaque classe a ses emplois : les fiches du menu Emplois disent qui chaque bâtiment embauche. Sans emploi, une classe est moins heureuse et ne paie pas d'impôt.", famille = "Emplois", couleur = UiRuntime.Orange });
             if (v.Bonheur < Equilibrage.BonheurMinPourArriver)
                 liste.Add(new Alerte { texte = "Habitants mécontents", aide = "Sous " + Equilibrage.BonheurMinPourArriver + " % de bonheur plus personne ne s'installe ; sous " + Equilibrage.BonheurDepart + " % les habitants partent. Cliquez pour voir le détail.", panneau = "Ville", couleur = UiRuntime.Orange });
             if (v.Population >= v.CapaciteLogement)
@@ -693,7 +741,7 @@ public partial class InterfaceJeu : MonoBehaviour
         }
         int aLArret = v.BatimentsALArret;
         if (aLArret > 0)
-            liste.Add(new Alerte { texte = aLArret + (aLArret > 1 ? " bâtiments à l'arrêt" : " bâtiment à l'arrêt"), aide = "<b>Livraisons en retard</b>\nCommerces, usines et fermes vivent de leurs camions, que l'on voit rouler entre la sortie de la ville et leur porte. Quand un camion n'arrive pas (bouchon, détour trop long), le bâtiment s'arrête et ne rapporte plus rien. Élargissez les rues saturées ou ouvrez un autre accès.", panneau = "Journal", couleur = UiRuntime.Rouge });
+            liste.Add(new Alerte { texte = aLArret + (aLArret > 1 ? " bâtiments à l'arrêt" : " bâtiment à l'arrêt") + "  ·  clic : voir", action = () => { List<Amenagement> arretes = new List<Amenagement>(); foreach (Amenagement a in V.Amenagements) if (V.ALArret(a)) arretes.Add(a); AllerAuSuivant(arretes); }, aide = "<b>Livraisons en retard</b>\nCommerces, usines et fermes vivent de leurs camions, que l'on voit rouler entre la sortie de la ville et leur porte. Quand un camion n'arrive pas (bouchon, détour trop long), le bâtiment s'arrête et ne rapporte plus rien. Élargissez les rues saturées ou ouvrez un autre accès.", panneau = "Journal", couleur = UiRuntime.Rouge });
         if (v.CartesProposees.Count > 0)
             liste.Add(new Alerte { texte = "Cartes de l'UE : une à retenir", aide = "<b>Cartes de l'Union européenne</b>\nTrois cartes sont proposées d'après l'état de la ville. Une seule peut être retenue, pour " + v.DureeDuTrimestre + " mois ; l'offre tient jusqu'au prochain bilan. Cliquez pour les voir.", panneau = "Mandat", couleur = UiRuntime.Bleu });
         if (v.DecretDisponible)
@@ -779,6 +827,15 @@ public partial class InterfaceJeu : MonoBehaviour
         return liste;
     }
 
+    int tourDeVisite;
+
+    /// <summary>Amène la caméra sur un des bâtiments d'une liste ; chaque clic passe au suivant.</summary>
+    void AllerAuSuivant(List<Amenagement> liste)
+    {
+        if (liste == null || liste.Count == 0 || souris == null) return;
+        souris.AllerVoir(liste[tourDeVisite++ % liste.Count]);
+    }
+
     void PasserLesRoutesSatureesEnAvenues()
     {
         if (!gameManager.PeutConstruire) { Annoncer("Le jeu est en pause : appuyez sur Lecture (ou Espace) pour construire."); return; }
@@ -792,7 +849,23 @@ public partial class InterfaceJeu : MonoBehaviour
 
     void RafraichirAlertes()
     {
-        List<Alerte> alertes = CalculerAlertes();
+        List<Alerte> toutes = CalculerAlertes();
+        // Les plus graves d'abord ; au-delà de cinq, le reste se déplie à la demande.
+        List<Alerte> alertes = new List<Alerte>();
+        for (int gravite = 0; gravite < 3; gravite++)
+            foreach (Alerte a in toutes) if (Gravite(a.couleur) == gravite) alertes.Add(a);
+        int total = alertes.Count;
+        int graves = 0;
+        foreach (Alerte a in alertes) if (Gravite(a.couleur) == 0) graves++;
+        enteteAlertes.gameObject.SetActive(total > 0);
+        enteteAlertes.GetComponentInChildren<Text>().text = (total > 1 ? total + " alertes" : "1 alerte")
+            + (graves > 0 ? "  <color=" + UiRuntime.Hex(UiRuntime.Rouge) + ">dont " + graves + (graves > 1 ? " graves" : " grave") + "</color>" : "")
+            + (alertesRepliees ? "   · déplier" : "   · replier");
+        if (alertesRepliees) alertes.Clear();
+        else if (!alertesToutes && total > AlertesMontrees) alertes.RemoveRange(AlertesMontrees, total - AlertesMontrees);
+        bool suite = !alertesRepliees && total > AlertesMontrees;
+        puceSuite.gameObject.SetActive(suite);
+        if (suite) puceSuite.GetComponentInChildren<Text>().text = alertesToutes ? "voir moins" : "+ " + (total - AlertesMontrees) + (total - AlertesMontrees > 1 ? " autres alertes" : " autre alerte");
         while (pucesAlerte.Count < alertes.Count)
         {
             Button puce = UiRuntime.CreerBouton(zoneAlertes, "Alerte", "", 18, null, UiRuntime.Fond);
@@ -806,6 +879,7 @@ public partial class InterfaceJeu : MonoBehaviour
             UiRuntime.Placer(i.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(22, 22));
             Infobulle.Ajouter(puce, "");
             pucesAlerte.Add(puce);
+            puceSuite.transform.SetAsLastSibling();
         }
         for (int i = 0; i < pucesAlerte.Count; i++)
         {
@@ -839,7 +913,7 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMenuConstruction()
     {
         RectTransform barre = UiRuntime.CreerPanneau(racine, "Construction", UiRuntime.Fond, 20);
-        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-60, 14), new Vector2(1208, 104));
+        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-60, 14), new Vector2(1124, 104));
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;
@@ -889,14 +963,16 @@ public partial class InterfaceJeu : MonoBehaviour
         fondAmelioration = ameliorer.GetComponent<Image>();
         Infobulle.Ajouter(ameliorer, "<b>Améliorer</b>\nLes bâtiments améliorables sont surlignés en jaune (en gris s'il manque l'argent ou le palier). Cliquez pour améliorer, ou glissez pour améliorer toute une rue. Sur une route, l'outil la passe en avenue.\nLe bâtiment garde sa place : logements ouvriers, maisons moyennes et bureaux montent ainsi en gamme.");
         reperes["Ameliorer"] = ameliorer.GetComponent<RectTransform>();
+        // L'amélioration sur place est retirée du jeu : le bouton reste construit (captures, tutoriel) mais caché.
+        ameliorer.gameObject.SetActive(false);
 
         boutonAnnuler = UiRuntime.CreerBoutonIcone(barre, "Annuler", Icone("Return"), () => souris.AnnulerDernierePose(), UiRuntime.FondLeger, 16);
-        UiRuntime.Placer(boutonAnnuler.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 190, 0), new Vector2(72, 72));
+        UiRuntime.Placer(boutonAnnuler.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 106, 0), new Vector2(72, 72));
         Infobulle.Ajouter(boutonAnnuler, "<b>Annuler la dernière pose</b> (Ctrl + Z)\nLe bâtiment ou le tracé de route disparaît et son prix est rendu en entier. Possible jusqu'à la fin du mois ; ensuite il reste la démolition, qui rend " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix.");
         reperes["Annuler"] = boutonAnnuler.GetComponent<RectTransform>();
 
         Button tampon = UiRuntime.CreerBoutonIcone(barre, "Tampon", Icone("Warning"), () => { FermerPlateau(); souris.ToggleTampon(); }, UiRuntime.FondLeger, 16);
-        UiRuntime.Placer(tampon.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 274, 0), new Vector2(72, 72));
+        UiRuntime.Placer(tampon.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 190, 0), new Vector2(72, 72));
         fondTampon = tampon.GetComponent<Image>();
         Infobulle.Ajouter(tampon, "<b>Tampon « Interdit aux camions »</b>\nCliquez une rue : tout le tronçon, d'un carrefour au suivant, est interdit aux camions de livraison, qui feront le tour (voitures, cars et pompiers passent toujours). Un second clic lève l'interdiction. Gratuit.\nUtile devant les logements et les lieux de culture, le soir, quand les commerces se font livrer. Attention : un bâtiment que plus aucun camion ne peut atteindre finit à l'arrêt.");
         reperes["Tampon"] = tampon.GetComponent<RectTransform>();
@@ -1023,10 +1099,27 @@ public partial class InterfaceJeu : MonoBehaviour
         Text prix = UiRuntime.CreerTexte(c, "Prix", Texte.Nombre(modele.Prix), 18, TextAnchor.MiddleCenter, UiRuntime.Or);
         UiRuntime.Placer(prix.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(160, 26));
 
-        // Voile sombre quand la caisse ne suffit pas
-        RectTransform voile = UiRuntime.CreerPanneau(c, "Voile", new Color(0.30f, 0.26f, 0.20f, 0.50f), 12);
+        // Trop cher : la carte pâlit, le prix passe au rouge. Verrouillé : hachures sombres et une étiquette.
+        RectTransform voile = UiRuntime.CreerPanneau(c, "Voile", new Color(0.97f, 0.94f, 0.86f, 0.62f), 12);
         UiRuntime.Etirer(voile, 0, 0);
         voile.GetComponent<Image>().raycastTarget = false;
+        RectTransform verrou = UiRuntime.CreerPanneau(c, "Verrou", new Color(0.17f, 0.16f, 0.19f, 0.45f), 12);
+        UiRuntime.Etirer(verrou, 0, 0);
+        verrou.GetComponent<Image>().raycastTarget = false;
+        RectTransform hachures = UiRuntime.CreerVide(verrou, "Hachures");
+        UiRuntime.Etirer(hachures, 4, 4);
+        Image trame = hachures.gameObject.AddComponent<Image>();
+        trame.sprite = UiRuntime.Hachures;
+        trame.type = Image.Type.Tiled;
+        trame.color = new Color(0.17f, 0.16f, 0.19f, 0.55f);
+        trame.raycastTarget = false;
+        RectTransform etiquette = UiRuntime.CreerPanneau(verrou, "Etiquette", UiRuntime.FondLeger, 6);
+        UiRuntime.Placer(etiquette, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(140, 30));
+        etiquette.localRotation = Quaternion.Euler(0, 0, -6f);
+        etiquette.GetComponent<Image>().raycastTarget = false;
+        Text motVerrou = UiRuntime.CreerTexte(etiquette, "Texte", "VERROUILLÉ", 15, TextAnchor.MiddleCenter, UiRuntime.Rouge);
+        UiRuntime.Etirer(motVerrou.rectTransform, 2, 0);
+        motVerrou.raycastTarget = false;
 
         GameObject prefab = entree.prefab;
         bouton.onClick.AddListener(() =>
@@ -1040,8 +1133,20 @@ public partial class InterfaceJeu : MonoBehaviour
             Image picto = UiRuntime.CreerIcone(cadre, "Picto", Icone("Map"), UiRuntime.Gris);
             UiRuntime.Etirer(picto.rectTransform, 44, 18);
         }
-        Infobulle.Ajouter(bouton, () => Fiche.Achat(modele));
-        cartes.Add(new Carte { modele = modele, prefab = prefab, prix = prix, voile = voile.GetComponent<Image>() });
+        Infobulle.Ajouter(bouton, () =>
+        {
+            Ville v = V;
+            string avant = "";
+            if (!v.EstDebloque(modele))
+                avant = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>Verrouillé.</b> Se débloque quand la ville atteint " + Texte.Nombre(modele.PopulationRequise) + " habitants (elle en a " + Texte.Nombre(v.Population)
+                    + "). Pour grandir : des logements libres, des emplois, et un bonheur d'au moins " + Equilibrage.BonheurMinPourArriver + " %.</color>\n";
+            else if (v.DejaPose(modele))
+                avant = "<color=" + UiRuntime.Hex(UiRuntime.Orange) + "><b>Déjà construit</b> : un seul par ville.</color>\n";
+            else if (v.Argent < modele.Prix)
+                avant = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>Trop cher pour l'instant</b> : il manque " + Texte.Nombre(modele.Prix - v.Argent) + ".</color>\n";
+            return avant + Fiche.Achat(modele);
+        });
+        cartes.Add(new Carte { modele = modele, prefab = prefab, prix = prix, voile = voile.GetComponent<Image>(), verrou = verrou.gameObject });
         reperes["Carte:" + modele.Nom] = c;
     }
 
@@ -1050,6 +1155,7 @@ public partial class InterfaceJeu : MonoBehaviour
     {
         bool dejaOuvert = familleOuverte == famille;
         FermerPlateau();
+        if (panneauOuvert != null) FermerPanneaux();
         if (dejaOuvert && !forcerOuverture) return;
         RectTransform contenu;
         if (!plateaux.TryGetValue(famille, out contenu)) return;
@@ -1076,7 +1182,8 @@ public partial class InterfaceJeu : MonoBehaviour
             // La mairie et la caserne sont uniques : leur carte se grise une fois posées.
             bool disponible = !v.DejaPose(c.modele);
             bool debloque = v.EstDebloque(c.modele);
-            c.voile.enabled = !payable || !disponible || !debloque;
+            c.voile.enabled = debloque && (!payable || !disponible);
+            c.verrou.SetActive(!debloque);
             // Un bâtiment verrouillé affiche la population qui le débloque à la place de son prix.
             c.prix.text = debloque ? Texte.Nombre(c.modele.Prix) : "à " + Texte.Nombre(c.modele.PopulationRequise) + " hab.";
             c.prix.color = !debloque ? UiRuntime.Gris : payable ? UiRuntime.Or : UiRuntime.Rouge;
@@ -1095,14 +1202,14 @@ public partial class InterfaceJeu : MonoBehaviour
     void RafraichirAideOutil()
     {
         string aide = null;
-        string touche = FindObjectOfType<Manager>().Settings.shortcutKeyRotate.ToString();
+        string touche = Touches.Nom(FindObjectOfType<Manager>().Settings.shortcutKeyRotate);
         switch (souris.OutilActif)
         {
             case MouseRayCast.Outil.Batiment:
                 Amenagement a = souris.AmenagementEnMain;
                 if (a != null) aide = "<b>" + a.Nom.Trim() + "</b>  ·  " + Texte.Nombre(a.Prix)
                     + (a is Logement ? "  ·  voisinage ici : " + (souris.AgrementVise >= 0 ? "+" : "") + souris.AgrementVise.ToString("0") + " (" + Fiche.NomAgrement(souris.AgrementVise) + ")" : "")
-                    + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler   molette ou " + souris.TouchePipette + " : pipette";
+                    + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler   molette ou " + Touches.Nom(souris.TouchePipette) + " : pipette";
                 break;
             case MouseRayCast.Outil.Route:
                 aide = "<b>" + souris.NomVoie + "</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
@@ -1197,10 +1304,13 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMessages()
     {
         bandeauMessage = UiRuntime.CreerPanneau(racine, "Message", UiRuntime.Fond, 16);
-        UiRuntime.Placer(bandeauMessage, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(900, 52));
+        UiRuntime.Placer(bandeauMessage, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-40, -150), new Vector2(780, 52));
+        bandeauMessage.pivot = new Vector2(0.5f, 1f);
         bandeauMessage.GetComponent<Image>().raycastTarget = false;
         texteMessage = UiRuntime.CreerTexte(bandeauMessage, "Text", "", 20, TextAnchor.MiddleCenter, UiRuntime.Rouge);
         texteMessage.font = UiRuntime.PoliceManuscrite;
+        texteMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
+        texteMessage.verticalOverflow = VerticalWrapMode.Overflow;
         UiRuntime.Etirer(texteMessage.rectTransform, 16, 4);
         bandeauMessage.gameObject.SetActive(false);
     }
@@ -1208,11 +1318,17 @@ public partial class InterfaceJeu : MonoBehaviour
     /// <summary>Affiche un message au joueur pendant quelques secondes et le note dans le journal.</summary>
     public void Annoncer(string message)
     {
+        Annoncer(message, false);
+    }
+
+    /// <param name="auJournal">Vrai pour les nouvelles de la ville ; faux pour les rappels et les refus, qui ne font que passer.</param>
+    public void Annoncer(string message, bool auJournal)
+    {
         if (string.IsNullOrEmpty(message)) return;
         // Le même message répété (un clic maintenu, par exemple) n'est affiché qu'une fois.
         if (messagesEnAttente.Contains(message) || (bandeauMessage.gameObject.activeSelf && texteMessage.text == message)) return;
         messagesEnAttente.Enqueue(message);
-        AjouterAuJournal(message);
+        if (auJournal) AjouterAuJournal(message);
     }
 
     void RafraichirMessages()
@@ -1222,7 +1338,11 @@ public partial class InterfaceJeu : MonoBehaviour
         if (!bandeauMessage.gameObject.activeSelf && messagesEnAttente.Count > 0)
         {
             texteMessage.text = messagesEnAttente.Dequeue();
-            bandeauMessage.sizeDelta = new Vector2(Mathf.Clamp(texteMessage.preferredWidth + 80f, 300f, 1500f), 52);
+            float largeur = Mathf.Clamp(texteMessage.preferredWidth + 80f, 300f, 780f);
+            bandeauMessage.sizeDelta = new Vector2(largeur, 52);
+            TextGenerationSettings reglages = texteMessage.GetGenerationSettings(new Vector2(largeur - 32f, 0f));
+            float hauteur = texteMessage.cachedTextGeneratorForLayout.GetPreferredHeight(texteMessage.text, reglages) / texteMessage.pixelsPerUnit;
+            bandeauMessage.sizeDelta = new Vector2(largeur, Mathf.Max(52f, hauteur + 22f));
             // S'il reste des messages, celui-ci passe plus vite.
             finMessage = Time.unscaledTime + (messagesEnAttente.Count > 0 ? 2.5f : DureeMessage);
             bandeauMessage.gameObject.SetActive(true);

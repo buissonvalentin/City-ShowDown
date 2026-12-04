@@ -123,6 +123,34 @@ namespace ProjectRoquesAndBuiBui
             CalculLogements();
         }
 
+        /// <summary>
+        /// Les bâtiments à une seule entrée qui ne donnent sur aucune route se tournent d'eux-mêmes vers celle qui
+        /// les longe, s'il y en a une. Rend ceux qui ont pivoté (leur modèle 3D est à reposer).
+        /// </summary>
+        public System.Collections.Generic.List<Amenagement> TournerVersLaRoute()
+        {
+            var tournes = new System.Collections.Generic.List<Amenagement>();
+            foreach (Amenagement a in amenagements)
+            {
+                if (a is Route || a.Entrees.Length != 1 || PorteSurLaRue(a) != null) continue;
+                UnityEngine.Vector3 depart = a.Rotation;
+                bool trouve = false;
+                for (int quart = 1; quart < 4 && !trouve; quart++)
+                {
+                    a.Rotation = new UnityEngine.Vector3(depart.x, ((a.QuartsDeTour + 1) % 4) * 90f, depart.z);
+                    trouve = PorteSurLaRue(a) != null;
+                }
+                if (trouve) tournes.Add(a);
+                else a.Rotation = depart;
+            }
+            if (tournes.Count > 0)
+            {
+                map.RecalculerConnexions(amenagements);
+                CalculLogements();
+            }
+            return tournes;
+        }
+
         /// <summary>Première case de route devant une entrée du bâtiment (sa porte sur la rue), ou null.</summary>
         public int[] PorteSurLaRue(Amenagement a)
         {

@@ -39,6 +39,18 @@ public static class Affichage
         }
     }
 
+    /// <summary>Qualité graphique, synchronisation verticale et lissage des contours : appliqués au lancement et à chaque changement.</summary>
+    public static void AppliquerLesReglages(Settings reglages)
+    {
+        if (reglages == null) return;
+        int niveau = Mathf.Clamp(reglages.quality, 0, QualitySettings.names.Length - 1);
+        if (QualitySettings.GetQualityLevel() != niveau) QualitySettings.SetQualityLevel(niveau, true);
+        // Le niveau de qualité apporte ses propres valeurs : celles du joueur passent après.
+        QualitySettings.vSyncCount = reglages.vsync != 0 ? 1 : 0;
+        Application.targetFrameRate = reglages.vsync != 0 ? -1 : 144;
+        QualitySettings.antiAliasing = reglages.lissage;
+    }
+
     /// <summary>Passe de l'un à l'autre et enregistre le choix.</summary>
     public static void Basculer()
     {

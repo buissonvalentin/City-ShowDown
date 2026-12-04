@@ -293,6 +293,9 @@ namespace ProjectRoquesAndBuiBui
         public const float PointsParJalon = 300f;
         /// <summary>Durée de la pause tactique, en secondes : un seul joker par maire et par mandat.</summary>
         public const int SecondesDePauseTactique = 20;
+        // Production automatique : marge au-dessus des besoins (en duel, de quoi vendre à la bourse).
+        public const float MargeDeProduction = 1.08f;
+        public const float MargeDeProductionEnDuel = 1.3f;
         public const int JoueursMaxEnDuel = 4;
 
         // ----- Score -----

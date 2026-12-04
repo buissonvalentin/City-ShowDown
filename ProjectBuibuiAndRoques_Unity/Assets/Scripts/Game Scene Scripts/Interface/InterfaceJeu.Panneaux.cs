@@ -123,6 +123,9 @@ public partial class InterfaceJeu
     public void OuvrirPanneau(string nom)
     {
         if (!panneaux.ContainsKey(nom)) return;
+        // Un seul volet à la fois : le plateau de construction se referme, les encarts de droite s'effacent.
+        FermerPlateau();
+        prochainesPlaintes = 0f;
         foreach (KeyValuePair<string, GameObject> p in panneaux) p.Value.SetActive(p.Key == nom);
         panneauOuvert = nom;
         titrePanneau.text = titres[nom];
@@ -135,6 +138,7 @@ public partial class InterfaceJeu
     {
         bool ouvert = panneauOuvert != null || familleOuverte != null;
         panneauOuvert = null;
+        prochainesPlaintes = 0f;
         cadrePanneau.gameObject.SetActive(false);
         FermerPlateau();
         return ouvert;
@@ -147,6 +151,7 @@ public partial class InterfaceJeu
         if (panneauOuvert == null) return;
         List<Action> actions = panneauOuvert == "Ville" ? miseAJourVille : panneauOuvert == "Lois" ? miseAJourLois : panneauOuvert == "Mandat" ? miseAJourBonus : panneauOuvert == "Defis" ? miseAJourDefis : null;
         if (actions != null) foreach (Action a in actions) a();
+        if (panneauOuvert == "Journal") EcrireLeJournal();
     }
 
     Text SousTitre(Transform liste, string texte)
@@ -192,19 +197,19 @@ public partial class InterfaceJeu
         Text aises = Ligne(liste, "Classe aisée", out l);
         Text moyens = Ligne(liste, "Classe moyenne", out l);
         Text ouvriers = Ligne(liste, "Classe ouvrière", out l);
-        Note(liste, "habitants / logements reliés, puis chômeurs");
-        Text chomage = Ligne(liste, "Chômage", out l);
+        Note(liste, "habitants / places de logement  ·  sans emploi dans cette classe");
+        Text chomage = Ligne(liste, "Chômage, toutes classes", out l);
 
-        SousTitre(liste, "Ressources (produit / consommé)");
+        SousTitre(liste, "Ressources (consommé / produit)");
         Text eau = Ligne(liste, "Eau", out l);
         Text energie = Ligne(liste, "Électricité", out l);
         Text nourriture = Ligne(liste, "Nourriture", out l);
 
         SousTitre(liste, "Impôts");
-        Action aise = LigneImpot(liste, "Classe aisée", () => V.CoefImpotAisee, x => V.CoefImpotAisee = x, Equilibrage.SeuilImpotAisee);
-        Action moyen = LigneImpot(liste, "Classe moyenne", () => V.CoefImpotMoyenne, x => V.CoefImpotMoyenne = x, Equilibrage.SeuilImpotMoyenne);
-        Action ouvrier = LigneImpot(liste, "Classe ouvrière", () => V.CoefImpotOuvriere, x => V.CoefImpotOuvriere = x, Equilibrage.SeuilImpotOuvriere);
-        Action entreprise = LigneImpot(liste, "Entreprises", () => V.CoefImpotEntreprise, x => V.CoefImpotEntreprise = x, Equilibrage.SeuilImpotEntreprise);
+        Action aise = LigneImpot(liste, "Classe aisée", () => V.CoefImpotAisee, x => V.CoefImpotAisee = x, Equilibrage.SeuilImpotAisee, 0);
+        Action moyen = LigneImpot(liste, "Classe moyenne", () => V.CoefImpotMoyenne, x => V.CoefImpotMoyenne = x, Equilibrage.SeuilImpotMoyenne, 1);
+        Action ouvrier = LigneImpot(liste, "Classe ouvrière", () => V.CoefImpotOuvriere, x => V.CoefImpotOuvriere = x, Equilibrage.SeuilImpotOuvriere, 2);
+        Action entreprise = LigneImpot(liste, "Entreprises", () => V.CoefImpotEntreprise, x => V.CoefImpotEntreprise = x, Equilibrage.SeuilImpotEntreprise, 3);
         Note(liste, "Au-delà du seuil (en orange), chaque point d'impôt coûte " + Equilibrage.BonheurPerduParPointImpot + " points de bonheur à la classe concernée ; pour les entreprises, il réduit les embauches. En dessous, le bonheur monte un peu.");
 
         SousTitre(liste, "Bonheur : d'où il vient");
@@ -235,14 +240,14 @@ public partial class InterfaceJeu
                 facteurs[i].text = Colore((f.Points < 0 ? "" : "+") + f.Points.ToString("0"), c) + (f.Max > 0 ? Colore("  sur " + f.Max.ToString("0"), UiRuntime.Gris) : "");
             }
             pollution.text = Colore(Texte.Nombre(v.Pollution) + " / 100", v.Pollution >= 40f ? UiRuntime.Rouge : v.Pollution >= 15f ? UiRuntime.Orange : UiRuntime.Vert);
-            aises.text = Texte.Nombre(v.PopulationAisee) + " / " + Texte.Nombre(v.CapaciteLogementAisee) + "   ·   " + Texte.Nombre(v.PersonneChomageAisee);
-            moyens.text = Texte.Nombre(v.PopulationMoyenne) + " / " + Texte.Nombre(v.CapaciteLogementMoyenne) + "   ·   " + Texte.Nombre(v.PersonneChomageMoyenne);
-            ouvriers.text = Texte.Nombre(v.PopulationOuvriere) + " / " + Texte.Nombre(v.CapaciteLogementOuvriere) + "   ·   " + Texte.Nombre(v.PersonneChomageOuvriere);
+            aises.text = Texte.Nombre(v.PopulationAisee) + " / " + Texte.Nombre(v.CapaciteLogementAisee) + "   ·   " + SansEmploi(v.PersonneChomageAisee, v.PopulationAisee);
+            moyens.text = Texte.Nombre(v.PopulationMoyenne) + " / " + Texte.Nombre(v.CapaciteLogementMoyenne) + "   ·   " + SansEmploi(v.PersonneChomageMoyenne, v.PopulationMoyenne);
+            ouvriers.text = Texte.Nombre(v.PopulationOuvriere) + " / " + Texte.Nombre(v.CapaciteLogementOuvriere) + "   ·   " + SansEmploi(v.PersonneChomageOuvriere, v.PopulationOuvriere);
             float taux = v.Population > 0 ? 100f * v.PersonneChomage / v.Population : 0f;
             chomage.text = Colore(Texte.Nombre(v.PersonneChomage) + "  (" + Texte.Pourcent(taux) + ")", taux > 15f ? UiRuntime.Orange : UiRuntime.Clair);
-            eau.text = Colore(Texte.Nombre(v.EauProduite) + " / " + Texte.Nombre(v.EauConsomme), v.EauProduite < v.EauConsomme ? UiRuntime.Rouge : UiRuntime.Vert);
-            energie.text = Colore(Texte.Nombre(v.EnergieProduite) + " / " + Texte.Nombre(v.EnergieConsomme), v.EnergieProduite < v.EnergieConsomme ? UiRuntime.Rouge : UiRuntime.Vert);
-            nourriture.text = Colore(Texte.Nombre(v.NourritureProduite) + " / " + Texte.Nombre(v.NourritureConsomme), v.NourritureProduite < v.NourritureConsomme ? UiRuntime.Rouge : UiRuntime.Vert);
+            eau.text = Colore(Texte.Nombre(v.EauConsomme) + " / " + Texte.Nombre(v.EauProduite), v.EauProduite < v.EauConsomme && !v.RessourcesGaranties ? UiRuntime.Rouge : UiRuntime.Vert);
+            energie.text = Colore(Texte.Nombre(v.EnergieConsomme) + " / " + Texte.Nombre(v.EnergieProduite), v.EnergieProduite < v.EnergieConsomme && !v.RessourcesGaranties ? UiRuntime.Rouge : UiRuntime.Vert);
+            nourriture.text = Colore(Texte.Nombre(v.NourritureConsomme) + " / " + Texte.Nombre(v.NourritureProduite), v.NourritureProduite < v.NourritureConsomme && !v.RessourcesGaranties ? UiRuntime.Rouge : UiRuntime.Vert);
             aise(); moyen(); ouvrier(); entreprise();
             bonheurAise.text = Texte.Pourcent(v.BonheurAisee);
             bonheurMoyen.text = Texte.Pourcent(v.BonheurMoyenne);
@@ -252,18 +257,41 @@ public partial class InterfaceJeu
         });
     }
 
-    /// <summary>Ligne d'impôt avec ses boutons - et + ; renvoie l'action qui met la valeur à jour.</summary>
-    Action LigneImpot(Transform liste, string libelle, Func<float> lire, Action<float> ecrire, float seuil)
+    static string SansEmploi(int chomeurs, int population)
+    {
+        if (population <= 0) return Colore("—", UiRuntime.Gris);
+        float taux = 100f * chomeurs / population;
+        return Colore(Texte.Nombre(chomeurs) + " sans emploi (" + Texte.Pourcent(taux) + ")", taux > 15f ? UiRuntime.Orange : UiRuntime.Gris);
+    }
+
+    /// <summary>
+    /// Ligne d'impôt avec ses boutons - et +, et dessous ce que cet impôt rapporte ce mois-ci ;
+    /// renvoie l'action qui met la ligne à jour.
+    /// </summary>
+    Action LigneImpot(Transform liste, string libelle, Func<float> lire, Action<float> ecrire, float seuil, int rang)
     {
         RectTransform ligne;
         Text valeur = Ligne(liste, libelle, out ligne);
-        valeur.rectTransform.offsetMax = new Vector2(-104, 0);
-        Button moins = UiRuntime.CreerBouton(ligne, "Moins", "-", 22, () => ecrire(lire() - 1f), UiRuntime.Accent);
-        UiRuntime.Placer(moins.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-52, 0), new Vector2(40, 30));
-        Button plus = UiRuntime.CreerBouton(ligne, "Plus", "+", 22, () => ecrire(lire() + 1f), UiRuntime.Accent);
-        UiRuntime.Placer(plus.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(40, 30));
+        UiRuntime.Hauteur(ligne, 60);
+        Text nom = ligne.Find("Libelle").GetComponent<Text>();
+        nom.alignment = TextAnchor.UpperLeft;
+        nom.rectTransform.offsetMax = new Vector2(-14, -7);
+        valeur.alignment = TextAnchor.UpperRight;
+        valeur.rectTransform.offsetMax = new Vector2(-104, -7);
+        Text recette = UiRuntime.CreerTexte(ligne, "Recette", "", 16, TextAnchor.LowerLeft, UiRuntime.Gris);
+        UiRuntime.Etirer(recette.rectTransform, 14, 0);
+        recette.rectTransform.offsetMin = new Vector2(14, 7);
+        // Le changement se voit tout de suite dans les comptes, sans attendre la fin du mois.
+        Button moins = UiRuntime.CreerBouton(ligne, "Moins", "-", 22, () => { ecrire(lire() - 1f); V.RafraichirLesComptes(); RafraichirPanneau(); }, UiRuntime.Accent);
+        UiRuntime.Placer(moins.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-52, 0), new Vector2(40, 34));
+        Button plus = UiRuntime.CreerBouton(ligne, "Plus", "+", 22, () => { ecrire(lire() + 1f); V.RafraichirLesComptes(); RafraichirPanneau(); }, UiRuntime.Accent);
+        UiRuntime.Placer(plus.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(40, 34));
         reperes["Impot:" + libelle] = ligne;
-        return () => valeur.text = Colore(Texte.Pourcent(lire()), lire() > seuil ? UiRuntime.Orange : UiRuntime.Clair) + Colore("   seuil " + seuil + " %", UiRuntime.Gris);
+        return () =>
+        {
+            valeur.text = Colore(Texte.Pourcent(lire()), lire() > seuil ? UiRuntime.Orange : UiRuntime.Clair) + Colore("   seuil " + seuil + " %", UiRuntime.Gris);
+            recette.text = "rapporte " + Colore("+" + Texte.Nombre(V.RecettesDesImpots()[rang]), UiRuntime.Or) + " par mois";
+        };
     }
 
     /// <summary>Bloc d'une liste : un titre, une description et un bouton d'action, dont la hauteur suit le texte.</summary>
@@ -498,12 +526,60 @@ public partial class InterfaceJeu
         }
     }
 
+    struct Nouvelle
+    {
+        public int mois;
+        public string texte;
+    }
+
+    readonly List<Nouvelle> journal = new List<Nouvelle>();
+    bool journalAJour;
+
+    /// <summary>Le journal ne garde que les nouvelles de la ville, rangées par mois, les plus récentes en haut.</summary>
     void AjouterAuJournal(string message)
     {
-        if (listeJournal == null) return;
-        Text ligne = UiRuntime.CreerTexte(listeJournal, "Entree", Colore("Mois " + (V.NumeroTour + 1) + "   ", UiRuntime.AccentClair) + message, 17, TextAnchor.UpperLeft, UiRuntime.Clair);
-        ligne.transform.SetAsFirstSibling();
-        if (listeJournal.childCount > 40) Destroy(listeJournal.GetChild(listeJournal.childCount - 1).gameObject);
+        int mois = V.NumeroTour + 1;
+        // Une même nouvelle répétée dans le mois n'est notée qu'une fois.
+        for (int i = journal.Count - 1; i >= 0 && journal[i].mois == mois; i--)
+            if (journal[i].texte == message) return;
+        journal.Add(new Nouvelle { mois = mois, texte = message });
+        if (journal.Count > 120) journal.RemoveAt(0);
+        journalAJour = false;
+    }
+
+    void EcrireLeJournal()
+    {
+        if (journalAJour || listeJournal == null) return;
+        journalAJour = true;
+        for (int i = listeJournal.childCount - 1; i >= 0; i--) Destroy(listeJournal.GetChild(i).gameObject);
+        if (journal.Count == 0)
+        {
+            Note(listeJournal, "Rien à signaler pour l'instant. Les événements de la ville s'inscriront ici, mois par mois.");
+            return;
+        }
+        int k = journal.Count - 1;
+        while (k >= 0)
+        {
+            int mois = journal[k].mois;
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            int debut = k;
+            while (debut >= 0 && journal[debut].mois == mois) debut--;
+            for (int i = debut + 1; i <= k; i++)
+            {
+                if (sb.Length > 0) sb.Append("\n");
+                string t = journal[i].texte;
+                // Le premier mot avant le tiret ou les deux-points sert de titre : on le met en gras.
+                int coupe = t.IndexOf(" — ");
+                if (coupe < 0 || coupe > 40) coupe = t.IndexOf(" : ");
+                if (coupe > 0 && coupe <= 40) t = "<b>" + t.Substring(0, coupe) + "</b>" + t.Substring(coupe);
+                sb.Append("·  ").Append(t);
+            }
+            SousTitre(listeJournal, "Mois " + mois);
+            Text bloc = UiRuntime.CreerTexte(listeJournal, "Nouvelles", sb.ToString(), 17, TextAnchor.UpperLeft, UiRuntime.Clair);
+            bloc.lineSpacing = 1.15f;
+            bloc.verticalOverflow = VerticalWrapMode.Overflow;
+            k = debut;
+        }
     }
 
     #endregion
@@ -552,7 +628,7 @@ public partial class InterfaceJeu
 
         Button tourner = UiRuntime.CreerBouton(fiche, "Tourner", "Tourner d'un quart de tour", 15, () => souris.TournerSelection());
         UiRuntime.Hauteur(tourner, 32);
-        Infobulle.Ajouter(tourner, () => "Fait pivoter le bâtiment sur place : son entrée change de côté (touche " + FindObjectOfType<Manager>().Settings.shortcutKeyRotate + "). Les cases marquées au sol sont celles où la route doit passer.");
+        Infobulle.Ajouter(tourner, () => "Fait pivoter le bâtiment sur place : son entrée change de côté (touche " + Touches.Nom(FindObjectOfType<Manager>().Settings.shortcutKeyRotate) + "). Les cases marquées au sol sont celles où la route doit passer.");
         Button deplacer = UiRuntime.CreerBouton(fiche, "Deplacer", "Déplacer", 15, () => souris.DeplacerSelection());
         texteDeplacer = deplacer.GetComponentInChildren<Text>();
         UiRuntime.Hauteur(deplacer, 32);
@@ -663,7 +739,9 @@ public partial class InterfaceJeu
         texteDemolir.text = "Démolir  ·  +" + Texte.Nombre(V.ValeurDeReprise(amenagementFiche));
         texteDeplacer.text = "Déplacer  ·  −" + Texte.Nombre(V.CoutDeDeplacement(amenagementFiche));
         Amenagement suivant = V.AmeliorationPossible(amenagementFiche);
-        boutonAmeliorer.gameObject.SetActive(suivant != null);
+        // L'amélioration sur place est retirée du jeu.
+        suivant = null;
+        boutonAmeliorer.gameObject.SetActive(false);
         if (suivant != null)
         {
             boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer : " + suivant.Nom.Trim() + " · " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
@@ -779,9 +857,9 @@ public partial class InterfaceJeu
 
         Button menu = UiRuntime.CreerBouton(boite, "Menu", "Retour au menu", 21, RetourAuMenu);
         UiRuntime.Placer(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-400, 20), new Vector2(340, 50));
-        finRejouer = UiRuntime.CreerBouton(boite, "Rejouer", "Rejouer cette graine", 21, RejouerLaGraine, UiRuntime.FondSurvol);
+        finRejouer = UiRuntime.CreerBouton(boite, "Rejouer", "Rejouer cette carte", 21, RejouerLaGraine, UiRuntime.FondSurvol);
         UiRuntime.Placer(finRejouer.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(400, 50));
-        Infobulle.Ajouter(finRejouer, "<b>Rejouer cette graine</b>\nMême mode, même carte, mêmes événements, mêmes Prix du Jury. À la fin, les courbes de cette partie-ci seront tracées au crayon sous les nouvelles.");
+        Infobulle.Ajouter(finRejouer, "<b>Rejouer cette carte</b>\nMême mode, même carte, mêmes événements, mêmes Prix du Jury. À la fin, les courbes de cette partie-ci seront tracées au crayon sous les nouvelles.");
         Button voir = UiRuntime.CreerBouton(boite, "Voir", "Admirer la ville", 21, () => ecranFin.gameObject.SetActive(false), UiRuntime.FondSurvol);
         UiRuntime.Placer(voir.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(400, 20), new Vector2(340, 50));
         ecranFin.gameObject.SetActive(false);
@@ -864,7 +942,7 @@ public partial class InterfaceJeu
         Ville v = V;
         Gazette g = v.RedigerLaGazette();
         finTitre.text = g.Date + "  ·  " + config.Nom;
-        finGraine.text = config.AUneLimiteDeTemps ? "graine n° " + v.Options.Graine : "";
+        finGraine.text = "";
         finDetail.text = "<b>" + g.Manchette + "</b>";
         finChapeau.text = g.Chapeau;
         finBreves.text = string.Join("\n<size=7> </size>\n", g.Breves.ToArray());
@@ -897,8 +975,8 @@ public partial class InterfaceJeu
             finCourbes[k].texture = TracerCourbe(actuelles[k], fantomes[k], encres[k]);
         }
         legendeFantome.text = !config.AUneLimiteDeTemps ? ""
-            : precedent != null ? "Au crayon, en pointillés : votre tentative précédente sur cette graine (" + Texte.Nombre(precedent.Score) + " points)."
-            : "Première partie sur cette graine : rejouez-la pour comparer vos courbes, mois par mois.";
+            : precedent != null ? "Au crayon, en pointillés : votre tentative précédente sur cette carte (" + Texte.Nombre(precedent.Score) + " points)."
+            : "Première partie sur cette carte : rejouez-la pour comparer vos courbes, mois par mois.";
         finRejouer.gameObject.SetActive(config.AUneLimiteDeTemps);
         // En duel, le classement des maires prend la place des courbes.
         bool duel = PartieDuel.Lancee && PartieDuel.Session != null;

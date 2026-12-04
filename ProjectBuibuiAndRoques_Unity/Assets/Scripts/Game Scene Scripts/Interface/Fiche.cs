@@ -279,10 +279,7 @@ public static class Fiche
         List<Reglage> liste = new List<Reglage>();
         Commercant com = a as Commercant;
         if (com != null) liste.Add(new Reglage { Libelle = "Prix de vente", Min = 0, Max = 100, Entier = true, Lire = () => com.PrixVente, Ecrire = v => com.PrixVente = v });
-        CompagnieEau eau = a as CompagnieEau;
-        if (eau != null) liste.Add(new Reglage { Libelle = "Production d'eau", Min = eau.ProductionMin, Max = eau.ProductionMax, Lire = () => eau.EauProduite, Ecrire = v => eau.EauProduite = (int)v });
-        Primaire p = a as Primaire;
-        if (p != null) liste.Add(new Reglage { Libelle = "Production de nourriture", Min = p.ProductionMin, Max = p.ProductionMax, Lire = () => p.NourritureProduite, Ecrire = v => p.NourritureProduite = (int)v });
+        // L'eau et la nourriture suivent d'elles-mêmes les besoins de la ville (Ville.ProductionAutomatique).
         CompagnieTransport tr = a as CompagnieTransport;
         if (tr != null)
         {

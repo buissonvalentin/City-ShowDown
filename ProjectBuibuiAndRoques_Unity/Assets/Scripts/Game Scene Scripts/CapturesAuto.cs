@@ -82,7 +82,7 @@ public class CapturesAuto : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.5f);
         yield return Capturer("01b-parametres");
         SettingsBox reglages = FindObjectOfType<SettingsBox>();
-        if (reglages != null) reglages.returnButton.onClick.Invoke();
+        if (reglages != null) reglages.Retour();
         yield return new WaitForSecondsRealtime(0.3f);
         bool revenu = menu.transform.Find("BoxMainMenu").gameObject.activeInHierarchy && FindObjectOfType<SettingsBox>() == null;
         File.WriteAllText(Path.Combine(dossier, "parametres.txt"), revenu ? "retour au menu : oui" : "retour au menu : NON");

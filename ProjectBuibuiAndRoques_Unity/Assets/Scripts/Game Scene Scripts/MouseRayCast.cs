@@ -25,7 +25,7 @@ public class MouseRayCast : MonoBehaviour {
     public float Zoomsensitivity = 10f;
 
     // ----- Couleurs des dalles d'aide -----
-    static readonly Color CouleurLibre = new Color(0.35f, 0.85f, 0.45f, 0.45f);
+    static readonly Color CouleurLibre = new Color(0.80f, 0.92f, 0.80f, 0.40f);
     static readonly Color CouleurBloquee = new Color(0.95f, 0.30f, 0.30f, 0.55f);
     static readonly Color CouleurTrace = new Color(0.40f, 0.72f, 1f, 0.55f);
     static readonly Color CouleurDejaRoute = new Color(1f, 1f, 1f, 0.22f);
@@ -46,8 +46,8 @@ public class MouseRayCast : MonoBehaviour {
     GameObject modeleChoisi;
     string nomVoie = "Route";
     readonly List<DalleAuSol> dallesZones = new List<DalleAuSol>();
-    static readonly Color CouleurNuisance = new Color(0.92f, 0.25f, 0.20f, 0.16f);
-    static readonly Color CouleurAgrement = new Color(0.30f, 0.80f, 0.40f, 0.16f);
+    static readonly Color CouleurNuisance = new Color(0.92f, 0.25f, 0.20f, 0.30f);
+    static readonly Color CouleurAgrement = new Color(0.30f, 0.80f, 0.40f, 0.30f);
 
     /// <summary>Agrément de l'emplacement visé, quand on tient un logement.</summary>
     public float AgrementVise { get; private set; }
@@ -118,6 +118,18 @@ public class MouseRayCast : MonoBehaviour {
         Vector3 sortie = Placement.CentreCase(Ville.SortieX, Ville.SortieY, 0f);
         transform.position = new Vector3(sortie.x + 150f, 110f, sortie.z);
         transform.rotation = Quaternion.Euler(52f, 270f, 0f);
+    }
+
+    /// <summary>Amène la caméra au-dessus d'un bâtiment, sans changer son angle ni sa hauteur, et le sélectionne.</summary>
+    public void AllerVoir(Amenagement a)
+    {
+        if (a == null) return;
+        Vector3 cible = Placement.CentreEmprise(a, 0f);
+        Vector3 regard = transform.forward;
+        float recul = transform.position.y / Mathf.Max(0.2f, -regard.y);
+        Vector3 p = cible - regard * recul;
+        transform.position = new Vector3(p.x, transform.position.y, p.z);
+        Selectionner(a);
     }
 
     public void UpdateSettings()
@@ -306,8 +318,8 @@ public class MouseRayCast : MonoBehaviour {
     }
 
     readonly List<DalleAuSol> dallesEntrees = new List<DalleAuSol>();
-    static readonly Color CouleurEntreeDesservie = new Color(0.20f, 0.75f, 0.35f, 0.85f);
-    static readonly Color CouleurEntreeSansRoute = new Color(1.00f, 0.62f, 0.10f, 0.85f);
+    static readonly Color CouleurEntreeDesservie = new Color(0.05f, 0.95f, 0.25f, 1f);
+    static readonly Color CouleurEntreeSansRoute = new Color(1.00f, 0.45f, 0.05f, 1f);
     Vector2Int caseDeLOrientation = new Vector2Int(-999, -999);
 
     /// <summary>
@@ -832,6 +844,14 @@ public class MouseRayCast : MonoBehaviour {
             go.GetComponent<AmenagementPrefab>().Amenagement = route;
             Placement.Poser(go, route);
         }
+        // Une route vient de passer : les bâtiments qui lui tournaient le dos se tournent vers elle.
+        List<Amenagement> tournes = posees.Count > 0 ? ville.TournerVersLaRoute() : new List<Amenagement>();
+        foreach (Amenagement a in tournes)
+        {
+            AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
+            if (lien != null) Placement.Poser(lien.gameObject, a);
+        }
+        if (tournes.Count > 0) gameManager.Notifier(tournes.Count > 1 ? tournes.Count + " bâtiments se sont tournés vers la nouvelle route." : "« " + tournes[0].Nom.Trim() + " » s'est tourné vers la nouvelle route.");
         return posees.Count;
     }
 
@@ -1067,13 +1087,13 @@ public class MouseRayCast : MonoBehaviour {
         if (MenuPauseOuvert) return;
         if (Input.GetKeyDown(settings.shortcutKeyDelete)) ToggleDestroyMode();
         GererPipette();
-        if (Input.GetKeyDown(KeyCode.Z) && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))) AnnulerDernierePose();
+        if (Input.GetKeyDown(Touches.PourLettre('Z')) && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))) AnnulerDernierePose();
         if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) gameManager.Vitesse = 1f;
         if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) gameManager.Vitesse = 2f;
         if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) gameManager.Vitesse = 3f;
         if (Input.GetKeyDown(KeyCode.Space))
         {
-            if (ville.JeuEnPause) gameManager.Play(); else gameManager.Pause();
+            gameManager.BasculerLaPause();
         }
     }
 

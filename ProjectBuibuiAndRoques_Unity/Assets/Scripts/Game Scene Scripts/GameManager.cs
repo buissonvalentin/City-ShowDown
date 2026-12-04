@@ -63,6 +63,7 @@ public class GameManager : MonoBehaviour {
         gameObject.AddComponent<Ambiance>();
         gameObject.AddComponent<Relief3D>();
         gameObject.AddComponent<TraficDuDecor>();
+        gameObject.AddComponent<DecorAuSol>();
         gameObject.AddComponent<Tutoriel>();
     }
 
@@ -74,7 +75,7 @@ public class GameManager : MonoBehaviour {
         if (PartieDuel.Lancee)
         {
             // En duel, personne n'attend personne : le chrono part pour tous au signal de l'hôte.
-            consigne = "Duel : " + PartieDuel.Session.NombreDePresents + " maires sur la même graine. Le chrono est lancé pour tous.";
+            consigne = "Duel : " + PartieDuel.Session.NombreDePresents + " maires sur la même carte. Le chrono est lancé pour tous.";
             ville.Play();
         }
         Notifier(consigne);
@@ -82,10 +83,11 @@ public class GameManager : MonoBehaviour {
 
     void Installer(Ville v)
     {
-        if (ville != null) ville.Actualite -= Notifier;
+        if (ville != null) ville.Actualite -= Chroniquer;
         ville = v;
         VilleActive = v;
-        ville.Actualite += Notifier;
+        ville.ProductionAutomatique = true;
+        ville.Actualite += Chroniquer;
         RelierLaRouteDeSortie();
         tempsRestant = ville.TempsRestant;
         tempsEcoule = 0;
@@ -181,15 +183,39 @@ public class GameManager : MonoBehaviour {
         get { return Mathf.Clamp01(tempsDepuisDernierTour / Equilibrage.DureeTourSecondes); }
     }
 
+    /// <summary>Message de passage (un refus, un rappel) : affiché quelques secondes, sans entrer au journal.</summary>
     public void Notifier(string message)
     {
         if (hud != null) hud.Annoncer(message);
+    }
+
+    /// <summary>Nouvelle de la ville : affichée et consignée au journal.</summary>
+    void Chroniquer(string message)
+    {
+        if (hud != null) hud.Annoncer(message, true);
     }
 
     public void Pause()
     {
         if (PartieDuel.Lancee && !PartieTerminee) return;
         ville.Pause();
+    }
+
+    /// <summary>
+    /// Le bouton Lecture / Pause et la barre d'espace. En duel il n'y a pas de pause libre : le même geste
+    /// joue la pause tactique du maire (une par mandat), ou explique pourquoi elle n'est plus disponible.
+    /// </summary>
+    public void BasculerLaPause()
+    {
+        if (PartieDuel.Lancee && !PartieTerminee)
+        {
+            SessionDuel s = PartieDuel.Session;
+            if (PartieDuel.EnPauseTactique) Notifier("Pause tactique en cours : encore " + PartieDuel.SecondesDePause + " secondes.");
+            else if (s != null && s.Moi != null && !s.Moi.JokerUtilise && s.Phase == PhaseDeDuel.EnJeu) s.DemanderLaPause();
+            else Notifier("En duel, chaque maire n'a qu'une pause de " + Equilibrage.SecondesDePauseTactique + " secondes par mandat : la vôtre est déjà jouée.");
+            return;
+        }
+        if (ville.JeuEnPause) Play(); else Pause();
     }
 
     public void Play()
@@ -231,6 +257,6 @@ public class GameManager : MonoBehaviour {
     void OnDestroy()
     {
         Time.timeScale = 1f;
-        if (ville != null) ville.Actualite -= Notifier;
+        if (ville != null) ville.Actualite -= Chroniquer;
     }
 }

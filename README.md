@@ -27,7 +27,11 @@ Pour changer un prix, une capacité ou un coût : `Catalogue.cs`. Pour changer u
 
 ## Règles en bref
 
-- **Modes solo** : contre-la-montre (30 min, 15 M), sprint (10 min), austérité (30 min, 6 M), bac à sable (sans chrono ni score). Un record est gardé par mode.
+- **Modes solo** : contre-la-montre (30 min, 15 M), marathon (1 h, 15 M), sprint (10 min), austérité (30 min, 6 M), bac à sable (sans chrono ni score). Un record est gardé par mode. Le multijoueur s'ouvre depuis le bouton « Multijoueur » du menu (30 min, 1 h ou 10 min).
+- **Production automatique** (`Ville.ProductionAutomatique`, `Ville.ReglerLaProduction`) : en jeu, les fermes et les stations d'eau suivent seules les besoins (marge `Equilibrage.MargeDeProduction`, plus large en duel pour laisser de quoi vendre) ; il n'y a plus de curseur de production à surveiller. Les tests de simulation gardent le réglage manuel par défaut.
+- **Effets immédiats** : un décret, une carte de l'UE ou un taux d'impôt modifié recalculent aussitôt les comptes (`Ville.RafraichirLesComptes`) ; le panneau Ville affiche ce que chaque impôt rapporte (`Ville.RecettesDesImpots`).
+- **Clavier** : les touches sont des positions physiques (`m_UsePhysicalKeys`), donc ZQSD sur un AZERTY et WASD sur un QWERTY sans réglage ; `Touches.Nom` affiche la lettre réellement gravée. Elles se changent dans les paramètres, avec le lissage des contours, la synchronisation verticale et la qualité (`Affichage.AppliquerLesReglages`).
+- **Journal et alertes** : seules les nouvelles de la ville entrent au journal (`GameManager.Chroniquer`), regroupées par mois et sans doublon ; les refus et rappels ne font que passer (`Notifier`). Les alertes sont triées par gravité, cinq au plus, repliables.
 - **Score** : 1 point par habitant, 1 point par 20 000 en caisse, 1 point par 2 000 de revenu mensuel, 40 points par point de bonheur (à plein à partir de 2 000 habitants), 600 points par défi.
 - **Défis** : 1 000, 4 000 et 8 000 habitants, plein emploi, ville heureuse, trésor public, capitale culturelle, destination touristique, autosuffisance.
 - **Lois** : onze lois, chacune avec un effet et une contrepartie.

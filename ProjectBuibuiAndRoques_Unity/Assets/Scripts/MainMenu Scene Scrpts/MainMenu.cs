@@ -44,12 +44,8 @@ public class MainMenu : MonoBehaviour {
 
         partieMulti.onClick.AddListener(() =>
         {
-            // Le multijoueur est à réécrire : l'ancien matchmaking ne peut plus se connecter.
-            if (!FindObjectOfType<ServerManager>().Connect())
-            {
-                LogBox journal = FindObjectOfType<LogBox>();
-                if (journal != null) journal.WriteLog("Le multijoueur n'est pas encore disponible.");
-            }
+            // Le multijoueur, c'est le duel : deux à quatre maires, chacun sa ville, par code de salon.
+            SalonDuelBox.Ouvrir(transform, boxGameMode.gameObject);
         });
 
         charger.onClick.AddListener(() =>
@@ -67,7 +63,7 @@ public class MainMenu : MonoBehaviour {
         quitter.onClick.AddListener(() =>
         {
             string titre = "Attention";
-            string content = "Voulez vous vraiment quitter le jeu ?";
+            string content = "Voulez-vous vraiment quitter le jeu ?";
             FindObjectOfType<MainMenu>().transform.Find("Prompt").GetComponent<PromptWindow>().OpenPrompt(LeaveGame, () => { }, titre, content);
 
         });

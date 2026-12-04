@@ -294,6 +294,7 @@ namespace ProjectRoquesAndBuiBui
                         + (greve ? ", la grève est levée" : "") + ". L'impôt sur le revenu rapporte " + Math.Round(Equilibrage.ImpotCedePourLaTreve * 100f) + " % de moins d'ici là.");
                     break;
             }
+            RafraichirLesComptes();
             return true;
         }
 
@@ -421,6 +422,7 @@ namespace ProjectRoquesAndBuiBui
             moisDeCarte = Math.Max(1, DureeDuTrimestre);
             cartesRetenues.Add(type);
             Annoncer("Carte de l'UE retenue : « " + choisie.Nom + " », pour " + moisDeCarte + " mois. " + choisie.Effet);
+            RafraichirLesComptes();
             return true;
         }
 

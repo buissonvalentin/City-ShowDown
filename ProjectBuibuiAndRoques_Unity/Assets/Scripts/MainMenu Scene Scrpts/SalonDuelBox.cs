@@ -56,7 +56,7 @@ public class SalonDuelBox : MonoBehaviour
         UiRuntime.Placer(racine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -50), new Vector2(900, 640));
         panneau = UiRuntime.CreerPanneau(racine, "Fond", UiRuntime.FondSombre);
         UiRuntime.Etirer(panneau, 0, 0);
-        Text titre = UiRuntime.CreerTexte(panneau, "Titre", "Duel : deux à quatre maires sur la même graine", 30, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        Text titre = UiRuntime.CreerTexte(panneau, "Titre", "Multijoueur : deux à quatre maires sur la même carte", 30, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Placer(titre.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(860, 50));
         message = UiRuntime.CreerTexte(panneau, "Message", "", 19, TextAnchor.MiddleCenter, UiRuntime.Rouge);
         UiRuntime.Placer(message.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(840, 52));
@@ -93,11 +93,11 @@ public class SalonDuelBox : MonoBehaviour
         UiRuntime.Placer(listeJoueurs.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -196), new Vector2(560, 170));
         texteMode = UiRuntime.CreerTexte(salon, "Mode", "", 20, TextAnchor.MiddleCenter, UiRuntime.Gris);
         UiRuntime.Placer(texteMode.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-140, -384), new Vector2(520, 46));
-        changerDeMode = UiRuntime.CreerBouton(salon, "ChangerDeMode", "Changer de mode", 20, () =>
+        changerDeMode = UiRuntime.CreerBouton(salon, "ChangerDeMode", "Changer la durée", 20, () =>
         {
             SessionDuel s = PartieDuel.Session;
             if (s == null) return;
-            s.ChoisirLeMode(s.Mode == ModeDeJeu.ContreLaMontre ? ModeDeJeu.Sprint : s.Mode == ModeDeJeu.Sprint ? ModeDeJeu.Austerite : ModeDeJeu.ContreLaMontre);
+            s.ChoisirLeMode(s.Mode == ModeDeJeu.ContreLaMontre ? ModeDeJeu.Marathon : s.Mode == ModeDeJeu.Marathon ? ModeDeJeu.Sprint : ModeDeJeu.ContreLaMontre);
         }, UiRuntime.FondSurvol);
         UiRuntime.Placer(changerDeMode.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(270, -384), new Vector2(240, 46));
         lancer = UiRuntime.CreerBouton(salon, "Lancer", "Lancer la partie", 24, () =>
@@ -176,7 +176,7 @@ public class SalonDuelBox : MonoBehaviour
         for (int vide = s.Joueurs.Count; vide < Equilibrage.JoueursMaxEnDuel; vide++) sb.Append("\n<color=#00000055>•  place libre</color>");
         listeJoueurs.text = sb.ToString();
         ConfigPartie config = ConfigPartie.Pour(s.Mode);
-        texteMode.text = "Mode : <b>" + config.Nom + "</b>  ·  " + (config.DureeSecondes / 60) + " minutes";
+        texteMode.text = "Durée : <b>" + (config.DureeSecondes >= 3600 ? "1 heure" : (config.DureeSecondes / 60) + " minutes") + "</b>  ·  " + config.Nom;
         changerDeMode.gameObject.SetActive(s.EstHote);
         lancer.gameObject.SetActive(s.EstHote);
         lancer.interactable = s.Joueurs.Count >= 2;

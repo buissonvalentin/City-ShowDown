@@ -19,9 +19,9 @@ namespace CityShowdown.Tests
         }
 
         [Test]
-        public void LesQuatreModesSontProposes()
+        public void LesCinqModesSontProposes()
         {
-            Assert.AreEqual(4, ConfigPartie.Toutes().Count);
+            Assert.AreEqual(5, ConfigPartie.Toutes().Count);
             foreach (ConfigPartie c in ConfigPartie.Toutes())
             {
                 Assert.IsNotEmpty(c.Nom);

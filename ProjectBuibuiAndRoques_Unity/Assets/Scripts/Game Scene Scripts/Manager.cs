@@ -38,6 +38,7 @@ public class Manager : MonoBehaviour {
     {
         // Les captures automatiques imposent leur propre fenêtre.
         string[] arguments = System.Environment.GetCommandLineArgs();
+        Affichage.AppliquerLesReglages(Settings);
         if (System.Array.IndexOf(arguments, "-captures") < 0 && System.Array.IndexOf(arguments, "-essai") < 0)
             Affichage.Appliquer(Settings.pleinEcran);
         if (ARelancer != null)
@@ -62,6 +63,7 @@ public class Manager : MonoBehaviour {
             {
                 // Premier lancement ou fichier illisible : réglages par défaut.
                 settings = SavesManager.LoadSettings() ?? new Settings();
+                settings.MettreANiveau();
             }
             return settings;
         }

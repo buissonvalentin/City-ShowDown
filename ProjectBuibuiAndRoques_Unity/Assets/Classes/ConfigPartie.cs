@@ -11,7 +11,9 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>30 minutes avec un budget de départ réduit.</summary>
         Austerite,
         /// <summary>Sans chrono ni score, pour construire librement.</summary>
-        BacASable
+        BacASable,
+        /// <summary>Partie longue d'une heure.</summary>
+        Marathon
     }
 
     /// <summary>
@@ -110,6 +112,8 @@ namespace ProjectRoquesAndBuiBui
                     return new ConfigPartie(mode, "Sprint", "10 minutes pour bâtir la meilleure ville possible.", 600, Equilibrage.ArgentDepart, true);
                 case ModeDeJeu.Austerite:
                     return new ConfigPartie(mode, "Austérité", "30 minutes avec seulement 6 millions au départ.", 1800, 6000000f, true);
+                case ModeDeJeu.Marathon:
+                    return new ConfigPartie(mode, "Marathon", "Une heure, 15 millions : la grande ville.", 3600, Equilibrage.ArgentDepart, true);
                 case ModeDeJeu.BacASable:
                     return new ConfigPartie(mode, "Bac à sable", "Pas de chrono, 100 millions, aucun score enregistré.", 0, 100000000f, false);
                 default:
@@ -122,6 +126,7 @@ namespace ProjectRoquesAndBuiBui
             return new List<ConfigPartie>
             {
                 Pour(ModeDeJeu.ContreLaMontre),
+                Pour(ModeDeJeu.Marathon),
                 Pour(ModeDeJeu.Sprint),
                 Pour(ModeDeJeu.Austerite),
                 Pour(ModeDeJeu.BacASable),
