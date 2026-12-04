@@ -37,6 +37,10 @@ public class Circulation : MonoBehaviour
     // Sur une avenue (même case, chaussée élargie sur les trottoirs) : deux files par sens.
     const float FileDeGauche = 1.2f, FileDeDroite = 3.55f;
     const float HauteurRoute = 0.22f;
+    // Les modèles font 3,06 de large à leur taille d'origine : réduits, ils tiennent dans une file de 2,35.
+    const float EchelleVehicule = 0.66f;
+    // En accéléré, le mouvement est découpé en pas d'au plus 0,05 s : on freine avant de toucher, pas après.
+    const float PasDeConduite = 0.05f;
     const float DeblocageApres = 5f;   // secondes à l'arrêt dans un nœud avant que le plus engagé force le passage
     const float DepannageApres = 60f;  // dernier recours : secondes à l'arrêt avant d'être retiré de la chaussée (compté comme anomalie)
 
@@ -200,8 +204,7 @@ public class Circulation : MonoBehaviour
             if (fx * fy * fz > volume) { volume = fx * fy * fz; x = fx; z = fz; }
         }
         if (x <= 0f || z <= 0f) { x = 1f; z = 2.1f; }
-        Debug.Log("Gabarit " + modele.name + " : demi-largeur " + x.ToString("0.00") + ", demi-longueur " + z.ToString("0.00"));
-        g = new Vector2(Mathf.Clamp(x, 0.7f, 1.3f), Mathf.Clamp(z, 1.5f, 6.5f));
+        g = new Vector2(Mathf.Clamp(x * EchelleVehicule, 0.6f, 1.4f), Mathf.Clamp(z * EchelleVehicule, 1.2f, 7f));
         gabarits[modele] = g;
         return g;
     }
@@ -260,12 +263,18 @@ public class Circulation : MonoBehaviour
         }
 
         float dt = ville.JeuEnPause ? 0f : Time.deltaTime;
-        if (dt > 0f)
+        int pas = dt > 0f ? Mathf.Clamp(Mathf.CeilToInt(dt / PasDeConduite), 1, 10) : 1;
+        dt /= pas;
+        for (int k = 0; k < pas && dt > 0f; k++)
+        {
             foreach (Voiture v in voitures)
             {
                 v.ici = Placement.Case(v.t.position);
                 v.vers = v.cases[Mathf.Clamp(v.prochain - v.decalage, 0, v.cases.Count - 1)];
             }
+            // Le dernier pas se fait dans la boucle qui suit, avec le retrait des véhicules arrivés.
+            if (k < pas - 1) foreach (Voiture v in voitures) Avancer(v, ville, dt);
+        }
         for (int i = voitures.Count - 1; i >= 0; i--)
         {
             Voiture v = voitures[i];
@@ -287,7 +296,7 @@ public class Circulation : MonoBehaviour
                 if (v.aLArrivee != null) v.aLArrivee();
             }
         }
-        if (dt > 0f && Pietons.Instance != null && Pietons.Instance.Rapport != null) Controler(ville, Pietons.Instance.Rapport, dt);
+        if (dt > 0f && Pietons.Instance != null && Pietons.Instance.Rapport != null) Controler(ville, Pietons.Instance.Rapport, dt * pas);
     }
 
     #region Qui roule
@@ -528,10 +537,15 @@ public class Circulation : MonoBehaviour
             float le = Mathf.Clamp(Vector3.Dot(depuis.t.position - Centre(chemin[0]), sens) + 2f, -4.5f, 4.5f);
             insertion = Centre(chemin[0]) + sens * le + Droite(sens) * DecalageVoie;
         }
-        // On ne sort pas sur la chaussée au nez d'un autre véhicule (les pompiers, si).
+        // On ne sort pas sur la chaussée au nez d'un autre véhicule (les pompiers, si) : cinq unités de marge
+        // entre les deux carrosseries.
+        Vector2 gabarit = garee ? new Vector2(depuis.large, depuis.demi) : Gabarit(modele);
         if (usage != Usage.Pompiers)
             foreach (Voiture autre in voitures)
-                if ((!autre.arrivee || autre.disparition > 0f) && (autre.t.position - insertion).sqrMagnitude < 81f) return null;
+            {
+                float marge = 5f + gabarit.y + autre.demi;
+                if ((!autre.arrivee || autre.disparition > 0f) && (autre.t.position - insertion).sqrMagnitude < marge * marge) return null;
+            }
 
         GameObject go;
         if (garee)
@@ -553,18 +567,9 @@ public class Circulation : MonoBehaviour
         Voiture v = new Voiture();
         v.genre = genre;
         if (depuis != null) v.age = 0.3f;
-        if (garee)
-        {
-            v.decalage = 1;
-            v.demi = depuis.demi;
-            v.large = depuis.large;
-        }
-        else
-        {
-            Vector2 gabarit = Gabarit(modele);
-            v.large = gabarit.x;
-            v.demi = gabarit.y;
-        }
+        if (garee) v.decalage = 1;
+        v.large = gabarit.x;
+        v.demi = gabarit.y;
         v.fin = chemin[chemin.Count - 1];
         v.t = go.transform;
         v.points = points;
@@ -771,7 +776,7 @@ public class Circulation : MonoBehaviour
             // Elle a une place : on la voit s'y ranger, puis elle y reste.
             if (v.place != null)
             {
-                v.t.localScale = Vector3.one;
+                v.t.localScale = Vector3.one * EchelleVehicule;
                 v.t.position = Vector3.MoveTowards(v.t.position, v.place.position, 4f * dt);
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, v.place.orientation, 220f * dt);
                 if ((v.t.position - v.place.position).sqrMagnitude < 0.01f) v.disparition = 0f;
@@ -779,10 +784,10 @@ public class Circulation : MonoBehaviour
             }
             // Pas de place le long de la rue (avenue, carrefour, rue pleine) : elle s'efface.
             v.disparition -= dt;
-            v.t.localScale = Vector3.one * Mathf.Clamp01(v.disparition / 0.3f);
+            v.t.localScale = Vector3.one * (EchelleVehicule * Mathf.Clamp01(v.disparition / 0.3f));
             return;
         }
-        v.t.localScale = Vector3.one * Mathf.Clamp01(v.age / 0.3f);
+        v.t.localScale = Vector3.one * (EchelleVehicule * Mathf.Clamp01(v.age / 0.3f));
 
         // Un car à son arrêt attend ses voyageurs ; un camion à la porte décharge.
         if (v.pause > 0f && v.usage != Usage.Pompiers)
