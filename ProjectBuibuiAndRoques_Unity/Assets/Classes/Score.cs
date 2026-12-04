@@ -24,10 +24,12 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>Promesses tenues devant une crise annoncée.</summary>
         public int PromessesTenues { get; private set; }
         public int PointsPromesses { get; private set; }
+        /// <summary>Jalons raflés en duel.</summary>
+        public int PointsJalons { get; private set; }
 
         public int Total
         {
-            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes + PointsJury + PointsPromesses); }
+            get { return Math.Max(0, PointsPopulation + PointsArgent + PointsRevenu + PointsBonheur + PointsDefis + PointsDemandes + PointsJury + PointsPromesses + PointsJalons); }
         }
 
         public static Score Calculer(Ville v)
@@ -48,6 +50,7 @@ namespace ProjectRoquesAndBuiBui
             s.PrixObtenus = v.PrixObtenus;
             s.PointsJury = v.PointsDuJury;
             s.PromessesTenues = v.PromessesTenues;
+            s.PointsJalons = (int)Math.Round(v.JalonsRemportes * Equilibrage.PointsParJalon);
             s.PointsPromesses = (int)Math.Round(s.PromessesTenues * Equilibrage.PointsParPromesse);
             return s;
         }

@@ -372,6 +372,7 @@ namespace ProjectRoquesAndBuiBui
         public void Tour()
         {
             numeroTour++;
+            AppliquerLaRegion();
             GererEvenements();
             map.RecalculerConnexions(amenagements);
             CalculLogements();
@@ -479,7 +480,7 @@ namespace ProjectRoquesAndBuiBui
             {
                 // L'élan va de 0 (bonheur tout juste suffisant) à 1 (ville très heureuse).
                 float elan = Math.Min(1f, (bonheurClasse - Equilibrage.BonheurMinPourArriver) / (Equilibrage.BonheurArriveeMax - Equilibrage.BonheurMinPourArriver));
-                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat;
+                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat * partMigratoire;
                 float flux = Equilibrage.ArriveesDeBase * (0.5f + 0.5f * elan) + populationTotale * Equilibrage.TauxArriveeMax * elan;
                 int candidats = (int)(flux * part * attrait);
                 int arrivees = Math.Max(0, Math.Min(candidats, capacite - pop));
@@ -811,9 +812,9 @@ namespace ProjectRoquesAndBuiBui
             }
 
             bool ressourcesOffertes = BonusActif(BonusRessources);
-            couvNourriture = ressourcesOffertes ? 1f : Couverture(nourritureProduite, nourritureConsomme);
-            couvEau = ressourcesOffertes ? 1f : Couverture(eauProduite, eauConsomme);
-            couvEnergie = ressourcesOffertes ? 1f : Couverture(energieProduite, energieConsomme);
+            couvNourriture = ressourcesOffertes ? 1f : Couverture(nourritureProduite + importations[2], nourritureConsomme);
+            couvEau = ressourcesOffertes ? 1f : Couverture(eauProduite + importations[0], eauConsomme);
+            couvEnergie = ressourcesOffertes ? 1f : Couverture(energieProduite + importations[1], energieConsomme);
 
             float services = Equilibrage.PoidsNourriture * couvNourriture
                 + Equilibrage.PoidsEau * couvEau
@@ -1018,6 +1019,7 @@ namespace ProjectRoquesAndBuiBui
             total += BilanRessource(energieProduite, energieConsomme, Equilibrage.CoutEnergie, Equilibrage.PrixEnergie, Equilibrage.ExportEnergie);
             total += BilanRessource(nourritureProduite, nourritureConsomme, Equilibrage.CoutNourriture, PrixDeLaNourriture, Equilibrage.ExportNourriture);
             total += InteretsBancaires;
+            total += argentDeLaBourse;
 
             total += CalculTransports();
             total += niveauTourisme * Equilibrage.RecetteParPointDeTourisme * attractivite / 100f * FluiditeDesRecettes;

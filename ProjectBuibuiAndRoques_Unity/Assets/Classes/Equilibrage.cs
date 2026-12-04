@@ -277,6 +277,24 @@ namespace ProjectRoquesAndBuiBui
         public const int BonheurOuvrierPromis = 60;
         public const float PointsParPromesse = 250f;
 
+        // ----- Duel : bourse régionale, tir à la corde migratoire, jalons -----
+        /// <summary>Le prix de marché va de la moitié à deux fois et demie le prix en ville, selon la demande rapportée à l'offre.</summary>
+        public const float TensionMinDeLaBourse = 0.5f;
+        public const float TensionMaxDeLaBourse = 2.5f;
+        /// <summary>Part des arrivées qu'une ville peut perdre ou gagner sur ses rivales.</summary>
+        public const float MigrationMin = 0.6f;
+        public const float MigrationMax = 1.5f;
+        public const float AttraitMin = 5f;
+        public const float AttraitPerduParPointDImpot = 1.5f;
+        public const float ImpotSansEffetSurLAttrait = 10f;
+        public const int PopulationDuJalon = 2000;
+        public const int BonheurDuJalon = 80;
+        public const float ExcedentDuJalon = 300000f;
+        public const float PointsParJalon = 300f;
+        /// <summary>Durée de la pause tactique, en secondes : un seul joker par maire et par mandat.</summary>
+        public const int SecondesDePauseTactique = 20;
+        public const int JoueursMaxEnDuel = 4;
+
         // ----- Score -----
         public const float PointsParHabitant = 1f;
         public const float EurosParPointArgent = 20000f;
