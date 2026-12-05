@@ -100,7 +100,7 @@ public class Vues : MonoBehaviour
     void Dessiner(Ville v)
     {
         int n = 0;
-        Color rouge = new Color(0.90f, 0.18f, 0.14f, 0.62f), vert = new Color(0.22f, 0.72f, 0.32f, 0.62f), jaune = new Color(0.95f, 0.80f, 0.25f, 0.55f);
+        Color rouge = new Color(0.90f, 0.18f, 0.14f, 0.9f), vert = new Color(0.15f, 0.70f, 0.28f, 0.9f), jaune = new Color(1f, 0.78f, 0.10f, 0.9f);
         if (Courante != Vue.Aucune)
             foreach (Amenagement a in v.Amenagements)
             {
@@ -109,17 +109,17 @@ public class Vues : MonoBehaviour
                 {
                     if (a.Pollution == 0) continue;
                     DalleAuSol d = Dalle(ref n);
-                    d.Couvrir(a.PosX, a.PosY, a.Taille, 0.5f, -0.6f);
+                    d.Couvrir(a.PosX, a.PosY, a.Taille, 0.5f, -4f);
                     Color c = a.Pollution > 0 ? rouge : vert;
-                    c.a = Mathf.Lerp(0.35f, 0.8f, Mathf.Abs(a.Pollution) / 30f);
+                    c.a = Mathf.Lerp(0.6f, 0.95f, Mathf.Abs(a.Pollution) / 30f);
                     d.Couleur(c);
                     // Le halo : la portée de ce qu'il rejette.
                     int rayon = Ville.RayonDeNuisance(a);
                     if (a.Pollution > 0 && rayon > 0)
                     {
                         DalleAuSol halo = Dalle(ref n);
-                        halo.Couvrir(a.PosX - rayon, a.PosY - rayon, a.Taille + 2 * rayon, 0.3f, 0f);
-                        halo.Couleur(new Color(0.90f, 0.18f, 0.14f, 0.16f));
+                        halo.Couvrir(a.PosX - rayon, a.PosY - rayon, a.Taille + 2 * rayon, 0.36f + 0.004f * n, 0f);
+                        halo.Couleur(new Color(0.90f, 0.18f, 0.14f, 0.30f));
                     }
                 }
                 else if (Courante == Vue.Voisinage)
@@ -129,7 +129,7 @@ public class Vues : MonoBehaviour
                     {
                         float agrement = v.AgrementEn(l.PosX, l.PosY, l.Taille, l);
                         DalleAuSol d = Dalle(ref n);
-                        d.Couvrir(a.PosX, a.PosY, a.Taille, 0.5f, -0.6f);
+                        d.Couvrir(a.PosX, a.PosY, a.Taille, 0.5f, -4f);
                         d.Couleur(agrement < -5f ? Entre(jaune, rouge, -agrement / 30f) : agrement > 5f ? Entre(jaune, vert, agrement / 30f) : jaune);
                         continue;
                     }
@@ -138,14 +138,14 @@ public class Vues : MonoBehaviour
                     if (nuisance > 0)
                     {
                         DalleAuSol halo = Dalle(ref n);
-                        halo.Couvrir(a.PosX - nuisance, a.PosY - nuisance, a.Taille + 2 * nuisance, 0.3f, 0f);
-                        halo.Couleur(new Color(0.90f, 0.18f, 0.14f, 0.16f));
+                        halo.Couvrir(a.PosX - nuisance, a.PosY - nuisance, a.Taille + 2 * nuisance, 0.36f + 0.004f * n, 0f);
+                        halo.Couleur(new Color(0.90f, 0.18f, 0.14f, 0.30f));
                     }
                     if (bienfait > 0)
                     {
                         DalleAuSol halo = Dalle(ref n);
-                        halo.Couvrir(a.PosX - bienfait, a.PosY - bienfait, a.Taille + 2 * bienfait, 0.32f, 0f);
-                        halo.Couleur(new Color(0.22f, 0.72f, 0.32f, 0.16f));
+                        halo.Couvrir(a.PosX - bienfait, a.PosY - bienfait, a.Taille + 2 * bienfait, 0.36f + 0.004f * n, 0f);
+                        halo.Couleur(new Color(0.22f, 0.72f, 0.32f, 0.30f));
                     }
                 }
                 else
@@ -154,7 +154,7 @@ public class Vues : MonoBehaviour
                     if (l == null) continue;
                     float bonheur = v.BonheurDuLogement(l);
                     DalleAuSol d = Dalle(ref n);
-                    d.Couvrir(a.PosX, a.PosY, a.Taille, 0.5f, -0.6f);
+                    d.Couvrir(a.PosX, a.PosY, a.Taille, 0.5f, -4f);
                     d.Couleur(bonheur < 55f ? Entre(rouge, jaune, (bonheur - 25f) / 30f) : Entre(jaune, vert, (bonheur - 55f) / 30f));
                 }
             }

@@ -601,7 +601,7 @@ public class CapturesAuto : MonoBehaviour
         Dictionary<string, Amenagement> poses = new Dictionary<string, Amenagement>();
         float caisse = v.Argent;
         int y = Ville.SortieY, bord = ProjectRoquesAndBuiBui.Equilibrage.TailleCarte;
-        for (int x = 41; x <= bord - 5; x++) { v.Argent = 1e9f; v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y)); }
+        for (int x = 41; x <= bord - 1; x++) { v.Argent = 1e9f; v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y)); }
         string[] grands = { "Gare ferroviaire", "Aéroport", "Poor Dream", "Clos des Tilleuls", "Pool Résidence" };
         foreach (string nom in grands)
         {
