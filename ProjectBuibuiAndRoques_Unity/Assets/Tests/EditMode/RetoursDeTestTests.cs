@@ -107,5 +107,67 @@ namespace CityShowdown.Tests
             Ville v = Ville.NouvellePartie(c);
             Assert.AreEqual(60, v.DureeDuTrimestre);
         }
+
+        [Test]
+        public void LesNouveauxBatimentsSurviventALaSauvegarde()
+        {
+            Ville v = Outils.VilleVide(1e9f);
+            v.Population = 5000;
+            string[] noms = { "Poor Dream", "Clos des Tilleuls", "Pool Résidence", "Aéroport", "Gare ferroviaire" };
+            int x = 2;
+            foreach (string nom in noms)
+            {
+                Amenagement a = Catalogue.Creer(nom);
+                a.PosX = nom == "Gare ferroviaire" ? v.Map.Taille - a.Taille : x;
+                a.PosY = 60;
+                Assert.IsTrue(v.PlacerUnAmenagement(a), nom + " : " + v.RaisonDuRefus(a));
+                x += a.Taille + 1;
+            }
+            Ville r = EtatPartie.Capturer(v).Restaurer();
+            foreach (string nom in noms)
+            {
+                bool retrouve = false;
+                foreach (Amenagement a in r.Amenagements) if (a.Nom == nom) retrouve = true;
+                Assert.IsTrue(retrouve, nom + " est dans la partie restaurée");
+            }
+            Assert.AreEqual(v.Amenagements.Count, r.Amenagements.Count);
+        }
+
+        [Test]
+        public void LaGareSePoseContreLaVoieFerree()
+        {
+            Ville v = Outils.VilleVide();
+            v.Population = 5000;
+            Amenagement loin = Catalogue.Creer("Gare ferroviaire");
+            loin.PosX = 20; loin.PosY = 20;
+            StringAssert.Contains("voie ferrée", v.RaisonDuRefus(loin));
+            Amenagement auBord = Catalogue.Creer("Gare ferroviaire");
+            auBord.PosX = v.Map.Taille - auBord.Taille; auBord.PosY = 20;
+            Assert.IsNull(v.RaisonDuRefus(auBord));
+        }
+
+        [Test]
+        public void LeTrainEtLAvionFontVenirPlusDeMonde()
+        {
+            Ville v = Outils.VilleVide();
+            Assert.AreEqual(1f, v.Desserte, 0.001f);
+            Assert.AreEqual(Equilibrage.ArriveesParGare, 0.25f, 0.001f);
+            Assert.IsTrue(Ville.EstUnique(Catalogue.Creer("Aéroport")));
+            Assert.IsFalse(Ville.EstUnique(Catalogue.Creer("Gare ferroviaire")));
+        }
+
+        [Test]
+        public void LesGrandsEnsemblesLogentPlusQueLesImmeubles()
+        {
+            Logement cite = (Logement)Catalogue.Creer("Poor Dream");
+            Logement clos = (Logement)Catalogue.Creer("Clos des Tilleuls");
+            Logement piscine = (Logement)Catalogue.Creer("Pool Résidence");
+            Assert.AreEqual(ClasseSocial.ouvriere, cite.Classe);
+            Assert.AreEqual(ClasseSocial.moyenne, clos.Classe);
+            Assert.AreEqual(ClasseSocial.aisee, piscine.Classe);
+            Assert.AreEqual(9, piscine.Taille);
+            Assert.Greater(cite.CapaciteMax, ((Logement)Catalogue.Creer("Immeuble d'Ouvriers")).CapaciteMax * 3);
+            Assert.Greater(piscine.PopulationRequise, 0);
+        }
     }
 }

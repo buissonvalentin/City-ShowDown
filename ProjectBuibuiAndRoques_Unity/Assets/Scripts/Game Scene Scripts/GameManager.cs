@@ -64,6 +64,9 @@ public class GameManager : MonoBehaviour {
         gameObject.AddComponent<Relief3D>();
         gameObject.AddComponent<TraficDuDecor>();
         gameObject.AddComponent<DecorAuSol>();
+        gameObject.AddComponent<Desserte>();
+        gameObject.AddComponent<LumieresDeNuit>();
+        gameObject.AddComponent<Retrospective>();
         gameObject.AddComponent<Tutoriel>();
     }
 
@@ -231,6 +234,8 @@ public class GameManager : MonoBehaviour {
         // Le jury rend son verdict avant le décompte : ses prix entrent dans le score.
         ville.CloreLeMandat();
         ScoreFinal = ville.CalculerScore();
+        // La dernière photo de la rétrospective : la ville telle qu'on la laisse.
+        if (Retrospective.Instance != null) Retrospective.Instance.Photographier(ville);
         bool duel = PartieDuel.Lancee;
         // Le score final part vers les autres maires ; un duel ne touche ni aux records ni aux courbes fantômes du solo.
         if (duel) PartieDuel.ApresLeTour(ville);

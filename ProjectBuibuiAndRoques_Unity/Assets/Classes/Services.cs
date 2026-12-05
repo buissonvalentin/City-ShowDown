@@ -53,6 +53,21 @@ namespace ProjectRoquesAndBuiBui
         public Mediatheque(int niveauCulture, int coutMensuel, string nom, int prix, int taille, int niveau) : base(niveauCulture, coutMensuel, nom, prix, taille, niveau) { }
     }
 
+    /// <summary>
+    /// Gare ferroviaire : raccorde la ville à la voie ferrée qui longe le bord est de la carte. Chaque gare reliée
+    /// (jusqu'à <see cref="Equilibrage.GaresComptees"/>) fait venir plus de monde chaque mois, et compte comme un lieu attractif.
+    /// </summary>
+    class GareFerroviaire : Tourisme
+    {
+        public GareFerroviaire(int impactTourisme, int coutMensuel, string nom, int prix, int taille, int niveau) : base(impactTourisme, coutMensuel, nom, prix, taille, niveau) { }
+    }
+
+    /// <summary>Aéroport : un seul par ville. Beaucoup d'arrivées et d'attractivité, du bruit et de la pollution.</summary>
+    class Aeroport : Tourisme
+    {
+        public Aeroport(int impactTourisme, int coutMensuel, string nom, int prix, int taille, int niveau) : base(impactTourisme, coutMensuel, nom, prix, taille, niveau) { }
+    }
+
     /// <summary>Banque : verse chaque mois un intérêt sur la caisse de la ville, plafonné. Une seule par ville.</summary>
     class Banque : Tertiaire
     {

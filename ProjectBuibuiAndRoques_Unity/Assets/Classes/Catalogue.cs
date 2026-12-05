@@ -48,6 +48,10 @@ namespace ProjectRoquesAndBuiBui
             Ajouter("Immeuble Moyenne", () => new Logement(45, ClasseSocial.moyenne, 0, 2200, "Immeuble Moyenne", 1000000, 3, 3));
             Ajouter("Maison Aisée", () => new Logement(3, ClasseSocial.aisee, 0, 400, "Maison Aisée", 200000, 3, 1));
             Ajouter("Immeuble de Luxe", () => new Logement(27, ClasseSocial.aisee, 0, 3500, "Immeuble de Luxe", 1600000, 4, 3));
+            // Grands ensembles, débloqués en cours de partie : beaucoup de places d'un coup, sur une grande parcelle.
+            Ajouter("Poor Dream", () => new Logement(330, ClasseSocial.ouvriere, 0, 8000, "Poor Dream", 2800000, 6, 3));
+            Ajouter("Clos des Tilleuls", () => new Logement(170, ClasseSocial.moyenne, 0, 7500, "Clos des Tilleuls", 3400000, 6, 3));
+            Ajouter("Pool Résidence", () => new Logement(110, ClasseSocial.aisee, 0, 12000, "Pool Résidence", 5500000, 9, 3));
 
             // ----- Fermes : ouvriers, classe moyenne, aisés, production max, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Ferme Bio", () => new Primaire(6, 4, 1, 1000, 1000, "Ferme Bio", 400000, 4, 1));
@@ -113,6 +117,9 @@ namespace ProjectRoquesAndBuiBui
             Ajouter("Station d'épuration", () => new StationEpuration(2500, "Station d'épuration", 750000, 3, 1));
             // Hôtel : comme un lieu touristique. Médiathèque : comme un lieu de culture. Marché : comme un commerce. Ferme solaire : comme une centrale.
             Ajouter("Hôtel", () => new Hotel(4, 2500, "Hôtel", 800000, 3, 2));
+            // Desserte : la gare se pose contre la voie ferrée (bord est), l'aéroport où l'on veut. Impact touristique, coût mensuel, nom, prix, taille, niveau.
+            Ajouter("Gare ferroviaire", () => new GareFerroviaire(6, 6000, "Gare ferroviaire", 2500000, 4, 2));
+            Ajouter("Aéroport", () => new Aeroport(16, 30000, "Aéroport", 9000000, 10, 3));
             Ajouter("Médiathèque", () => new Mediatheque(2, 1500, "Médiathèque", 550000, 2, 2));
             Ajouter("Marché couvert", () => new MarcheCouvert(2, 8, 10, 1500, "Marché couvert", 500000, 2, 1));
             Ajouter("Ferme solaire", () => new FermeSolaire(350000, 1, 4, 4, 2500, "Ferme solaire", 800000, 4, 1));
@@ -130,6 +137,7 @@ namespace ProjectRoquesAndBuiBui
             Pollution("Petit parc", -2);
             Pollution("Foret", -6);
             Pollution("Station d'épuration", -15);
+            Pollution("Aéroport", 8);
 
             // ----- Entrées : côté du modèle (non tourné) où se trouve sa porte, relevé sur les modèles 3D.
             // Sans mention, l'entrée est au sud, l'avant du modèle. Une route reliée doit passer devant chaque entrée.
@@ -220,6 +228,11 @@ namespace ProjectRoquesAndBuiBui
             Palier("Immeuble d'Ouvriers", 500);
             Palier("Immeuble Moyenne", 500);
             Palier("Immeuble de Luxe", 800);
+            Palier("Poor Dream", 900);
+            Palier("Clos des Tilleuls", 1200);
+            Palier("Pool Résidence", 1500);
+            Palier("Gare ferroviaire", 600);
+            Palier("Aéroport", 2500);
             Palier("Ferme t'a Bouc Heu", 400);
             Palier("Ferme Eau Jé Aime", 1500);
             Palier("Centrale à Charbon", 300);

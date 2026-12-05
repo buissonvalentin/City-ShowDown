@@ -594,7 +594,7 @@ public class MouseRayCast : MonoBehaviour {
         if (!traceEnCours) return;
 
         Vector2Int arrivee = sourisSurCarte ? caseSouris : (devis != null && devis.Cases.Count > 0 ? devis.Cases[devis.Cases.Count - 1] : departTrace);
-        devis = Reseau.Evaluer(ville, Reseau.TraceEnEquerre(departTrace, arrivee), nomVoie);
+        devis = Reseau.MeilleurTrace(ville, departTrace, arrivee, nomVoie);
         AfficherTrace();
 
         if (Input.GetMouseButtonUp(0))

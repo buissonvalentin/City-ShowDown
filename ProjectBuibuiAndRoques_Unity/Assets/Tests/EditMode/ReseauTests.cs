@@ -72,6 +72,21 @@ namespace CityShowdown.Tests
         }
 
         [Test]
+        public void LEquerreContourneUnBatimentQuandLAutreCotePasse()
+        {
+            Ville v = Outils.VilleVide();
+            int y = Ville.SortieY + 6;
+            Amenagement maison = Catalogue.Creer("maison d'ouvrier", 10, y);
+            Assert.IsTrue(v.PlacerUnAmenagement(maison));
+            // De (6, y) à (14, y + 4) : l'équerre habituelle longe y et bute sur la maison ; l'autre monte d'abord.
+            Vector2Int de = new Vector2Int(6, y), a = new Vector2Int(14, y + 4);
+            Assert.Greater(Reseau.Evaluer(v, Reseau.TraceEnEquerre(de, a)).Bloquees.Count, 0);
+            DevisRoute devis = Reseau.MeilleurTrace(v, de, a);
+            Assert.AreEqual(0, devis.Bloquees.Count, "le tracé passe par l'autre branche");
+            Assert.AreEqual(new Vector2Int(6, y + 1), devis.Cases[1]);
+        }
+
+        [Test]
         public void UnTraceHorsDeLaCarteEstBloque()
         {
             Ville v = Outils.VilleVide();

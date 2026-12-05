@@ -15,6 +15,14 @@ namespace ProjectRoquesAndBuiBui
         public const float ArgentDepart = 15000000f;
         public const int TailleCarte = 120;
 
+        // Desserte : le train et l'avion font venir plus de monde chaque mois.
+        /// <summary>Arrivées en plus par gare ferroviaire reliée (0,25 = +25 %).</summary>
+        public const float ArriveesParGare = 0.25f;
+        /// <summary>Au-delà, une gare de plus n'apporte plus d'arrivées (elle reste un lieu attractif).</summary>
+        public const int GaresComptees = 3;
+        /// <summary>Arrivées en plus avec un aéroport relié.</summary>
+        public const float ArriveesAvecAeroport = 0.5f;
+
         // ----- Impôts des particuliers : salaire mensuel × taux (%) -----
         public const float SalaireAisee = 12000f;
         public const float SalaireMoyenne = 6500f;

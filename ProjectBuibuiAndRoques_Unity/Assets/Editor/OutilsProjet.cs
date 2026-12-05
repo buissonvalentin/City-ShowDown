@@ -157,6 +157,11 @@ public static class OutilsProjet
         { "Assets/Prefabs/Tertiaire/Culture/Mediatheque.prefab", "" },
         { "Assets/Prefabs/Secondaire/Commerce/MarcheCouvert.prefab", "" },
         { "Assets/Prefabs/Secondaire/CompagnieElectricite/FermeSolaire.prefab", "" },
+        { "Assets/Prefabs/Logements/Ouvriere/PoorDream.prefab", "" },
+        { "Assets/Prefabs/Logements/Moyenne/ClosDesTilleuls.prefab", "" },
+        { "Assets/Prefabs/Logements/Aisee/PoolResidence.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/GareFerroviaire.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/Aeroport.prefab", "" },
     };
 
     /// <summary>Éléments de l'interface de 2019, remplacés par celle construite par le code (InterfaceJeu).</summary>

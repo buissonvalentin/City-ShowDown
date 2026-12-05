@@ -279,9 +279,26 @@ namespace ProjectRoquesAndBuiBui
         /// </summary>
         public static List<Vector2Int> TraceEnEquerre(Vector2Int depart, Vector2Int arrivee)
         {
+            return TraceEnEquerre(depart, arrivee, Math.Abs(arrivee.x - depart.x) >= Math.Abs(arrivee.y - depart.y));
+        }
+
+        /// <summary>
+        /// Le tracé que le joueur attend : l'équerre habituelle, sauf si elle bute sur un bâtiment alors que
+        /// l'autre équerre (l'autre branche d'abord) passe — on contourne alors par l'autre côté.
+        /// </summary>
+        public static DevisRoute MeilleurTrace(Ville ville, Vector2Int depart, Vector2Int arrivee, string nomVoie = "Route")
+        {
+            bool horizontalDAbord = Math.Abs(arrivee.x - depart.x) >= Math.Abs(arrivee.y - depart.y);
+            DevisRoute devis = Evaluer(ville, TraceEnEquerre(depart, arrivee, horizontalDAbord), nomVoie);
+            if (devis.Bloquees.Count == 0 || depart.x == arrivee.x || depart.y == arrivee.y) return devis;
+            DevisRoute autre = Evaluer(ville, TraceEnEquerre(depart, arrivee, !horizontalDAbord), nomVoie);
+            return autre.Bloquees.Count == 0 ? autre : devis;
+        }
+
+        public static List<Vector2Int> TraceEnEquerre(Vector2Int depart, Vector2Int arrivee, bool horizontalDAbord)
+        {
             List<Vector2Int> cases = new List<Vector2Int>();
             int dx = arrivee.x - depart.x, dy = arrivee.y - depart.y;
-            bool horizontalDAbord = Math.Abs(dx) >= Math.Abs(dy);
             Vector2Int c = depart;
             cases.Add(c);
             for (int passe = 0; passe < 2; passe++)

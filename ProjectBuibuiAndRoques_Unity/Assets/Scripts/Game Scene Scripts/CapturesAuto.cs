@@ -521,16 +521,117 @@ public class CapturesAuto : MonoBehaviour
         Viser(new Vector3(330f, 95f, 300f), new Vector3(40f, 300f, 0f));
         yield return new WaitForSecondsRealtime(1f);
         yield return Capturer("12-plus-tard");
+
+        // Lot 3 : grands ensembles, aéroport, gare et train, nuit, vues.
+        Dictionary<string, Amenagement> grands = AjouterLesGrandsEnsembles(gm.ville);
+        SavesManager.PopulateMap(gm.ville);
+        ui.FermerPanneaux();
+        Ambiance.AllerA(0.30f);
+        yield return new WaitForSecondsRealtime(2f);
+        Amenagement vu;
+        grands.TryGetValue("Poor Dream", out vu); VoirDeHaut(vu);
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("14a-poor-dream");
+        grands.TryGetValue("Clos des Tilleuls", out vu); VoirDeHaut(vu);
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("14a2-clos-des-tilleuls");
+        grands.TryGetValue("Pool Résidence", out vu); VoirDeHaut(vu);
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("14a3-pool-residence");
+        if (Desserte.Instance != null) Desserte.Instance.FairePasserMaintenant();
+        grands.TryGetValue("Aéroport", out vu); VoirDeHaut(vu, 1.2f);
+        yield return new WaitForSecondsRealtime(2.2f);
+        yield return Capturer("14b-aeroport");
+        Viser(new Vector3(1090f, 70f, 330f), new Vector3(28f, 50f, 0f));
+        // On attend que le train passe devant la gare.
+        for (float attente = 0f; attente < 45f && Desserte.Instance != null; attente += 0.1f)
+        {
+            float z = Desserte.Instance.ZDuTrain;
+            if (!float.IsNaN(z) && Mathf.Abs(z - Ville.SortieY * Placement.TailleCase) < 50f) break;
+            yield return new WaitForSecondsRealtime(0.1f);
+        }
+        yield return Capturer("14c-gare-et-train");
+        Viser(new Vector3(120f, 150f, 260f), new Vector3(45f, 0f, 0f));
+        if (Vues.Instance != null)
+        {
+            Vues.Instance.Montrer(Vues.Vue.Pollution);
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Capturer("14e-vue-pollution");
+            Vues.Instance.Montrer(Vues.Vue.Voisinage);
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Capturer("14f-vue-voisinage");
+            Vues.Instance.Montrer(Vues.Vue.Bonheur);
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Capturer("14g-vue-bonheur");
+            Vues.Instance.Montrer(Vues.Vue.Aucune);
+        }
+        Ambiance.AllerA(0.86f);
+        yield return new WaitForSecondsRealtime(6f);
+        yield return Capturer("14d-nuit");
+        grands.TryGetValue("Poor Dream", out vu); VoirDeHaut(vu, 0.8f);
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("14d2-nuit-poor-dream");
+        string lot3 = "fenêtres allumées " + (LumieresDeNuit.Instance != null ? LumieresDeNuit.Instance.FenetresAllumees : -1)
+            + "\ntrains passés " + (Desserte.Instance != null ? Desserte.Instance.TrainsPasses : -1) + ", avions passés " + (Desserte.Instance != null ? Desserte.Instance.AvionsPasses : -1)
+            + "\nvoile de pollution " + (Vues.Instance != null ? Vues.Instance.Voile.ToString("0.00") : "?") + " pour une pollution de " + gm.ville.Pollution.ToString("0")
+            + "\ngares " + gm.ville.GaresFerroviaires + ", aéroport " + gm.ville.AUnAeroport + ", desserte " + gm.ville.Desserte.ToString("0.00")
+            + "\nphotos de la rétrospective " + (Retrospective.Instance != null ? Retrospective.Instance.Images.Count : -1) + "\n";
+        File.WriteAllText(Path.Combine(dossier, "lot3.txt"), lot3);
+        Ambiance.AllerA(0.66f);
         souris.enabled = true;
 
         gm.FinDePartie();
         yield return new WaitForSecondsRealtime(4.5f);
         yield return Capturer("13-fin-de-partie");
+        if (InterfaceJeu.Instance != null)
+        {
+            InterfaceJeu.Instance.MontrerLaRetrospective(true);
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Capturer("13b-retrospective");
+            InterfaceJeu.Instance.MontrerLaRetrospective(false);
+        }
         File.WriteAllText(Path.Combine(dossier, "bilan.txt"),
             "population " + gm.ville.Population + "\nvoitures " + FindObjectOfType<Circulation>().NombreDeVoitures + "\namenagements " + gm.ville.Amenagements.Count + "\n");
     }
 
     /// <summary>Petite ville posée directement dans la simulation, le long de la route de sortie.</summary>
+    /// <summary>Lot 3 : grands ensembles, aéroport et gare, posés tard pour ne pas peser sur les captures d'avant. La caisse est rendue.</summary>
+    static Dictionary<string, Amenagement> AjouterLesGrandsEnsembles(Ville v)
+    {
+        Dictionary<string, Amenagement> poses = new Dictionary<string, Amenagement>();
+        float caisse = v.Argent;
+        int y = Ville.SortieY, bord = ProjectRoquesAndBuiBui.Equilibrage.TailleCarte;
+        for (int x = 41; x <= bord - 5; x++) { v.Argent = 1e9f; v.PlacerUnAmenagement(ProjectRoquesAndBuiBui.Catalogue.Creer("Route", x, y)); }
+        string[] grands = { "Gare ferroviaire", "Aéroport", "Poor Dream", "Clos des Tilleuls", "Pool Résidence" };
+        foreach (string nom in grands)
+        {
+            v.Argent = 1e9f;
+            bool pose = false;
+            int taille = ProjectRoquesAndBuiBui.Catalogue.Creer(nom).Taille;
+            int debut = nom == "Gare ferroviaire" ? bord - taille : 26, fin = nom == "Gare ferroviaire" ? bord - taille : 100;
+            for (int x = debut; x <= fin && !pose; x++)
+                for (int cote = 0; cote < 2 && !pose; cote++)
+                {
+                    Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer(nom, x, cote == 0 ? y + 1 : y - taille);
+                    v.OrienterVersLaRoute(a);
+                    if (v.RaisonDuRefus(a) != null || !v.PlacerUnAmenagement(a)) continue;
+                    poses[nom] = a;
+                    pose = true;
+                }
+            if (!pose) Debug.LogWarning("Démonstration : « " + nom + " » n'a pas pu être posé.");
+        }
+        v.Argent = caisse;
+        return poses;
+    }
+
+    void VoirDeHaut(Amenagement a, float recul = 1f)
+    {
+        if (a == null) return;
+        float cote = a.Taille * Placement.TailleCase, d = (cote * 1.5f + 40f) * recul;
+        Vector3 centre = new Vector3(a.PosX * Placement.TailleCase + cote / 2f, 0f, a.PosY * Placement.TailleCase + cote / 2f);
+        Viser(centre + new Vector3(0f, d * 0.85f, -d), new Vector3(40f, 0f, 0f));
+    }
+
     static void ConstruireVilleDeDemonstration(Ville v)
     {
         // La démonstration pose d'emblée des bâtiments normalement débloqués plus tard.

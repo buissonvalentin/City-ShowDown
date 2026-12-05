@@ -48,6 +48,7 @@ public partial class InterfaceJeu : MonoBehaviour
     Image fondDemolition;
     Image fondAmelioration;
     Image fondTampon;
+    Image fondVues;
     RectTransform encartDemande;
     Text texteDemande;
     RectTransform bandeauAide;
@@ -98,6 +99,7 @@ public partial class InterfaceJeu : MonoBehaviour
         souris = FindObjectOfType<MouseRayCast>(true);
         Canvas canvas = UiRuntime.CreerCanvas(transform, "Interface", 10);
         racine = canvas.transform;
+        gameObject.AddComponent<Vues>().Installer(racine);
         gameObject.AddComponent<Bulles>().Installer(this, racine);
 
         ConstruireBandeau();
@@ -955,7 +957,7 @@ public partial class InterfaceJeu : MonoBehaviour
     void ConstruireMenuConstruction()
     {
         RectTransform barre = UiRuntime.CreerPanneau(racine, "Construction", UiRuntime.Fond, 20);
-        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-60, 14), new Vector2(1124, 104));
+        UiRuntime.Placer(barre, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-60, 14), new Vector2(1208, 104));
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;
@@ -1022,6 +1024,12 @@ public partial class InterfaceJeu : MonoBehaviour
         fondTampon = tampon.GetComponent<Image>();
         Infobulle.Ajouter(tampon, "<b>Tampon « Interdit aux camions »</b>\nCliquez une rue : tout le tronçon, d'un carrefour au suivant, est interdit aux camions de livraison, qui feront le tour (voitures, cars et pompiers passent toujours). Un second clic lève l'interdiction. Gratuit.\nUtile devant les logements et les lieux de culture, le soir, quand les commerces se font livrer. Attention : un bâtiment que plus aucun camion ne peut atteindre finit à l'arrêt.");
         reperes["Tampon"] = tampon.GetComponent<RectTransform>();
+
+        Button vues = UiRuntime.CreerBoutonIcone(barre, "Vues", Icone("Visible"), () => { Vues.Instance.Suivante(); Annoncer(Vues.Legende(Vues.Instance.Courante)); }, UiRuntime.FondLeger, 16);
+        UiRuntime.Placer(vues.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 274, 0), new Vector2(72, 72));
+        fondVues = vues.GetComponent<Image>();
+        Infobulle.Ajouter(vues, () => "<b>Vues de la carte</b>  ·  en ce moment : " + Vues.Nom(Vues.Instance.Courante) + "\nChaque clic passe à la suivante : <b>Pollution</b> (ce qui salit, ce qui assainit), <b>Voisinage</b> (logements gênés ou valorisés, et pourquoi), <b>Bonheur</b> (logement par logement), puis retour à la carte normale.");
+        reperes["Vues"] = vues.GetComponent<RectTransform>();
 
         // Plateaux de cartes, un par famille
         if (banque != null)
@@ -1272,6 +1280,7 @@ public partial class InterfaceJeu : MonoBehaviour
             UiRuntime.Teinter(paire.Value, actif ? UiRuntime.Selection : new Color(1, 1, 1, 0.001f));
         }
         UiRuntime.Teinter(fondDemolition.GetComponent<Button>(), souris.OutilActif == MouseRayCast.Outil.Demolition ? UiRuntime.Rouge : UiRuntime.FondLeger);
+        UiRuntime.Teinter(fondVues.GetComponent<Button>(), Vues.Instance != null && Vues.Instance.Courante != Vues.Vue.Aucune ? new Color(0.62f, 0.74f, 0.86f) : UiRuntime.FondLeger);
         boutonAnnuler.interactable = souris.PeutAnnuler;
         Transform flecheAnnuler = boutonAnnuler.transform.Find("Icone");
         if (flecheAnnuler != null) flecheAnnuler.GetComponent<Image>().color = souris.PeutAnnuler ? UiRuntime.Clair : new Color(0.17f, 0.16f, 0.19f, 0.30f);

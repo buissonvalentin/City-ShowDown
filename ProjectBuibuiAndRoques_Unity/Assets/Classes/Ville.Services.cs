@@ -22,7 +22,23 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>Vrai pour un bâtiment dont une ville ne peut avoir qu'un exemplaire.</summary>
         public static bool EstUnique(Amenagement a)
         {
-            return a is BatimentAdministratif || a is Caserne || a is Hopital || a is GareRoutiere || a is Banque;
+            return a is BatimentAdministratif || a is Caserne || a is Hopital || a is GareRoutiere || a is Banque || a is Aeroport;
+        }
+
+        /// <summary>Gares ferroviaires reliées à la route.</summary>
+        public int GaresFerroviaires { get { return NombreRelies<GareFerroviaire>(); } }
+        public bool AUnAeroport { get { return NombreRelies<Aeroport>() > 0; } }
+
+        /// <summary>Ce que le train et l'avion ajoutent aux arrivées du mois : 1 sans desserte, jusqu'à 2,25.</summary>
+        public float Desserte
+        {
+            get { return 1f + Equilibrage.ArriveesParGare * System.Math.Min(GaresFerroviaires, Equilibrage.GaresComptees) + (AUnAeroport ? Equilibrage.ArriveesAvecAeroport : 0f); }
+        }
+
+        /// <summary>Vrai si l'emprise touche le bord est de la carte, que longe la voie ferrée.</summary>
+        public bool ToucheLaVoieFerree(Amenagement a)
+        {
+            return a.PosX + a.Taille == map.Taille;
         }
 
         public bool AUnHopital { get { return NombreRelies<Hopital>() > 0; } }

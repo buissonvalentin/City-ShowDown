@@ -181,6 +181,7 @@ namespace ProjectRoquesAndBuiBui
             if (!EstDebloque(a)) return "« " + a.Nom.Trim() + " » se débloque à " + Texte.Nombre(a.PopulationRequise) + " habitants.";
             if (!map.VerifierPlace(a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
             if (a is BatimentAdministratif && NombreDeMairies > 0) return "La ville a déjà sa mairie : une seule suffit.";
+            if (a is GareFerroviaire && !ToucheLaVoieFerree(a)) return "La gare se pose contre la voie ferrée : tout au bord est de la carte, le long des rails.";
             if (DejaPose(a)) return "La ville a déjà ce bâtiment (« " + a.Nom.Trim() + " ») : un seul suffit.";
             return null;
         }
@@ -555,7 +556,7 @@ namespace ProjectRoquesAndBuiBui
             {
                 // L'élan va de 0 (bonheur tout juste suffisant) à 1 (ville très heureuse).
                 float elan = Math.Min(1f, (bonheurClasse - Equilibrage.BonheurMinPourArriver) / (Equilibrage.BonheurArriveeMax - Equilibrage.BonheurMinPourArriver));
-                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat * partMigratoire;
+                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat * partMigratoire * Desserte;
                 float flux = Equilibrage.ArriveesDeBase * (0.5f + 0.5f * elan) + populationTotale * Equilibrage.TauxArriveeMax * elan;
                 int candidats = (int)(flux * part * attrait);
                 int arrivees = Math.Max(0, Math.Min(candidats, capacite - pop));

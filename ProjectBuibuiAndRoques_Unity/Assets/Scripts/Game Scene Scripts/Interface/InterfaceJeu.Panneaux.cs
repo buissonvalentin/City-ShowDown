@@ -920,14 +920,74 @@ public partial class InterfaceJeu
         legendeCourbes.font = UiRuntime.PoliceManuscrite;
         legendeFantome = legendeCourbes;
 
-        Button menu = UiRuntime.CreerBouton(boite, "Menu", "Retour au menu", 21, RetourAuMenu);
-        UiRuntime.Placer(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-400, 20), new Vector2(340, 50));
-        finRejouer = UiRuntime.CreerBouton(boite, "Rejouer", "Rejouer cette carte", 21, RejouerLaGraine, UiRuntime.FondSurvol);
-        UiRuntime.Placer(finRejouer.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(400, 50));
+        Button menu = UiRuntime.CreerBouton(boite, "Menu", "Retour au menu", 20, RetourAuMenu);
+        UiRuntime.Placer(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-450, 20), new Vector2(280, 50));
+        finRejouer = UiRuntime.CreerBouton(boite, "Rejouer", "Rejouer cette carte", 20, RejouerLaGraine, UiRuntime.FondSurvol);
+        UiRuntime.Placer(finRejouer.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-150, 20), new Vector2(280, 50));
         Infobulle.Ajouter(finRejouer, "<b>Rejouer cette carte</b>\nMême mode, même carte, mêmes événements, mêmes Prix du Jury. À la fin, les courbes de cette partie-ci seront tracées au crayon sous les nouvelles.");
-        Button voir = UiRuntime.CreerBouton(boite, "Voir", "Admirer la ville", 21, () => ecranFin.gameObject.SetActive(false), UiRuntime.FondSurvol);
-        UiRuntime.Placer(voir.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(400, 20), new Vector2(340, 50));
+        Button retro = UiRuntime.CreerBouton(boite, "Retrospective", "Rétrospective", 20, () => MontrerLaRetrospective(true), new Color(0.80f, 0.86f, 0.92f));
+        UiRuntime.Placer(retro.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(150, 20), new Vector2(280, 50));
+        Infobulle.Ajouter(retro, "<b>Rétrospective</b>\nLa ville revue en accéléré, du premier mois au dernier, toujours sous le même angle.");
+        Button voir = UiRuntime.CreerBouton(boite, "Voir", "Admirer la ville", 20, () => ecranFin.gameObject.SetActive(false), UiRuntime.FondSurvol);
+        UiRuntime.Placer(voir.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(450, 20), new Vector2(280, 50));
+
+        // La rétrospective : les photos du mandat, qui défilent par-dessus la gazette.
+        ecranRetro = UiRuntime.CreerPanneau(ecranFin, "Retro", new Color(0.10f, 0.09f, 0.08f, 0.92f), 0);
+        UiRuntime.Etirer(ecranRetro, 0, 0);
+        ecranRetro.GetComponent<Image>().raycastTarget = true;
+        RectTransform cadreRetro = UiRuntime.CreerPanneau(ecranRetro, "Cadre", UiRuntime.FondLeger, 12);
+        UiRuntime.Placer(cadreRetro, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1320, 800));
+        GameObject ecran = new GameObject("Photo", typeof(RectTransform));
+        ecran.transform.SetParent(cadreRetro, false);
+        photoRetro = ecran.AddComponent<RawImage>();
+        UiRuntime.Placer(photoRetro.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(1280, 720));
+        legendeRetro = UiRuntime.CreerTexte(cadreRetro, "Legende", "", 24, TextAnchor.MiddleLeft, UiRuntime.Clair);
+        legendeRetro.font = UiRuntime.PoliceManuscrite;
+        UiRuntime.Placer(legendeRetro.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(26, 10), new Vector2(900, 44));
+        Button fermerRetro = UiRuntime.CreerBouton(cadreRetro, "Fermer", "Fermer", 20, () => MontrerLaRetrospective(false), UiRuntime.FondSurvol);
+        UiRuntime.Placer(fermerRetro.GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 8), new Vector2(200, 46));
+        ecranRetro.gameObject.SetActive(false);
         ecranFin.gameObject.SetActive(false);
+    }
+
+    RectTransform ecranRetro;
+    RawImage photoRetro;
+    Text legendeRetro;
+    Coroutine defilementRetro;
+
+    public bool RetrospectiveAffichee { get { return ecranRetro != null && ecranRetro.gameObject.activeSelf; } }
+
+    public void MontrerLaRetrospective(bool oui)
+    {
+        if (defilementRetro != null) StopCoroutine(defilementRetro);
+        defilementRetro = null;
+        ecranRetro.gameObject.SetActive(oui);
+        if (oui)
+        {
+            ecranRetro.SetAsLastSibling();
+            defilementRetro = StartCoroutine(DefilerLaRetrospective());
+        }
+    }
+
+    System.Collections.IEnumerator DefilerLaRetrospective()
+    {
+        Retrospective album = Retrospective.Instance;
+        if (album == null || album.Images.Count == 0)
+        {
+            legendeRetro.text = "Aucune photo n'a été prise pendant ce mandat.";
+            yield break;
+        }
+        while (true)
+        {
+            for (int i = 0; i < album.Images.Count; i++)
+            {
+                Retrospective.Image image = album.Images[i];
+                photoRetro.texture = image.photo;
+                legendeRetro.text = "Mois " + (image.mois + 1) + "  ·  " + Texte.Nombre(image.population) + " habitants   (" + (i + 1) + " / " + album.Images.Count + ")";
+                // Un temps d'arrêt sur la dernière image : la ville telle qu'on la laisse.
+                yield return new WaitForSecondsRealtime(i == album.Images.Count - 1 ? 2.5f : 0.28f);
+            }
+        }
     }
 
     Text legendeFantome, finClassement;
