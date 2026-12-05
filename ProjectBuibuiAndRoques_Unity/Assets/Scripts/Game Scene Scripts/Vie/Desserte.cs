@@ -13,7 +13,7 @@ public class Desserte : MonoBehaviour
     public static Desserte Instance { get; private set; }
 
     /// <summary>Axe de la voie, juste à l'est de la dernière colonne de cases.</summary>
-    public static float XDeLaVoie { get { return Equilibrage.TailleCarte * Placement.TailleCase + 7f; } }
+    public static float XDeLaVoie { get { return Equilibrage.TailleCarte * Placement.TailleCase + 5.2f; } }
     const float ZMin = -420f, ZMax = 1620f;
 
     Transform racine, train, avion;
@@ -26,6 +26,40 @@ public class Desserte : MonoBehaviour
 
     /// <summary>Position du train le long de la voie, ou NaN s'il n'y en a pas en route.</summary>
     public float ZDuTrain { get { return trainEnRoute && train != null ? train.position.z - sensDuTrain * 40f : float.NaN; } }
+    readonly Dictionary<Amenagement, GameObject> quais = new Dictionary<Amenagement, GameObject>();
+    float prochainExamenDesQuais;
+
+    /// <summary>
+    /// Chaque gare reçoit son quai, côté voie : il va du bord de la carte jusqu'au rail, quelle que soit
+    /// l'orientation du bâtiment (son entrée, elle, se tourne vers la route).
+    /// </summary>
+    void TenirLesQuais(Ville v)
+    {
+        if (Time.unscaledTime < prochainExamenDesQuais) return;
+        prochainExamenDesQuais = Time.unscaledTime + 0.5f;
+        List<Amenagement> partis = null;
+        foreach (KeyValuePair<Amenagement, GameObject> q in quais)
+            if (!v.Amenagements.Contains(q.Key)) { Destroy(q.Value); if (partis == null) partis = new List<Amenagement>(); partis.Add(q.Key); }
+        if (partis != null) foreach (Amenagement a in partis) quais.Remove(a);
+        foreach (Amenagement a in v.Amenagements)
+        {
+            if (!(a is GareFerroviaire) || quais.ContainsKey(a)) continue;
+            Transform q = new GameObject("Quai").transform;
+            q.SetParent(racine, false);
+            float bord = Equilibrage.TailleCarte * Placement.TailleCase, longueur = a.Taille * Placement.TailleCase - 2f;
+            float z = (a.PosY + a.Taille / 2f) * Placement.TailleCase, largeur = XDeLaVoie - 1.9f - (bord - 3f);
+            float x = bord - 3f + largeur / 2f;
+            Color beton = new Color(0.72f, 0.70f, 0.66f), metal = new Color(0.34f, 0.36f, 0.39f), jaune = new Color(0.93f, 0.76f, 0.18f);
+            Boite(q, beton, new Vector3(x, 0.55f, z), new Vector3(largeur, 1.1f, longueur));
+            Boite(q, jaune, new Vector3(XDeLaVoie - 2.2f, 1.11f, z), new Vector3(0.3f, 0.04f, longueur));
+            for (float dz = -longueur / 2f + 3f; dz <= longueur / 2f - 3f; dz += 8f)
+                Boite(q, metal, new Vector3(bord - 1.6f, 2.8f, z + dz), new Vector3(0.25f, 3.4f, 0.25f));
+            Boite(q, metal, new Vector3(bord - 0.4f, 4.6f, z), new Vector3(5.2f, 0.2f, longueur - 2f));
+            quais[a] = q.gameObject;
+        }
+    }
+
+    public int QuaisPoses { get { return quais.Count; } }
     public int TrainsPasses { get; private set; }
     public int AvionsPasses { get; private set; }
 
@@ -156,6 +190,7 @@ public class Desserte : MonoBehaviour
         Ville v = GameManager.VilleActive;
         if (v == null || train == null) return;
         float dt = v.JeuEnPause ? 0f : Time.deltaTime;
+        TenirLesQuais(v);
 
         // ----- Le train -----
         if (trainEnRoute)

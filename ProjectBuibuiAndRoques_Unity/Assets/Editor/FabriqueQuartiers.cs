@@ -251,17 +251,6 @@ public static class FabriqueQuartiers
         Pose("Blanc", -13.5f, sol + 11.4f, -1.66f, 2.4f, 2.4f, 0.1f);
         Pose("Sombre", -13.5f, sol + 12.5f, -1.72f, 0.14f, 1f, 0.06f);
         Pose("Sombre", -13.1f, sol + 12.5f, -1.72f, 0.8f, 0.14f, 0.06f);
-        // Le quai et son abri, puis la voie.
-        Pose("Beton", 0f, sol, 11.5f, 36f, 0.7f, 6f);
-        Pose("Jaune", 0f, sol + 0.7f, 14.2f, 36f, 0.03f, 0.3f);
-        foreach (float x in new[] { -15f, -7.5f, 0f, 7.5f, 15f })
-            Cylindre("Metal", x, sol + 0.7f, 11.5f, 0.16f, 3.4f, 6);
-        Pose("Metal", 0f, sol + 4.1f, 11.5f, 36f, 0.2f, 6.6f);
-        Pose("Gravier", 0f, sol, 16.6f, 37.6f, 0.12f, 3.6f);
-        for (float x = -18f; x <= 18f; x += 1.5f)
-            Pose("BrunNoir", x, sol + 0.12f, 16.6f, 0.4f, 0.1f, 2.8f);              // traverses
-        Pose("Metal", 0f, sol + 0.22f, 15.8f, 37.6f, 0.14f, 0.14f);
-        Pose("Metal", 0f, sol + 0.22f, 17.4f, 37.6f, 0.14f, 0.14f);
         // Un banc et un plan de la ville sur le parvis.
         Pose("BrunNoir", 11f, sol, -10f, 2.4f, 0.5f, 0.6f);
         Pose("Bleu", -8f, sol, -11f, 1.6f, 2.2f, 0.2f);

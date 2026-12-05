@@ -551,7 +551,11 @@ public class CapturesAuto : MonoBehaviour
             yield return new WaitForSecondsRealtime(0.1f);
         }
         yield return Capturer("14c-gare-et-train");
-        Viser(new Vector3(120f, 150f, 260f), new Vector3(45f, 0f, 0f));
+        Viser(new Vector3(1140f, 55f, Ville.SortieY * Placement.TailleCase - 20f), new Vector3(38f, 60f, 0f));
+        yield return new WaitForSecondsRealtime(1f);
+        yield return Capturer("14c2-quai-de-la-gare");
+        ui.FermerPanneaux();
+        Viser(new Vector3(150f, 210f, 200f), new Vector3(45f, 0f, 0f));
         if (Vues.Instance != null)
         {
             Vues.Instance.Montrer(Vues.Vue.Pollution);

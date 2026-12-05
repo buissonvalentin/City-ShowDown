@@ -1025,7 +1025,7 @@ public partial class InterfaceJeu : MonoBehaviour
         Infobulle.Ajouter(tampon, "<b>Tampon « Interdit aux camions »</b>\nCliquez une rue : tout le tronçon, d'un carrefour au suivant, est interdit aux camions de livraison, qui feront le tour (voitures, cars et pompiers passent toujours). Un second clic lève l'interdiction. Gratuit.\nUtile devant les logements et les lieux de culture, le soir, quand les commerces se font livrer. Attention : un bâtiment que plus aucun camion ne peut atteindre finit à l'arrêt.");
         reperes["Tampon"] = tampon.GetComponent<RectTransform>();
 
-        Button vues = UiRuntime.CreerBoutonIcone(barre, "Vues", Icone("Visible"), () => { Vues.Instance.Suivante(); Annoncer(Vues.Legende(Vues.Instance.Courante)); }, UiRuntime.FondLeger, 16);
+        Button vues = UiRuntime.CreerBoutonIcone(barre, "Vues", Icone("Visible"), () => { FermerPanneaux(); Vues.Instance.Suivante(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(vues.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 274, 0), new Vector2(72, 72));
         fondVues = vues.GetComponent<Image>();
         Infobulle.Ajouter(vues, () => "<b>Vues de la carte</b>  ·  en ce moment : " + Vues.Nom(Vues.Instance.Courante) + "\nChaque clic passe à la suivante : <b>Pollution</b> (ce qui salit, ce qui assainit), <b>Voisinage</b> (logements gênés ou valorisés, et pourquoi), <b>Bonheur</b> (logement par logement), puis retour à la carte normale.");
