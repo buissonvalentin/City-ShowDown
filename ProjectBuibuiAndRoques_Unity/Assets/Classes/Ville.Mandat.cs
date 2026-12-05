@@ -171,6 +171,51 @@ namespace ProjectRoquesAndBuiBui
             if (numeroTour >= 12 && population > 0) bonheurLePlusBas = Math.Min(bonheurLePlusBas, bonheur);
         }
 
+        /// <summary>La mémoire du mandat part dans la sauvegarde : courbes, crises, mois dans le rouge, faits des rues.</summary>
+        void CapturerLHistorique(EtatMandat e)
+        {
+            e.HistoPopulation.AddRange(histoPopulation);
+            e.HistoBonheur.AddRange(histoBonheur);
+            e.HistoArgent.AddRange(histoArgent);
+            foreach (TypeEvenement t in evenementsSubis) e.EvenementsSubis.Add((int)t);
+            e.BonheurLePlusBas = bonheurLePlusBas;
+            e.SommeDesEmbouteillages = sommeDesEmbouteillages;
+            e.MoisDeDecouvert = moisDeDecouvert;
+            e.MoisComptes = moisComptes;
+            e.LivraisonsRecues = LivraisonsRecues;
+            e.MoisDArret = MoisDArret;
+            e.AuTravailAPied = Rues.AuTravailAPied; e.AuTravailEnVoiture = Rues.AuTravailEnVoiture;
+            e.Trajets = Rues.Trajets; e.TrajetsBloques = Rues.TrajetsBloques;
+            e.Pointages = Rues.Pointages; e.Retards = Rues.Retards;
+            Registre.Capturer(e);
+            foreach (Demande d in demandes)
+                e.Demandes.Add(new EtatDemande2 { Qui = d.Qui != null ? Registre.Habitants.IndexOf(d.Qui) : -1, Type = (int)d.Type, Echeance = d.Echeance, Etat = (int)d.Etat, Texte = d.Texte });
+        }
+
+        void RestaurerLHistorique(EtatMandat e)
+        {
+            // Une sauvegarde d'avant cette mémoire n'a rien retenu : on garde alors les valeurs de départ.
+            if (e.MoisComptes == 0 && e.HistoPopulation.Count == 0 && e.EvenementsSubis.Count == 0 && e.Habitants.Count == 0) return;
+            histoPopulation.Clear(); histoPopulation.AddRange(e.HistoPopulation);
+            histoBonheur.Clear(); histoBonheur.AddRange(e.HistoBonheur);
+            histoArgent.Clear(); histoArgent.AddRange(e.HistoArgent);
+            evenementsSubis.Clear();
+            foreach (int t in e.EvenementsSubis) evenementsSubis.Add((TypeEvenement)t);
+            bonheurLePlusBas = e.BonheurLePlusBas;
+            sommeDesEmbouteillages = e.SommeDesEmbouteillages;
+            moisDeDecouvert = e.MoisDeDecouvert;
+            moisComptes = e.MoisComptes;
+            LivraisonsRecues = e.LivraisonsRecues;
+            MoisDArret = e.MoisDArret;
+            Rues.AuTravailAPied = e.AuTravailAPied; Rues.AuTravailEnVoiture = e.AuTravailEnVoiture;
+            Rues.Trajets = e.Trajets; Rues.TrajetsBloques = e.TrajetsBloques;
+            Rues.Pointages = e.Pointages; Rues.Retards = e.Retards;
+            Registre.Restaurer(e, this);
+            demandes.Clear();
+            foreach (EtatDemande2 d in e.Demandes)
+                demandes.Add(new Demande { Qui = d.Qui >= 0 && d.Qui < Registre.Habitants.Count ? Registre.Habitants[d.Qui] : null, Type = (TypeDemande)d.Type, Echeance = d.Echeance, Etat = (EtatDemande)d.Etat, Texte = d.Texte });
+        }
+
         /// <summary>Appelé quand un événement commence : la gazette et le registre s'en souviennent.</summary>
         void NoterLEvenement(TypeEvenement type)
         {
@@ -275,7 +320,7 @@ namespace ProjectRoquesAndBuiBui
                     mesure = Texte.Nombre(population) + " habitants pour un record de " + Texte.Nombre(populationMax) + tropPetite;
                     return assezGrande && population >= populationMax * 0.97f;
                 case TypePrix.SangFroid:
-                    mesure = evenementsSubis.Count + " crises, bonheur au plus bas " + Texte.Pourcent(bonheurLePlusBas);
+                    mesure = evenementsSubis.Count + (evenementsSubis.Count > 1 ? " crises" : " crise") + ", bonheur au plus bas " + Texte.Pourcent(bonheurLePlusBas);
                     return evenementsSubis.Count >= 2 && bonheurLePlusBas >= 55f;
                 case TypePrix.LogementPourTous:
                     mesure = Registre.Evictions + " ouvriers chassés, " + Texte.Nombre(populationOuvriere) + " ouvriers logés";
@@ -284,7 +329,7 @@ namespace ProjectRoquesAndBuiBui
                     mesure = DemandesTenues + (DemandesTenues > 1 ? " demandes tenues sur " : " demande tenue sur ") + Demandes.Count;
                     return DemandesTenues >= 2;
                 case TypePrix.Ponctualite:
-                    mesure = Rues.Pointages > 0 ? Rues.Retards + " retards sur " + Rues.Pointages + " pointages" : "aucun pointage observé";
+                    mesure = Rues.Pointages > 0 ? Rues.Retards + " retards sur " + Rues.Pointages + " pointages" + (Rues.Pointages < 50 ? " (50 au minimum)" : "") : "aucun pointage observé";
                     return Rues.Pointages >= 50 && Rues.Retards * 100 < Rues.Pointages * 5;
                 case TypePrix.VilleFluide:
                 {

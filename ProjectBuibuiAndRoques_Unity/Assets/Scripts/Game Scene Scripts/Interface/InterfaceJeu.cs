@@ -961,7 +961,7 @@ public partial class InterfaceJeu : MonoBehaviour
         reperes["Construction"] = barre;
 
         BanqueInterface banque = BanqueInterface.Instance;
-        string[] icones = { "Map", "Home", "Energy", "Hammer", "Film", "Camera", "Flag" };
+        string[] icones = { "Route", "Home", "Energy", "Usine", "Culture", "Tourisme", "Administration" };
         float x = 18;
         for (int i = 0; i < Fiche.Familles.Length; i++)
         {
@@ -996,7 +996,7 @@ public partial class InterfaceJeu : MonoBehaviour
         // Démolition
         RectTransform separateur = UiRuntime.CreerPanneau(barre, "Separateur", new Color(0, 0, 0, 0.3f), 0);
         UiRuntime.Placer(separateur, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 6, 0), new Vector2(2, 70));
-        Button demolir = UiRuntime.CreerBoutonIcone(barre, "Demolir", Icone("Bomb"), () => { FermerPlateau(); souris.ToggleDestroyMode(); }, UiRuntime.FondLeger, 16);
+        Button demolir = UiRuntime.CreerBoutonIcone(barre, "Demolir", Icone("Bulldozer"), () => { FermerPlateau(); souris.ToggleDestroyMode(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(demolir.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 22, 0), new Vector2(72, 72));
         fondDemolition = demolir.GetComponent<Image>();
         Infobulle.Ajouter(demolir, "<b>Démolir</b> (touche de démolition, X par défaut)\nCliquez sur un bâtiment ou une route pour le supprimer. " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix d'achat sont rendus.");

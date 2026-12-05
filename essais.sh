@@ -1,5 +1,5 @@
 #!/bin/bash
-# Parties d'essai automatiques : ./essais.sh [dossier] [premier] [dernier] [vitesse]
+# Parties d'essai automatiques : ./essais.sh [dossier] [premier] [dernier] [vitesse] [-mode sprint|austerite|marathon|bacasable] [-mois N]
 # Chaque partie contre-la-montre est jouée en accéléré par un joueur automatique, dans son propre lancement du jeu ;
 # un rapport essai-NN.txt et quelques captures sont écrits dans le dossier.
 cd "$(dirname "$0")"
@@ -11,9 +11,9 @@ mkdir -p "$D"
 for n in $(seq $PREMIER $DERNIER); do
   NN=$(printf "%02d" $n)
   rm -f "$D/essai-$NN-termine.txt"
-  "./Build/CityShowdown.exe" -screen-width 1600 -screen-height 900 -screen-fullscreen 0 -essai $n -rapport "$(pwd -W)/$D" -vitesse $VITESSE -logFile "$(pwd -W)/unity-essai.log" >/dev/null 2>&1 &
+  "./Build/CityShowdown.exe" -screen-width 1600 -screen-height 900 -screen-fullscreen 0 -essai $n -rapport "$(pwd -W)/$D" -vitesse $VITESSE $5 $6 $7 $8 -logFile "$(pwd -W)/unity-essai.log" >/dev/null 2>&1 &
   PID=$!
-  for i in $(seq 1 140); do
+  for i in $(seq 1 ${ATTENTE:-140}); do
     sleep 3
     [ -f "$D/essai-$NN-termine.txt" ] && break
     kill -0 $PID 2>/dev/null || break

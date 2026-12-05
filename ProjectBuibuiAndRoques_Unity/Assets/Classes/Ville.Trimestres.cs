@@ -534,6 +534,7 @@ namespace ProjectRoquesAndBuiBui
             foreach (Promesse p in promesses)
                 if (p.Etat == EtatPromesse.Tenue) e.PromessesTenues++;
                 else if (p.Etat == EtatPromesse.Trahie) e.PromessesTrahies++;
+            CapturerLHistorique(e);
             return e;
         }
 
@@ -566,6 +567,7 @@ namespace ProjectRoquesAndBuiBui
             promesses.Clear();
             for (int i = 0; i < e.PromessesTenues; i++) promesses.Add(new Promesse { Etat = EtatPromesse.Tenue, Texte = "" });
             for (int i = 0; i < e.PromessesTrahies; i++) promesses.Add(new Promesse { Etat = EtatPromesse.Trahie, Texte = "" });
+            RestaurerLHistorique(e);
         }
 
         #endregion
@@ -591,5 +593,34 @@ namespace ProjectRoquesAndBuiBui
         public int MoisDeSanction;
         public int PromessesTenues;
         public int PromessesTrahies;
+        // Mémoire du mandat : sans elle, une partie rechargée oubliait ses crises, ses courbes et ses mois dans le rouge.
+        public List<float> HistoPopulation = new List<float>(), HistoBonheur = new List<float>(), HistoArgent = new List<float>();
+        public List<int> EvenementsSubis = new List<int>();
+        public float BonheurLePlusBas = 100f, SommeDesEmbouteillages;
+        public int MoisDeDecouvert, MoisComptes;
+        public int LivraisonsRecues, MoisDArret;
+        public int AuTravailAPied, AuTravailEnVoiture, Trajets, TrajetsBloques, Pointages, Retards;
+        // Les habitants suivis et leurs demandes : rechargés, ils gardent leur nom, leur histoire et leur emploi.
+        public List<EtatHabitant> Habitants = new List<EtatHabitant>();
+        public int ProchainNumero = 1;
+        public int Arrivees, Departs, Demenagements, Embauches, EmploisPerdus, Echanges, Evictions;
+        public List<EtatDemande2> Demandes = new List<EtatDemande2>();
+    }
+
+    /// <summary>Un habitant suivi, tel que la sauvegarde le retient (logement et emploi repérés par leur case).</summary>
+    [Serializable]
+    public class EtatHabitant
+    {
+        public string Nom, Histoire;
+        public int Classe, Numero, Arrivee, Demenagements, EmploisPerdus, Greves, Evenements;
+        public int LogementX = -1, LogementY = -1, EmploiX = -1, EmploiY = -1;
+    }
+
+    /// <summary>Une demande d'habitant dans la sauvegarde ; Qui est le rang de l'habitant dans la liste, ou -1.</summary>
+    [Serializable]
+    public class EtatDemande2
+    {
+        public int Qui = -1, Type, Echeance, Etat;
+        public string Texte;
     }
 }

@@ -138,9 +138,9 @@ public partial class InterfaceJeu
         SousTitre(liste, "Les cartes de construction");
         LigneDAide(liste, "SmileyHappy", UiRuntime.Vert, "<b>Valorise</b> les logements à ce nombre de cases (zone verte au sol).");
         LigneDAide(liste, "SmileyUnhappy", UiRuntime.Rouge, "<b>Gêne</b> les logements à ce nombre de cases (zone rouge au sol).");
-        LigneDAide(liste, "Crown", UiRuntime.Or, "Logement de la <b>classe aisée</b>.");
+        LigneDAide(liste, "ResidenceAise", UiRuntime.Or, "Logement de la <b>classe aisée</b>.");
         LigneDAide(liste, "Home", UiRuntime.Bleu, "Logement de la <b>classe moyenne</b>.");
-        LigneDAide(liste, "Wrench", UiRuntime.Gris, "Logement de la <b>classe ouvrière</b>.");
+        LigneDAide(liste, "ResidenceOuvriere", UiRuntime.Gris, "Logement de la <b>classe ouvrière</b>.");
         Note(liste, "Carte pâle : trop chère pour l'instant. Carte hachurée « verrouillé » : survolez-la pour savoir quand elle se débloque.");
         SousTitre(liste, "Sur la carte");
         Note(liste, "Cliquez un bâtiment : son rayon d'effet s'affiche au sol, les logements gênés en rouge, valorisés en vert. À la pose, ces logements sourient ou grimacent un instant.");

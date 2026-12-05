@@ -49,6 +49,77 @@ public class EssaisAuto : MonoBehaviour
         yield return null;
     }
 
+    static int moisDeDebordement;
+
+    /// <summary>
+    /// Contrôles de cohérence passés chaque mois : tout chiffre impossible (négatif, hors bornes, plus
+    /// d'habitants que de lits, caisse ou population qui saute sans raison) part dans les anomalies du rapport.
+    /// </summary>
+    static void Controler(Ville v, RapportEssai r, int mois, float caisseApresJeu, int populationAvant)
+    {
+        string ou = "mois " + mois;
+        float[] reels = { v.Argent, v.Revenu, v.Bonheur, v.Attractivite, v.Culture, v.Pollution, v.EnergieProduite, v.EnergieConsomme, v.EauProduite, v.EauConsomme, v.NourritureProduite };
+        string[] noms = { "caisse", "revenu", "bonheur", "attractivité", "culture", "pollution", "énergie produite", "énergie consommée", "eau produite", "eau consommée", "nourriture produite" };
+        for (int i = 0; i < reels.Length; i++)
+        {
+            if (float.IsNaN(reels[i]) || float.IsInfinity(reels[i])) r.Noter("Chiffre invalide : " + noms[i], ou);
+            else if (i >= 2 && reels[i] < -0.001f) r.Noter("Chiffre négatif : " + noms[i], ou + " : " + reels[i]);
+        }
+        if (v.Bonheur > 100.001f) r.Noter("Bonheur au-dessus de 100", ou + " : " + v.Bonheur);
+        if (v.Population < 0 || v.PopulationAisee < 0 || v.PopulationMoyenne < 0 || v.PopulationOuvriere < 0) r.Noter("Population négative", ou);
+        if (v.Population != v.PopulationAisee + v.PopulationMoyenne + v.PopulationOuvriere)
+            r.Noter("Population différente de la somme des classes", ou + " : " + v.Population + " contre " + (v.PopulationAisee + v.PopulationMoyenne + v.PopulationOuvriere));
+        // Un immeuble qui s'embourgeoise ou qu'on démolit laisse ses habitants en trop un mois ou deux : seul un débordement qui dure est anormal.
+        bool deborde = v.PopulationAisee > v.CapaciteLogementAisee || v.PopulationMoyenne > v.CapaciteLogementMoyenne || v.PopulationOuvriere > v.CapaciteLogementOuvriere;
+        moisDeDebordement = deborde ? moisDeDebordement + 1 : 0;
+        if (moisDeDebordement == 3)
+            r.Noter("Une classe déborde de ses logements trois mois de suite", ou + " : aisée " + v.PopulationAisee + "/" + v.CapaciteLogementAisee + ", moyenne " + v.PopulationMoyenne + "/" + v.CapaciteLogementMoyenne + ", ouvrière " + v.PopulationOuvriere + "/" + v.CapaciteLogementOuvriere);
+        if (v.PersonneChomage < 0 || v.PersonneChomage > v.Population) r.Noter("Chômeurs hors bornes", ou + " : " + v.PersonneChomage + " pour " + v.Population + " habitants");
+        if (v.PersonneChomageAisee > v.PopulationAisee || v.PersonneChomageMoyenne > v.PopulationMoyenne || v.PersonneChomageOuvriere > v.PopulationOuvriere)
+            r.Noter("Plus de chômeurs que d'habitants dans une classe", ou);
+        float saut = v.Argent - caisseApresJeu;
+        if (mois > 1 && Mathf.Abs(saut) > 3000000f) r.Noter("Caisse qui saute de plus de 3 millions en un mois sans achat", ou + " : " + Texte.NombreSigne(saut) + " (revenu affiché " + Texte.NombreSigne(v.Revenu) + ")");
+        if (mois > 1 && Mathf.Abs(saut - v.Revenu) > Mathf.Max(60000f, Mathf.Abs(v.Revenu) * 0.5f) && Mathf.Abs(saut) <= 3000000f)
+            r.Noter("Revenu affiché loin de ce que la caisse a vraiment gagné", ou + " : caisse " + Texte.NombreSigne(saut) + ", affiché " + Texte.NombreSigne(v.Revenu));
+        int suivisSansEmploi = SuivisSansEmploi(v);
+        if (mois > 2 && v.PersonneChomage == 0 && suivisSansEmploi >= 2)
+            r.Noter("Plein emploi affiché, mais des habitants suivis se plaignent d'être sans emploi", ou + " : " + suivisSansEmploi + " sur " + v.Registre.Habitants.Count + " suivis");
+        int ecart = v.Population - populationAvant;
+        if (populationAvant >= 200 && Mathf.Abs(ecart) > populationAvant * 0.4f) r.Noter("Population qui varie de plus de 40 % en un mois", ou + " : " + populationAvant + " -> " + v.Population);
+    }
+
+    static int SuivisSansEmploi(Ville v)
+    {
+        int n = 0;
+        foreach (Habitant h in v.Registre.Habitants) if (h.Logement != null && h.Emploi == null) n++;
+        return n;
+    }
+
+    /// <summary>La partie est enregistrée puis relue en mémoire : la ville relue doit avoir les mêmes chiffres.</summary>
+    static void ControlerLaSauvegarde(Ville v, RapportEssai r, int mois)
+    {
+        try
+        {
+            Ville relue = EtatPartie.Capturer(v).Restaurer();
+            string ecarts = "";
+            if (relue.Population != v.Population) ecarts += " population " + v.Population + " -> " + relue.Population;
+            if (Mathf.Abs(relue.Argent - v.Argent) > 1f) ecarts += " caisse " + Texte.Nombre(v.Argent) + " -> " + Texte.Nombre(relue.Argent);
+            if (relue.Amenagements.Count != v.Amenagements.Count) ecarts += " aménagements " + v.Amenagements.Count + " -> " + relue.Amenagements.Count;
+            if (relue.NumeroTour != v.NumeroTour) ecarts += " mois " + v.NumeroTour + " -> " + relue.NumeroTour;
+            if (Mathf.Abs(relue.Bonheur - v.Bonheur) > 0.01f) ecarts += " bonheur " + v.Bonheur + " -> " + relue.Bonheur;
+            if (relue.CapaciteLogement != v.CapaciteLogement) ecarts += " logements " + v.CapaciteLogement + " -> " + relue.CapaciteLogement;
+            if (relue.Registre.Habitants.Count != v.Registre.Habitants.Count) ecarts += " habitants suivis " + v.Registre.Habitants.Count + " -> " + relue.Registre.Habitants.Count;
+            if (SuivisSansEmploi(relue) != SuivisSansEmploi(v)) ecarts += " suivis sans emploi " + SuivisSansEmploi(v) + " -> " + SuivisSansEmploi(relue);
+            if (relue.EvenementsSubis.Count != v.EvenementsSubis.Count) ecarts += " crises retenues " + v.EvenementsSubis.Count + " -> " + relue.EvenementsSubis.Count;
+            if (relue.HistoriquePopulation.Count != v.HistoriquePopulation.Count) ecarts += " mois de courbes " + v.HistoriquePopulation.Count + " -> " + relue.HistoriquePopulation.Count;
+            if (ecarts != "") r.Noter("Sauvegarde relue différente de la partie", "mois " + mois + " :" + ecarts);
+        }
+        catch (System.Exception e)
+        {
+            r.Noter("Sauvegarde impossible à relire", "mois " + mois + " : " + e.Message);
+        }
+    }
+
     static void Viser(Vector3 position, Vector3 cible)
     {
         Transform cam = Camera.main.transform;
@@ -73,9 +144,21 @@ public class EssaisAuto : MonoBehaviour
 
         string[] arguments = System.Environment.GetCommandLineArgs();
         bool duel = System.Array.IndexOf(arguments, "-duel") >= 0 && System.Array.IndexOf(arguments, "-duel") + 1 < arguments.Length;
+        // « -mode sprint|austerite|marathon|bacasable » joue un autre mode ; « -mois N » borne la partie (le bac à sable n'a pas de chrono).
+        ModeDeJeu mode = ModeDeJeu.ContreLaMontre;
+        int iMode = System.Array.IndexOf(arguments, "-mode");
+        if (iMode >= 0 && iMode + 1 < arguments.Length)
+        {
+            string m = arguments[iMode + 1].ToLowerInvariant();
+            mode = m == "sprint" ? ModeDeJeu.Sprint : m == "austerite" ? ModeDeJeu.Austerite : m == "marathon" ? ModeDeJeu.Marathon : m == "bacasable" ? ModeDeJeu.BacASable : ModeDeJeu.ContreLaMontre;
+        }
+        int moisMax = mode == ModeDeJeu.BacASable ? 240 : 100000;
+        int iMois = System.Array.IndexOf(arguments, "-mois");
+        if (iMois >= 0 && iMois + 1 < arguments.Length) int.TryParse(arguments[iMois + 1], out moisMax);
+        bool sansChrono = !ConfigPartie.Pour(mode).AUneLimiteDeTemps;
         // En duel, c'est le départ donné par l'hôte qui lance la partie, chez les deux instances.
         if (duel) yield return PartieDuel.LancerPourEssai(arguments, numero, vitesse);
-        else FindObjectOfType<Manager>().StartGame(ConfigPartie.Pour(ModeDeJeu.ContreLaMontre));
+        else FindObjectOfType<Manager>().StartGame(mode == ModeDeJeu.ContreLaMontre ? ConfigPartie.Pour(mode) : ConfigPartie.PourJouer(mode, Manager.GraineForcee ?? 1));
         yield return new WaitForSecondsRealtime(1.5f);
         GameManager gm = FindObjectOfType<GameManager>();
         Ville ville = gm.ville;
@@ -102,17 +185,38 @@ public class EssaisAuto : MonoBehaviour
         string prochaineCapture = null;
         float attente = 0f;
 
-        while (ville.TempsRestant > 4 && !gm.PartieTerminee)
+        int imagesNormales = 0;
+        float tempsNormal = 0f;
+        float caisseApresJeu = ville.Argent;
+        int populationAvant = 0;
+        float caisseLaPlusBasse = ville.Argent, caisseLaPlusHaute = ville.Argent;
+        int moisDansLeRouge = 0, populationLaPlusHaute = 0;
+        while ((sansChrono || ville.TempsRestant > 4) && !gm.PartieTerminee && dernierMois < moisMax)
         {
             images++;
             float image = Time.unscaledDeltaTime;
+            // Les dernières secondes se jouent à vitesse normale : c'est la fluidité que le joueur aura dans cette ville.
+            bool fin = sansChrono ? dernierMois >= moisMax - 1 : ville.TempsRestant <= 20;
+            if (fin && !duel)
+            {
+                if (gm.Vitesse != 1) gm.Vitesse = 1;
+                else { imagesNormales++; tempsNormal += image; }
+            }
             if (images > 30) { pireImage = Mathf.Max(pireImage, image); if (image > 0.1f) imagesLentes++; }
             if (ville.EvenementEnCours != null) vus.Add(ville.EvenementEnCours.Type);
 
             if (ville.NumeroTour != dernierMois)
             {
                 dernierMois = ville.NumeroTour;
+                Controler(ville, rapport, dernierMois, caisseApresJeu, populationAvant);
+                caisseLaPlusBasse = Mathf.Min(caisseLaPlusBasse, ville.Argent);
+                caisseLaPlusHaute = Mathf.Max(caisseLaPlusHaute, ville.Argent);
+                populationLaPlusHaute = Mathf.Max(populationLaPlusHaute, ville.Population);
+                if (ville.Argent < 0) moisDansLeRouge++;
+                populationAvant = ville.Population;
+                if (!duel && (dernierMois == 60 || dernierMois == 150)) ControlerLaSauvegarde(ville, rapport, dernierMois);
                 joueur.JouerUnMois();
+                caisseApresJeu = ville.Argent;
                 TypeEvenement aProvoquer;
                 if (provoques.TryGetValue(dernierMois, out aProvoquer) && ville.EvenementEnCours == null && ville.Population >= 50)
                     ville.DeclencherEvenement(aProvoquer);
@@ -148,6 +252,9 @@ public class EssaisAuto : MonoBehaviour
         float duree = Time.realtimeSinceStartup - debut;
         StringBuilder sb = new StringBuilder();
         sb.AppendLine("ESSAI " + numero + " — " + joueur.Description);
+        sb.AppendLine("Mode : " + ConfigPartie.Pour(mode).Nom + " ; caisse de " + Texte.Nombre(caisseLaPlusBasse) + " à " + Texte.Nombre(caisseLaPlusHaute) + ", " + moisDansLeRouge + " mois dans le rouge ; population la plus haute " + populationLaPlusHaute);
+        if (!duel) ControlerLaSauvegarde(ville, rapport, dernierMois);
+        if (tempsNormal > 1f) sb.AppendLine("À vitesse ×1 en fin de partie : " + (imagesNormales / tempsNormal).ToString("0") + " images par seconde (" + imagesNormales + " images en " + tempsNormal.ToString("0.0") + " s)");
         sb.AppendLine("Partie de " + dernierMois + " mois jouée en " + duree.ToString("0") + " s (vitesse demandée ×" + vitesse + ", réelle ×" + (dernierMois * Regles.DureeTourSecondes / Mathf.Max(1f, duree)).ToString("0.0") + ")");
         sb.AppendLine("Images : " + images + ", la plus lente " + (pireImage * 1000f).ToString("0") + " ms, " + imagesLentes + " au-dessus de 100 ms");
         sb.AppendLine("Ville : " + ville.Population + " habitants, " + ville.Amenagements.Count + " aménagements, " + joueur.Construits + " bâtiments posés par le joueur automatique, bonheur " + Texte.Pourcent(ville.Bonheur));

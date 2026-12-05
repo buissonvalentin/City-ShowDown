@@ -169,5 +169,15 @@ namespace CityShowdown.Tests
             Assert.Greater(cite.CapaciteMax, ((Logement)Catalogue.Creer("Immeuble d'Ouvriers")).CapaciteMax * 3);
             Assert.Greater(piscine.PopulationRequise, 0);
         }
+
+        [Test]
+        public void LaSauvegardeRetientLesCrisesDuMandat()
+        {
+            Ville v = Outils.VilleVide();
+            v.EvenementsSubis.Add(TypeEvenement.Canicule);
+            Ville relue = EtatPartie.Capturer(v).Restaurer();
+            Assert.AreEqual(1, relue.EvenementsSubis.Count);
+            Assert.AreEqual(TypeEvenement.Canicule, relue.EvenementsSubis[0]);
+        }
     }
 }

@@ -265,6 +265,7 @@ public static class UiRuntime
         image.preserveAspect = true;
         image.raycastTarget = false;
         image.enabled = sprite != null;
+        rt.gameObject.AddComponent<EncreIcone>();
         return image;
     }
 

@@ -29,6 +29,7 @@ public class MainMenu : MonoBehaviour {
         UiRuntime.AppliquerPolice(transform);
         // Le fond de la page d'accueil : une petite ville animée, à la place de l'ancienne image fixe.
         if (GetComponent<VitrineAccueil>() == null) gameObject.AddComponent<VitrineAccueil>();
+        PoserLeLogo();
 
         nouvellePartie.onClick.AddListener(() =>
         {
@@ -67,6 +68,34 @@ public class MainMenu : MonoBehaviour {
             FindObjectOfType<MainMenu>().transform.Find("Prompt").GetComponent<PromptWindow>().OpenPrompt(LeaveGame, () => { }, titre, content);
 
         });
+    }
+
+    /// <summary>
+    /// Le titre tapé à la machine laisse la place au logo du jeu : le médaillon ovale en papier vieilli
+    /// (Resources/Logo). Sans l'image, le titre d'origine reste affiché.
+    /// </summary>
+    void PoserLeLogo()
+    {
+        Texture2D dessin = Resources.Load<Texture2D>("Logo/LogoCityShowDown");
+        if (dessin == null) return;
+        foreach (Text t in GetComponentsInChildren<Text>(true))
+        {
+            if (t.text != "City Showdown") continue;
+            RectTransform rt = new GameObject("Logo", typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(t.transform.parent, false);
+            rt.SetSiblingIndex(t.transform.GetSiblingIndex());
+            RawImage image = rt.gameObject.AddComponent<RawImage>();
+            image.texture = dessin;
+            image.raycastTarget = false;
+            float hauteur = 330f;
+            UiRuntime.Placer(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f),
+                new Vector2(hauteur * dessin.width / dessin.height, hauteur));
+            t.gameObject.SetActive(false);
+        }
+        // Le mot « MENU » au-dessus des boutons ne dit rien de plus que le logo : il lui laisse la place.
+        if (boxMainMenu != null)
+            foreach (Text t in boxMainMenu.GetComponentsInChildren<Text>(true))
+                if (t.text == "MENU") t.gameObject.SetActive(false);
     }
 
     void LeaveGame()

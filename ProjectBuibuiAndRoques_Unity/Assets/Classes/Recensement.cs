@@ -184,6 +184,48 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>Ouvriers repoussés plus loin par l'embourgeoisement de leur immeuble.</summary>
         public int Evictions;
 
+        /// <summary>Le registre part dans la sauvegarde : chaque personne avec son histoire, son logement et son emploi.</summary>
+        internal void Capturer(EtatMandat e)
+        {
+            foreach (Habitant h in habitants)
+                e.Habitants.Add(new EtatHabitant
+                {
+                    Nom = h.Nom, Histoire = h.Histoire, Classe = (int)h.Classe, Numero = h.Numero, Arrivee = h.Arrivee,
+                    Demenagements = h.Demenagements, EmploisPerdus = h.EmploisPerdus, Greves = h.Greves, Evenements = h.Evenements,
+                    LogementX = h.Logement != null ? h.Logement.PosX : -1, LogementY = h.Logement != null ? h.Logement.PosY : -1,
+                    EmploiX = h.Emploi != null ? h.Emploi.PosX : -1, EmploiY = h.Emploi != null ? h.Emploi.PosY : -1,
+                });
+            e.ProchainNumero = prochainNumero;
+            e.Arrivees = Arrivees; e.Departs = Departs; e.Demenagements = Demenagements; e.Embauches = Embauches;
+            e.EmploisPerdus = EmploisPerdus; e.Echanges = Echanges; e.Evictions = Evictions;
+        }
+
+        /// <summary>Relit le registre : les bâtiments sont retrouvés par leur case ; une personne dont le logement a disparu n'est pas reprise.</summary>
+        internal void Restaurer(EtatMandat e, Ville v)
+        {
+            habitants.Clear();
+            Dictionary<long, Amenagement> parCase = new Dictionary<long, Amenagement>();
+            foreach (Amenagement a in v.Amenagements)
+                if (!(a is Route)) parCase[a.PosX * 100000L + a.PosY] = a;
+            foreach (EtatHabitant eh in e.Habitants)
+            {
+                Amenagement logement, emploi = null;
+                if (!parCase.TryGetValue(eh.LogementX * 100000L + eh.LogementY, out logement)) continue;
+                if (eh.EmploiX >= 0) parCase.TryGetValue(eh.EmploiX * 100000L + eh.EmploiY, out emploi);
+                habitants.Add(new Habitant
+                {
+                    Cle = "h" + eh.Numero, Nom = eh.Nom, Histoire = eh.Histoire, Classe = (ClasseSocial)eh.Classe, Numero = eh.Numero, Arrivee = eh.Arrivee,
+                    Demenagements = eh.Demenagements, EmploisPerdus = eh.EmploisPerdus, Greves = eh.Greves, Evenements = eh.Evenements,
+                    Logement = logement, Emploi = emploi,
+                });
+            }
+            prochainNumero = Math.Max(1, e.ProchainNumero);
+            Arrivees = e.Arrivees; Departs = e.Departs; Demenagements = e.Demenagements; Embauches = e.Embauches;
+            EmploisPerdus = e.EmploisPerdus; Echanges = e.Echanges; Evictions = e.Evictions;
+            dernierTour = -1;
+            derniersAmenagements = -1;
+        }
+
         /// <summary>Met le registre en accord avec la ville et rend les habitants (toujours les mêmes objets).</summary>
         public List<Habitant> MettreAJour(Ville v)
         {

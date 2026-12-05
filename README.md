@@ -74,6 +74,8 @@ La page d'accueil montre une petite ville animée (`VitrineAccueil.cs`) : les mo
 
 Plein écran ou fenêtre : bouton dans les paramètres, ou touche F11 à tout moment (`Affichage.cs`) ; le choix est gardé dans les réglages.
 
+Les icônes de l'interface sont des dessins en couleur (crayon, encre, touche d'aquarelle) rangés dans `Assets/Resources/IconesCarnet`, une image carrée par nom : `BanqueInterface` les substitue aux icônes vectorielles du même nom, et `EncreIcone` leur donne un matériau (`IconeCarnet.shader`) qui garde leurs couleurs au lieu de les multiplier par la teinte d'encre. Pour ajouter une icône, déposer `Nom.png` dans ce dossier. Le logo du jeu (médaillon ovale) est dans `Assets/Resources/Logo` et s'affiche à l'accueil.
+
 ## Tests et équilibrage
 
 Éditeur fermé, depuis la racine du dépôt :
@@ -101,6 +103,8 @@ Les scripts `tests.sh`, `unity.sh` et `captures.sh` à la racine lancent ces op�
 ### Parties d'essai automatiques
 
 `./essais.sh [dossier] [premier] [dernier] [vitesse]` fait jouer au jeu compilé des parties contre-la-montre complètes, en accéléré (×20 : 30 minutes en 90 secondes). Un joueur automatique (`EssaisAuto.cs`) construit une ville, différemment selon le numéro de la partie, pendant que chaque habitant est contrôlé à chaque image : bloqué, hors de la rue, à travers un bâtiment, obstacle devant une porte, arrivé au travail après l'heure, état incohérent. Chaque partie écrit un rapport `essai-NN.txt` et quelques captures.
+
+`-mode sprint|austerite|marathon|bacasable` joue un autre mode et `-mois N` borne la partie (le bac à sable s'arrête à 240 mois par défaut) : `./essais.sh Essais 4 4 20 -mode bacasable -mois 240`. Chaque mois, les chiffres de la ville sont contrôlés (valeurs négatives ou hors bornes, classe qui déborde de ses logements trois mois de suite, caisse ou population qui saute) ; aux mois 60 et 150 et à la fin, la partie est enregistrée puis relue en mémoire et comparée ; les dernières secondes se jouent à vitesse ×1 pour mesurer la fluidité réelle.
 
 `./duel.sh [dossier] [vitesse] [sprint]` lance deux instances du jeu compilé sur cette machine : l'hôte ouvre un salon, l'invité le rejoint, et deux joueurs automatiques jouent le duel jusqu'au bout. L'invité ne bâtit aucune ferme, pour que la bourse ait de quoi échanger. Chaque rapport porte un bloc DUEL (verdicts reçus, échanges, part migratoire, jalons, classement), à comparer d'une instance à l'autre.
 

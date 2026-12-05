@@ -61,22 +61,23 @@ public static class Fiche
     public static string Pictogramme(Amenagement a)
     {
         Logement l = a as Logement;
-        if (l != null) return l.Classe == ClasseSocial.aisee ? "Crown" : l.Classe == ClasseSocial.moyenne ? "Home" : "Wrench";
-        if (a is Primaire) return "Leaf";
+        if (l != null) return l.Classe == ClasseSocial.aisee ? "ResidenceAise" : l.Classe == ClasseSocial.moyenne ? "Home" : "ResidenceOuvriere";
+        if (a is Primaire) return "Ferme";
         if (a is CompagnieEau || a is StationEpuration) return "Water";
         if (a is CompagnieElectricite) return "Energy";
-        if (a is CompagnieTransport || a is GareRoutiere) return "Compass";
-        if (a is Usine) return "Hammer";
-        if (a is Commercant) return "ShoppingCart";
-        if (a is Bureau) return "FileDocument";
-        if (a is Culture) return "Book";
-        if (a is GareFerroviaire || a is Aeroport) return "Compass";
+        if (a is CompagnieTransport || a is GareRoutiere) return "Transport";
+        if (a is Usine) return "Usine";
+        if (a is Commercant) return "Commerce";
+        if (a is Bureau) return "Bureau";
+        if (a is Culture) return "Culture";
+        if (a is GareFerroviaire) return "Train";
+        if (a is Aeroport) return "Avion";
         if (a is Tourisme) return "Camera";
         if (a is Caserne) return "Fire";
         if (a is Hopital) return "Heart";
         if (a is Banque) return "Coin";
-        if (a is BatimentAdministratif) return "Flag";
-        if (a is Route) return "Map";
+        if (a is BatimentAdministratif) return "Administration";
+        if (a is Route) return "Route";
         return "Star";
     }
 
