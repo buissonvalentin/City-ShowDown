@@ -130,6 +130,26 @@ namespace CityShowdown.Tests
         }
 
         [Test]
+        public void LesCartesDeSecoursNeVontPasAUneVilleRiche()
+        {
+            // Caisse pleine et budget en excédent : ni fonds de cohésion ni filet budgétaire, même pour compléter l'offre.
+            Ville v = VilleATrimestres();
+            for (int tirage = 0; tirage < 12; tirage++)
+            {
+                v.Argent = 9000000f;
+                v.Revenu = 600000f;
+                v.RendreLeBilan();
+                Assert.AreEqual(3, v.CartesProposees.Count, "tirage " + tirage);
+                foreach (Carte c in v.CartesProposees)
+                {
+                    Assert.AreNotEqual(TypeCarte.FondsDeCohesion, c.Type, "tirage " + tirage);
+                    Assert.AreNotEqual(TypeCarte.FiletBudgetaire, c.Type, "tirage " + tirage);
+                }
+                v.Tour();
+            }
+        }
+
+        [Test]
         public void LeFondsDeCohesionVerseChaqueMois()
         {
             Ville sans = VilleATrimestres(), avec = VilleATrimestres();

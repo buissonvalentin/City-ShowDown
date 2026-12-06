@@ -389,7 +389,7 @@ namespace ProjectRoquesAndBuiBui
 
         /// <summary>
         /// Trois cartes : d'abord celles qui répondent aux problèmes de la ville, les plus aigus en tête, puis de quoi
-        /// compléter, tiré au sort par la graine. Une carte déjà retenue ne revient pas.
+        /// compléter, tiré au sort par la graine (jamais une carte de secours). Une carte déjà retenue ne revient pas.
         /// </summary>
         void TirerLesCartes()
         {
@@ -400,6 +400,9 @@ namespace ProjectRoquesAndBuiBui
                 if (cartesRetenues.Contains(type)) continue;
                 Carte c = Modele(type);
                 Evaluer(c);
+                // Les cartes de secours ne vont qu'aux villes qui en ont besoin : elles ne servent pas à compléter
+                // l'offre (pas de fonds de cohésion ni de filet budgétaire pour une caisse pleine).
+                if (c.Urgence <= 0f && (type == TypeCarte.FondsDeCohesion || type == TypeCarte.FiletBudgetaire)) continue;
                 (c.Urgence > 0f ? utiles : autres).Add(c);
             }
             utiles.Sort((a, b) => b.Urgence != a.Urgence ? b.Urgence.CompareTo(a.Urgence) : a.Type.CompareTo(b.Type));
