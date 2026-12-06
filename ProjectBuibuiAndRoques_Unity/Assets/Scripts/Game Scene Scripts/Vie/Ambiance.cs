@@ -78,6 +78,13 @@ public class Ambiance : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("ambiance", chrono);
+    }
+
+    void Actualiser()
+    {
         Ville ville = GameManager.VilleActive;
         if (ville != null && !ville.JeuEnPause) heure = Mathf.Repeat(heure + Time.deltaTime / DureeJournee, 1f);
         if (heureImposee >= 0f) { heure = heureImposee; heureImposee = -1f; }

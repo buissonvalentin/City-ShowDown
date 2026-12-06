@@ -50,6 +50,13 @@ public class Flux : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("flèches de flux", chrono);
+    }
+
+    void Actualiser()
+    {
         if (souris == null) souris = FindObjectOfType<MouseRayCast>();
         Ville ville = GameManager.VilleActive;
         Amenagement a = souris != null && souris.OutilActif == MouseRayCast.Outil.Aucun ? souris.Selection : null;

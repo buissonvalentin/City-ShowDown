@@ -35,6 +35,48 @@ namespace ProjectRoquesAndBuiBui
             get { return 1f + Equilibrage.ArriveesParGare * System.Math.Min(GaresFerroviaires, Equilibrage.GaresComptees) + (AUnAeroport ? Equilibrage.ArriveesAvecAeroport : 0f); }
         }
 
+        /// <summary>
+        /// Habitants qui peuvent s'installer en un mois, tous moyens d'arriver confondus : la route seule en amène
+        /// peu ; chaque gare reliée et l'aéroport relèvent le plafond.
+        /// </summary>
+        public int ArriveesMaxParMois
+        {
+            get
+            {
+                return Equilibrage.ArriveesMaxParLaRoute
+                    + Equilibrage.ArriveesMaxParGare * Math.Min(GaresFerroviaires, Equilibrage.GaresComptees)
+                    + (AUnAeroport ? Equilibrage.ArriveesMaxAvecAeroport : 0);
+            }
+        }
+
+        /// <summary>Ce que le joueur peut construire pour relever le plafond des arrivées, en une phrase.</summary>
+        public string ConseilDeDesserte
+        {
+            get
+            {
+                bool gare = GaresFerroviaires < Equilibrage.GaresComptees, aeroport = !AUnAeroport;
+                if (gare && aeroport) return "Une gare ferroviaire (+" + Equilibrage.ArriveesMaxParGare + ") ou un aéroport (+" + Equilibrage.ArriveesMaxAvecAeroport + ") en ferait venir davantage.";
+                if (gare) return "Une gare ferroviaire de plus en ferait venir " + Equilibrage.ArriveesMaxParGare + " de plus.";
+                if (aeroport) return "Un aéroport en ferait venir " + Equilibrage.ArriveesMaxAvecAeroport + " de plus.";
+                return "La ville est desservie au mieux : route, trois gares et aéroport.";
+            }
+        }
+
+        /// <summary>
+        /// Ce que coûtent chaque mois la voirie, la propreté, la police et l'administration. Un village s'en passe ;
+        /// ensuite chaque habitant coûte d'autant plus cher à servir que la ville est grande, jusqu'au plein tarif.
+        /// </summary>
+        public float ServicesMunicipaux
+        {
+            get
+            {
+                int seuil = Equilibrage.PopulationSansServicesMunicipaux;
+                if (population <= seuil) return 0f;
+                float part = Math.Min(1f, (population - seuil) / (float)(Equilibrage.PopulationServicesComplets - seuil));
+                return (float)Math.Round(population * Equilibrage.CoutServicesParHabitant * part);
+            }
+        }
+
         /// <summary>Vrai si l'emprise touche le bord est de la carte, que longe la voie ferrée.</summary>
         public bool ToucheLaVoieFerree(Amenagement a)
         {
@@ -214,7 +256,7 @@ namespace ProjectRoquesAndBuiBui
         /// <summary>Un camion est passé : rayons remplis, entrepôt vidé.</summary>
         public void Livrer(Amenagement a)
         {
-            if (a.Autonomie <= 0f) Annoncer("« " + a.Nom.Trim() + " » a reçu son camion et reprend son activité.");
+            if (a.Autonomie <= 0f) Annoncer("« " + a.NomAffiche + " » a reçu son camion et reprend son activité.");
             a.Autonomie = Equilibrage.AutonomieDeStock;
             LivraisonsRecues++;
         }
@@ -243,7 +285,7 @@ namespace ProjectRoquesAndBuiBui
                 if (a.Autonomie <= 0f)
                 {
                     MoisDArret++;
-                    Annoncer("« " + a.Nom.Trim() + " » est à l'arrêt : son camion n'arrive pas. Dégagez la route qui y mène (avenue, autre accès) ; il ne rapporte plus rien d'ici là.");
+                    Annoncer("« " + a.NomAffiche + " » est à l'arrêt : son camion n'arrive pas. Dégagez la route qui y mène (avenue, autre accès) ; il ne rapporte plus rien d'ici là.");
                 }
             }
         }

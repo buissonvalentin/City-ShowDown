@@ -12,15 +12,42 @@ namespace CityShowdown.Tests
             Outils.Tours(v, 30);
             // Compagnies, ferme et usine offrent plus de 100 postes pour 48 habitants.
             Assert.AreEqual(0, v.PersonneChomage);
-            // Les postes sont pourvus dans l'ordre de construction : la compagnie d'eau est servie en premier.
+            // La main-d'œuvre manque : elle se partage entre les employeurs, chacun selon ses postes.
+            // 30 ouvriers pour 96 postes ouvriers (eau 20, éoliennes 20, ferme 6, usine 50).
+            CompagnieEau eau = (CompagnieEau)v.Map.RecupererAmenagement(Outils.YRue - 1, 1);
+            Usine usine = (Usine)v.Map.RecupererAmenagement(Outils.YRue - 1, 11);
+            Assert.AreEqual(20 * 30 / 96f, eau.NbrEmployeActuelOuvriere, 1f);
+            Assert.AreEqual(50 * 30 / 96f, usine.NbrEmployeActuelOuvriere, 1f);
+            // L'usine, construite en dernier, a sa part comme les autres.
+            Assert.Greater(usine.CoefOccupation, 0.2f);
+            int ouvriers = 0, moyens = 0, aises = 0;
+            foreach (Amenagement a in v.Amenagements)
+            {
+                IEmployable e = a as IEmployable;
+                if (e == null) continue;
+                ouvriers += e.NbrEmployeActuelOuvriere;
+                moyens += e.NbrEmployeActuelMoyenne;
+                aises += e.NbrEmployeActuelAise;
+                Assert.LessOrEqual(e.NbrEmployeActuelOuvriere, e.NbrEmployeMaxOuvriere);
+            }
+            Assert.AreEqual(v.PopulationOuvriere, ouvriers, "chaque ouvrier a un poste, et un seul");
+            Assert.AreEqual(v.PopulationMoyenne, moyens);
+            Assert.AreEqual(v.PopulationAisee, aises);
+        }
+
+        [Test]
+        public void QuandLesPostesSuffisentChaqueEmployeurEstAuComplet()
+        {
+            Ville v = Outils.VilleVide();
+            Outils.Rue(v, 40);
+            Outils.AuDessus(v, "Tous Allo", 1);
+            Outils.AuDessus(v, "Parc Eolienne", 5);
+            Outils.AuDessus(v, "Ferme Bio", 7);
+            for (int i = 0; i < 4; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);   // 360 ouvriers pour 46 postes
+            Outils.Tours(v, 60);
             CompagnieEau eau = (CompagnieEau)v.Map.RecupererAmenagement(Outils.YRue - 1, 1);
             Assert.AreEqual(eau.NbrEmployeMaxOuvriere, eau.NbrEmployeActuelOuvriere);
-            Assert.AreEqual(eau.NbrEmployeMaxMoyenne, eau.NbrEmployeActuelMoyenne);
-            Assert.AreEqual(3, eau.NbrEmployeActuelAise, "la ville n'a que 3 habitants aisés pour 4 postes");
-            Assert.AreEqual(35f / 36f, eau.CoefOccupation, 0.001f);
-            // L'usine, construite en dernier, ne trouve plus personne à embaucher.
-            Usine usine = (Usine)v.Map.RecupererAmenagement(Outils.YRue - 1, 11);
-            Assert.AreEqual(0f, usine.CoefOccupation);
+            Assert.AreEqual(v.PopulationOuvriere - 46, v.PersonneChomageOuvriere);
         }
 
         [Test]

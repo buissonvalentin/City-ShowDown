@@ -51,6 +51,211 @@ public class CapturesAuto : MonoBehaviour
         cam.rotation = Quaternion.Euler(angles);
     }
 
+    static void Regarder(Vector3 position, Vector3 cible)
+    {
+        Transform cam = Camera.main.transform;
+        cam.position = position;
+        cam.rotation = Quaternion.LookRotation(cible - position);
+    }
+
+    /// <summary>Compte les images affichées pendant ce temps réel, et rend la cadence (images par seconde).</summary>
+    static IEnumerator Cadence(float secondes, System.Action<float> resultat)
+    {
+        float debut = Time.realtimeSinceStartup;
+        int images = 0;
+        while (Time.realtimeSinceStartup - debut < secondes) { images++; yield return null; }
+        resultat(images / Mathf.Max(0.001f, Time.realtimeSinceStartup - debut));
+    }
+
+    /// <summary>Dépôt de cars, drapeau de la mairie, fleuve creusé, ponts et voie ferrée, vus de près.</summary>
+    IEnumerator Animations(GameManager gm)
+    {
+        Ville v = gm.ville;
+        // La fin du mandat ne doit pas tomber pendant les prises de vue, et le rythme d'affichage ne doit pas
+        // dépendre de l'écran (synchronisation verticale coupée, comme pour les parties d'essai).
+        gm.RepousserLaFin(3600f);
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 120;
+        int ligne = Ville.SortieY, rive = -1;
+        for (int x = 0; x < v.Map.Taille && rive < 0; x++) if (v.Map.NatureEn(x, ligne) == Nature.Eau) rive = x;
+        // La rue principale franchit le fleuve, et un dépôt de cars s'installe le long de cette rue.
+        int bout = Mathf.Min((rive > 0 ? rive : 40) + 16, v.Map.Taille - 2);
+        DevisRoute versLEst = Reseau.Evaluer(v, Reseau.TraceEnEquerre(new Vector2Int(1, ligne), new Vector2Int(bout, ligne)), "Route");
+        if (versLEst.Nouvelles.Count > 0 && versLEst.Constructible) Reseau.Construire(v, versLEst);
+        Amenagement depot = null;
+        string refus = "";
+        // Première place libre le long de la rue, d'un côté ou de l'autre.
+        for (int x = 3; x < v.Map.Taille - 6 && depot == null; x++)
+            for (int cote = 0; cote < 2 && depot == null; cote++)
+            {
+                Amenagement a = ProjectRoquesAndBuiBui.Catalogue.Creer("Parking");
+                a.PosX = x;
+                a.PosY = cote == 0 ? ligne + 1 : ligne - a.Taille;
+                v.OrienterVersLaRoute(a);
+                string raison = v.RaisonDuRefus(a);
+                if (raison == null && v.PlacerUnAmenagement(a)) depot = a;
+                else if (raison != null && refus.Length < 400 && !refus.Contains(raison)) refus += " [" + raison + "]";
+            }
+        SavesManager.PopulateMap(v);
+        string notes = "rive en colonne " + rive + ", dépôt " + (depot != null ? "posé en " + depot.PosX + "," + depot.PosY : "non posé :" + refus) + "\n";
+        // Les notes sont écrites au fur et à mesure : une prise de vue interrompue laisse ce qu'elle a constaté.
+        System.Action noter = () => File.WriteAllText(Path.Combine(dossier, "animations.txt"), notes);
+
+        // Le dépôt d'abord, jeu en pause : ses cars sont tous à leur place, et le premier départ se fait sous
+        // l'objectif. (Pris plus tard, le premier car est déjà en tournée et le suivant attend son retour.)
+        gm.Pause();
+        Circulation circulation = Circulation.Instance;
+        if (depot != null && circulation != null)
+        {
+            Vector3 cour = Placement.CentreEmprise(depot, 0f);
+            Regarder(cour + new Vector3(-8f, 46f, -58f), cour + new Vector3(0f, 0f, -6f));
+            yield return new WaitForSecondsRealtime(3f);
+            InterfaceJeu.Instance.FermerPanneaux();
+            yield return Capturer("15f-depot-de-cars");
+            int sortis = circulation.CarsSortisDuDepot;
+            notes += "avant le départ : " + circulation.EtatDesCars(v) + "\n";
+            noter();
+            gm.Play();
+            gm.Vitesse = 1f;
+            // Un car quitte sa place : on le prend dans l'allée, puis au portail, barrière levée.
+            // (Les attentes sont comptées en temps réel : elles ne s'allongent pas si l'affichage ralentit.)
+            float debut = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - debut < 90f && circulation.CarsSortisDuDepot == sortis) yield return null;
+            bool parti = circulation.CarsSortisDuDepot > sortis;
+            notes += (parti ? "un car est parti" : "AUCUN car n'est parti") + " après " + (Time.realtimeSinceStartup - debut).ToString("0.0") + " s : " + circulation.EtatDesCars(v) + "\n";
+            noter();
+            yield return new WaitForSecondsRealtime(1.2f);
+            InterfaceJeu.Instance.FermerPanneaux();
+            yield return Capturer("15g-car-qui-quitte-sa-place");
+            debut = Time.realtimeSinceStartup;
+            while (parti && Time.realtimeSinceStartup - debut < 30f && circulation.BarriereLaPlusLevee < 60f) yield return null;
+            yield return Capturer("15h-car-au-portail");
+            notes += "au portail : barrière levée de " + circulation.BarriereLaPlusLevee.ToString("0") + "° après " + (Time.realtimeSinceStartup - debut).ToString("0.0") + " s\n";
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Capturer("15i-car-dans-la-rue");
+            notes += "cars sortis : " + circulation.CarsSortisDuDepot + ", garés : " + circulation.CarsAuDepot + "\n";
+            noter();
+            // Son retour : on accélère jusqu'à ce qu'il se range.
+            int rentres = circulation.CarsRentresAuDepot;
+            gm.Vitesse = 6f;
+            debut = Time.realtimeSinceStartup;
+            while (parti && Time.realtimeSinceStartup - debut < 120f && circulation.CarsRentresAuDepot == rentres) yield return null;
+            gm.Vitesse = 1f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            InterfaceJeu.Instance.FermerPanneaux();
+            yield return Capturer("15j-car-rentre-au-depot");
+            notes += "cars rentrés : " + circulation.CarsRentresAuDepot + ", garés : " + circulation.CarsAuDepot + ", en tournée : " + circulation.CarsEnTournee
+                + " (attente du retour : " + (Time.realtimeSinceStartup - debut).ToString("0") + " s à vitesse ×6)\n";
+            noter();
+        }
+        gm.Play();
+        gm.Vitesse = 1f;
+        yield return new WaitForSecondsRealtime(1f);
+
+        // Le panneau du mandat s'ouvre de lui-même au bilan du trimestre : la cadence avec, puis sans.
+        float cadence = 0f;
+        InterfaceJeu.Instance.OuvrirPanneau("Mandat");
+        yield return Cadence(3f, c => cadence = c);
+        notes += "cadence, panneau du mandat ouvert : " + cadence.ToString("0") + " images/s\n";
+        InterfaceJeu.Instance.FermerPanneaux();
+        yield return Cadence(3f, c => cadence = c);
+        notes += "cadence, panneaux fermés : " + cadence.ToString("0") + " images/s\n";
+        noter();
+        Relief3D relief = Relief3D.Instance;
+        if (relief != null) notes += "lit creusé : " + relief.LitCreuse + ", routes sur l'eau : " + relief.RoutesSurLEau + ", ponts : " + relief.PontsPoses + "\n";
+
+        if (rive > 0)
+        {
+            // La caméra se place au-dessus de l'eau : le lit serpente, et les rives sont bâties.
+            float zPont = ligne * 10f + 5f;
+            bool lit = relief != null && relief.LitCreuse;
+            System.Func<float, float, Vector3> surLEau = (z, hauteur) => new Vector3(lit ? relief.MilieuDuLit(z) : (rive + 1) * 10f, hauteur, z);
+            Vector3 pont = surLEau(zPont, 0f);
+            Regarder(surLEau(zPont - 48f, 19f), pont);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Capturer("15a-pont");
+            Regarder(surLEau(zPont - 24f, 1.2f), pont + new Vector3(0f, 0.8f, 0f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capturer("15b-pont-au-ras-de-l-eau");
+            Regarder(surLEau(zPont - 150f, 52f) + new Vector3(-30f, 0f, 0f), surLEau(zPont - 70f, 0f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capturer("15c-fleuve-et-berges");
+            int rive0 = -1;
+            for (int x = 0; x < v.Map.Taille && rive0 < 0; x++) if (v.Map.NatureEn(x, 0) == Nature.Eau) rive0 = x;
+            if (rive0 > 0)
+            {
+                Vector3 aval = new Vector3((rive0 + 1) * 10f, 0f, 0f);
+                Regarder(aval + new Vector3(-46f, 26f, 60f), aval + new Vector3(0f, -1f, -4f));
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Capturer("15d-bout-du-fleuve");
+                Regarder(aval + new Vector3(-30f, 60f, -90f), aval + new Vector3(0f, 0f, 10f));
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Capturer("15d2-bout-du-fleuve-vu-du-decor");
+            }
+        }
+
+        if (Drapeau.Hisses.Count > 0)
+        {
+            Drapeau drapeau = Drapeau.Hisses[0];
+            Vector3 pied = drapeau.Pied;
+            notes += "drapeau : pied en " + pied + ", sur le toit : " + drapeau.SurLeToit + ", battement " + drapeau.Battement.ToString("0.000") + "\n";
+            Regarder(pied + new Vector3(-16f, 9f, -22f), pied + new Vector3(0f, 4f, 0f));
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Capturer("15e-drapeau");
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capturer("15e2-drapeau-un-instant-plus-tard");
+            Regarder(pied + new Vector3(-50f, 45f, -70f), pied);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capturer("15e3-mairie-et-drapeau");
+        }
+        else notes += "aucun drapeau hissé\n";
+
+        // La voie ferrée : le tunnel du sud (à vide, puis avec un train), la tranchée et son mur le long de la
+        // carte, les collines du nord ; et, à l'ouest, l'ancien passage à niveau du décor.
+        float voie = Desserte.XDeLaVoie;
+        InterfaceJeu.Instance.FermerPanneaux();
+        Desserte desserte = Desserte.Instance;
+        if (desserte != null) notes += "entrées de tunnel : " + desserte.EntreesDeTunnel + ", mur de soutènement : " + desserte.MurDeSoutenementPose + ", passage à niveau retiré : " + desserte.PassageANiveauRetire + "\n";
+        Regarder(new Vector3(voie - 34f, 15f, -128f), new Vector3(voie, 3f, -178f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15k-tunnel-du-sud");
+        if (desserte != null)
+        {
+            desserte.FairePasserMaintenant();
+            bool vu = false, horsVoie = false;
+            float guet = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - guet < 80f && !vu)
+            {
+                float zt = desserte.ZDuTrain;
+                vu = !float.IsNaN(zt) && zt > -212f && zt < -150f;
+                horsVoie |= !desserte.TrainSurSaVoie;
+                if (!vu) yield return null;
+            }
+            yield return Capturer("15k2-train-au-tunnel-du-sud");
+            notes += "train vu à l'entrée du tunnel : " + vu + ", train hors de sa voie : " + horsVoie + "\n";
+            noter();
+        }
+        Regarder(new Vector3(voie - 16f, 7f, -150f), new Vector3(voie, 3f, -179f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15k3-entree-du-tunnel-de-pres");
+        Regarder(new Vector3(voie - 52f, 26f, 96f), new Vector3(voie + 2f, 2f, 152f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15k4-tranchee-et-mur");
+        Regarder(new Vector3(voie - 26f, 9f, 120f), new Vector3(voie + 3f, 2f, 160f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15k5-mur-de-soutenement-de-pres");
+        Regarder(new Vector3(voie - 70f, 44f, 1175f), new Vector3(voie, 5f, 1290f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15k6-tunnels-du-nord");
+        Regarder(new Vector3(voie - 30f, 14f, 1270f), new Vector3(voie, 3f, 1300f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15k7-entre-deux-collines");
+        Regarder(new Vector3(-50f, 44f, 850f), new Vector3(-108f, 0f, 910f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("15l-ancien-passage-a-niveau");
+        noter();
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(dossier);
@@ -406,7 +611,7 @@ public class CapturesAuto : MonoBehaviour
             Viser(new Vector3(employeur.PosX * 10f + 170f, 150f, employeur.PosY * 10f), new Vector3(48f, 270f, 0f));
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Capturer("11i-fleches-de-flux");
-            phase1 += "flux de « " + employeur.Nom.Trim() + " » : " + (Flux.Instance != null ? Flux.Instance.Fleches : -1) + " flèches pour " + effectif + " employés suivis\n";
+            phase1 += "flux de « " + employeur.NomAffiche + " » : " + (Flux.Instance != null ? Flux.Instance.Fleches : -1) + " flèches pour " + effectif + " employés suivis\n";
             souris.Deselectionner();
         }
         phase1 += "plaintes";
@@ -444,7 +649,7 @@ public class CapturesAuto : MonoBehaviour
             souris.Annuler();
             yield return new WaitForSecondsRealtime(0.8f);
             yield return Capturer("12c-tampon-pose");
-            phase2 += "tampon : " + frappees + " cases interdites aux camions devant « " + employeur.Nom.Trim() + " »\n";
+            phase2 += "tampon : " + frappees + " cases interdites aux camions devant « " + employeur.NomAffiche + " »\n";
             souris.Tamponner(rue);
         }
 
@@ -554,6 +759,8 @@ public class CapturesAuto : MonoBehaviour
         Viser(new Vector3(1140f, 55f, Ville.SortieY * Placement.TailleCase - 20f), new Vector3(38f, 60f, 0f));
         yield return new WaitForSecondsRealtime(1f);
         yield return Capturer("14c2-quai-de-la-gare");
+        yield return Animations(gm);
+        souris.enabled = false;
         ui.FermerPanneaux();
         Viser(new Vector3(150f, 210f, 200f), new Vector3(45f, 0f, 0f));
         if (Vues.Instance != null)
@@ -990,7 +1197,7 @@ public class CapturesAuto : MonoBehaviour
             for (int i = debut; i <= fin; i++)
             {
                 profondeur = Mathf.Max(profondeur, poses[i].Taille);
-                noms += (noms == "" ? "" : " | ") + poses[i].Nom.Trim() + " (" + poses[i].Taille + ")";
+                noms += (noms == "" ? "" : " | ") + poses[i].NomAffiche + " (" + poses[i].Taille + ")";
             }
             float largeur = Mathf.Max(droite - gauche, profondeur * 10f);
             float hauteur = Mathf.Max(55f, largeur * 0.62f);
@@ -1021,7 +1228,7 @@ public class CapturesAuto : MonoBehaviour
             Viser(centre + new Vector3(-24f, 20f, -26f) * recul, new Vector3(28f, 43f, 0f));
             yield return new WaitForSecondsRealtime(0.3f);
             yield return Capturer("nouveau-" + numero + "-b");
-            liste.AppendLine("nouveau-" + numero + " : " + nouveau.Nom.Trim() + " (" + nouveau.Taille + ")");
+            liste.AppendLine("nouveau-" + numero + " : " + nouveau.NomAffiche + " (" + nouveau.Taille + ")");
             if (!familles.Contains(Fiche.Famille(nouveau))) familles.Add(Fiche.Famille(nouveau));
         }
         File.WriteAllText(Path.Combine(dossier, "nouveaux.txt"), liste.ToString());
@@ -1061,7 +1268,7 @@ public class CapturesAuto : MonoBehaviour
             AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
             EchelleAjustee e = lien != null ? lien.GetComponent<EchelleAjustee>() : null;
             if (e == null) { corrections.AppendLine(a.Nom + " : pas de modèle"); continue; }
-            corrections.AppendLine(a.Nom.Trim() + " : échelle x" + e.facteur.ToString("0.00") + (e.aDesPlans ? "  plan le plus bas " + e.basDesPlans.ToString("0.000") : "  aucun plan au sol")
+            corrections.AppendLine(a.NomAffiche + " : échelle x" + e.facteur.ToString("0.00") + (e.aDesPlans ? "  plan le plus bas " + e.basDesPlans.ToString("0.000") : "  aucun plan au sol")
                 + "  plans étagés " + e.plansDecales + "  relevage " + e.relevage.ToString("0.000"));
         }
         File.WriteAllText(Path.Combine(dossier, "corrections.txt"), corrections.ToString());

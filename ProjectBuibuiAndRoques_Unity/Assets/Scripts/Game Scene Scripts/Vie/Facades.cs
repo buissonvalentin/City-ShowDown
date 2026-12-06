@@ -39,6 +39,13 @@ public class Facades : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("façades", chrono);
+    }
+
+    void Actualiser()
+    {
         Ville ville = GameManager.VilleActive;
         if (ville == null) return;
         if (Time.unscaledTime < prochain && ville == villeMontree) return;
@@ -129,7 +136,7 @@ public class Facades : MonoBehaviour
         Vector3 versLaRue = bord - dedans;
         versLaRue.y = 0f;
         if (versLaRue.sqrMagnitude < 0.0001f) return null;
-        GameObject objet = new GameObject("Façade de " + l.Nom.Trim());
+        GameObject objet = new GameObject("Façade de " + l.NomAffiche);
         objet.transform.SetParent(racine, false);
         // Centre de la façade côté rue.
         Vector3 leLong = Vector3.Cross(Vector3.up, versLaRue.normalized);
@@ -192,6 +199,7 @@ public class Facades : MonoBehaviour
                 Piece(t, PrimitiveType.Cube, new Vector3(x, 1.7f, 0.715f), new Vector3(0.6f, 0.09f, 0.02f), i % 2 == 0 ? rougeVif : papier, q);
             }
         }
+        Lots.Absorber(objet.transform);
         return objet;
     }
 }

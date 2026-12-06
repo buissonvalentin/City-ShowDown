@@ -284,13 +284,30 @@ public class DalleAuSol : MonoBehaviour
 public class MateriauxProvisoires
 {
     readonly Dictionary<Renderer, Material[]> origine = new Dictionary<Renderer, Material[]>();
+    static readonly HashSet<Renderer> enCours = new HashSet<Renderer>();
+
+    /// <summary>Vrai tant que cette pièce porte une couleur provisoire au lieu de ses matériaux.</summary>
+    public static bool EnCours(Renderer r)
+    {
+        return enCours.Contains(r);
+    }
+
+    readonly List<RouteOrientationManager> detachees = new List<RouteOrientationManager>();
 
     public void Appliquer(GameObject modele, Material materiau)
     {
+        // La chaussée d'une case de route est dessinée avec celles du quartier : on l'en sort pour la colorer seule.
+        RouteOrientationManager route = modele.GetComponent<RouteOrientationManager>();
+        if (route != null && !detachees.Contains(route))
+        {
+            route.Detacher(true);
+            detachees.Add(route);
+        }
         foreach (Renderer r in modele.GetComponentsInChildren<Renderer>(true))
         {
             if (r is ParticleSystemRenderer || r.GetComponent<HorsVolume>() != null) continue;
             if (!origine.ContainsKey(r)) origine[r] = r.sharedMaterials;
+            enCours.Add(r);
             Material[] remplacants = new Material[origine[r].Length];
             for (int i = 0; i < remplacants.Length; i++) remplacants[i] = materiau;
             r.sharedMaterials = remplacants;
@@ -300,7 +317,13 @@ public class MateriauxProvisoires
     public void Restaurer()
     {
         foreach (KeyValuePair<Renderer, Material[]> paire in origine)
+        {
             if (paire.Key != null) paire.Key.sharedMaterials = paire.Value;
+            enCours.Remove(paire.Key);
+        }
         origine.Clear();
+        enCours.RemoveWhere(r => r == null);
+        foreach (RouteOrientationManager route in detachees) if (route != null) route.Detacher(false);
+        detachees.Clear();
     }
 }

@@ -22,6 +22,27 @@ namespace ProjectRoquesAndBuiBui
         public const int GaresComptees = 3;
         /// <summary>Arrivées en plus avec un aéroport relié.</summary>
         public const float ArriveesAvecAeroport = 0.5f;
+        /// <summary>Habitants qui peuvent s'installer chaque mois quand on n'arrive en ville que par la route.</summary>
+        public const int ArriveesMaxParLaRoute = 60;
+        /// <summary>Ce que chaque gare reliée ajoute à ce plafond (dans la limite de <see cref="GaresComptees"/>).</summary>
+        public const int ArriveesMaxParGare = 60;
+        /// <summary>Ce qu'un aéroport relié ajoute à ce plafond.</summary>
+        public const int ArriveesMaxAvecAeroport = 240;
+
+        // ----- Services municipaux : voirie, propreté, police, administration -----
+        /// <summary>Un village s'en passe : rien à payer jusqu'à cette population.</summary>
+        public const int PopulationSansServicesMunicipaux = 500;
+        /// <summary>Population à laquelle la ville paie tous ses services, au plein tarif par habitant.</summary>
+        public const int PopulationServicesComplets = 6000;
+        /// <summary>Coût mensuel par habitant d'une grande ville : plus elle grandit, plus chaque habitant coûte cher à servir.</summary>
+        public const float CoutServicesParHabitant = 560f;
+
+        // ----- Cagnotte : l'argent qui dort -----
+        /// <summary>Caisse au-delà de laquelle l'argent dort : il ne rapporte plus de points et les habitants réclament qu'il serve.</summary>
+        public const float CagnotteToleree = 20000000f;
+        /// <summary>Chaque tranche de cette somme au-dessus de la cagnotte tolérée coûte un point de bonheur.</summary>
+        public const float EurosParPointDeGrogne = 5000000f;
+        public const float BonheurPerduCagnotteMax = 12f;
 
         // ----- Impôts des particuliers : salaire mensuel × taux (%) -----
         public const float SalaireAisee = 12000f;
@@ -166,7 +187,9 @@ namespace ProjectRoquesAndBuiBui
         public const float PersonnesParVehicule = 10f;
         public const float CapaciteRoute = 150f;
         public const float CapaciteAvenue = 900f;
-        public const float BonheurPerduParPointDEmbouteillage = 0.12f;
+        public const float BonheurPerduParPointDEmbouteillage = 0.22f;
+        /// <summary>Part des candidats à l'installation qui renoncent quand toute la ville est bloquée.</summary>
+        public const float ArriveesPerduesDansLesBouchons = 0.5f;
         /// <summary>Part des recettes des commerces et du tourisme perdue quand tout est bloqué.</summary>
         public const float RecettesPerduesDansLesBouchons = 0.5f;
 
@@ -277,6 +300,8 @@ namespace ProjectRoquesAndBuiBui
         public const float VersementFondsDeCohesion = 250000f;
         /// <summary>Le fonds de cohésion n'est proposé qu'aux villes dont la caisse est sous ce seuil.</summary>
         public const float CaissePourLeFondsDeCohesion = 3000000f;
+        /// <summary>... et dont le budget rapporte moins que cela par mois : une ville qui s'enrichit n'a rien à demander.</summary>
+        public const float RevenuPourLeFondsDeCohesion = 500000f;
         public const float BouchonsEvitesParLePlan = 0.3f;
         public const float PollutionEviteeParLePacte = 0.25f;
         public const float BonheurDuFondsSocial = 6f;

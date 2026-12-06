@@ -157,6 +157,151 @@ namespace CityShowdown.Tests
         }
 
         [Test]
+        public void ParLaRouteSeuleLesArriveesSontPlafonnees()
+        {
+            Ville v = VilleQuiAttire();
+            int plusForteArrivee = 0;
+            for (int mois = 0; mois < 6; mois++)
+            {
+                Seduire(v);
+                v.Tour();
+                plusForteArrivee = System.Math.Max(plusForteArrivee, v.VariationPopulation);
+            }
+            Assert.AreEqual(Equilibrage.ArriveesMaxParLaRoute, v.ArriveesMaxParMois);
+            Assert.AreEqual(Equilibrage.ArriveesMaxParLaRoute, plusForteArrivee, "la ville attire plus de monde que la route n'en amène");
+            Assert.Greater(v.ArriveesRefusees, 0);
+            StringAssert.Contains("gare", string.Join(" ", v.FreinsCroissance().ToArray()));
+        }
+
+        [Test]
+        public void UneGareReleveLePlafondDesArrivees()
+        {
+            Ville v = VilleQuiAttire();
+            Amenagement gare = Catalogue.Creer("Gare ferroviaire");
+            gare.PosX = v.Map.Taille - gare.Taille; gare.PosY = Outils.YRue - gare.Taille;
+            v.OrienterVersLaRoute(gare);
+            v.PopulationMax = 5000;
+            Assert.IsTrue(v.PlacerUnAmenagement(gare), v.RaisonDuRefus(gare));
+            int plusForteArrivee = 0;
+            for (int mois = 0; mois < 6; mois++)
+            {
+                Seduire(v);
+                v.Tour();
+                plusForteArrivee = System.Math.Max(plusForteArrivee, v.VariationPopulation);
+            }
+            Assert.AreEqual(1, v.GaresFerroviaires);
+            Assert.AreEqual(Equilibrage.ArriveesMaxParLaRoute + Equilibrage.ArriveesMaxParGare, v.ArriveesMaxParMois);
+            Assert.Greater(plusForteArrivee, Equilibrage.ArriveesMaxParLaRoute);
+            Assert.LessOrEqual(plusForteArrivee, v.ArriveesMaxParMois);
+        }
+
+        /// <summary>Le mois qui vient, tout le monde veut venir : bonheur et attractivité au plus haut.</summary>
+        static void Seduire(Ville v)
+        {
+            v.BonheurAisee = v.BonheurMoyenne = v.BonheurOuvriere = 95f;
+            v.Attractivite = 100f;
+        }
+
+        /// <summary>Ville aux logements très nombreux, desservie par une avenue : chaque mois, bien plus de candidats que la route n'en amène.</summary>
+        static Ville VilleQuiAttire()
+        {
+            Ville v = Outils.VilleVide(500000000f);
+            for (int x = 1; x <= 119; x++) Assert.IsTrue(v.PlacerUnAmenagement(Catalogue.Creer("Avenue", x, Outils.YRue)), "avenue en " + x);
+            for (int i = 0; i < 3; i++) Outils.AuDessus(v, "Tous Allo", 1 + 4 * i);
+            Outils.AuDessus(v, "Centrale Nucléaire", 13);
+            Outils.AuDessus(v, "Ferme Eau Jé Aime", 21);
+            Outils.AuDessus(v, "Usine de Aime ST", 31);
+            for (int i = 0; i < 6; i++) Outils.AuDessus(v, "Foret", 37 + 2 * i);
+            for (int i = 0; i < 6; i++) Outils.AuDessus(v, "Cinéma", 49 + 3 * i);
+            for (int i = 0; i < 6; i++) Outils.AuDessus(v, "Immeuble de Luxe", 67 + 4 * i);
+            for (int i = 0; i < 12; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);
+            for (int i = 0; i < 30; i++) Outils.EnDessous(v, "Immeuble Moyenne", 13 + 3 * i);
+            // La ville part déjà peuplée : à cette taille, les candidats dépassent ce que la route amène.
+            v.PopulationOuvriere = 600; v.PopulationMoyenne = 700; v.PopulationAisee = 100;
+            v.Population = 1400;
+            return v;
+        }
+
+        [Test]
+        public void UnVillageNePaiePasDeServicesMunicipauxUneGrandeVilleSi()
+        {
+            Ville v = Outils.VilleVide();
+            v.Population = Equilibrage.PopulationSansServicesMunicipaux;
+            Assert.AreEqual(0f, v.ServicesMunicipaux);
+            v.Population = 2000;
+            float aDeuxMille = v.ServicesMunicipaux;
+            Assert.Greater(aDeuxMille, 0f);
+            v.Population = 4000;
+            // Deux fois plus d'habitants coûtent plus de deux fois plus cher : c'est ce qui retient la caisse d'une grande ville.
+            Assert.Greater(v.ServicesMunicipaux, aDeuxMille * 2.5f);
+            v.Population = Equilibrage.PopulationServicesComplets * 2;
+            Assert.AreEqual(v.Population * Equilibrage.CoutServicesParHabitant, v.ServicesMunicipaux, 1f);
+            v.CalculRevenu();
+            Assert.AreEqual(-v.ServicesMunicipaux, v.Revenu, 1f, "une ville sans rien d'autre ne paie que ses services");
+        }
+
+        [Test]
+        public void DesBureauxSansSalariesNeRapportentRien()
+        {
+            // La petite ville n'a qu'une cinquantaine d'habitants pour un grand bureau qui ouvre des centaines de postes.
+            Ville v = Outils.PetiteVille();
+            Bureau bureau = (Bureau)Outils.AuDessus(v, "Grand Bureau", 20);
+            Outils.Tours(v, 30);
+            Assert.Greater(bureau.PlacesOccupees, 0);
+            Assert.Less(bureau.PartDesPostesPourvus, 0.5f);
+            float pleinTarif = bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * v.CoefImpotEntreprise);
+            Assert.Less(v.Budget(PosteBudget.Bureaux), pleinTarif * 0.5f, "des bureaux aux trois quarts vides ne paient pas plein tarif");
+            Assert.GreaterOrEqual(v.Budget(PosteBudget.Bureaux), 0f);
+        }
+
+        [Test]
+        public void LeDetailDuBudgetRetombeSurLeRevenu()
+        {
+            Ville v = Outils.PetiteVille();
+            Outils.Tours(v, 12);
+            float somme = 0f;
+            foreach (var ligne in v.DetailDuBudget()) somme += ligne.Value;
+            Assert.AreEqual(v.Revenu, somme, 2f);
+            Assert.AreEqual(v.Revenu, v.RecettesDuMois - v.DepensesDuMois, 2f);
+            Assert.Less(v.Budget(PosteBudget.Entretien), 0f);
+            Assert.Greater(v.Budget(PosteBudget.ImpotsDesMenages), 0f);
+        }
+
+        [Test]
+        public void UneCaisseQuiDortAgaceLesHabitantsEtNeRapportePlusDePoints()
+        {
+            Ville v = Outils.VilleVide(Equilibrage.CagnotteToleree + 3 * Equilibrage.EurosParPointDeGrogne);
+            Assert.AreEqual(0f, v.MalusDeCagnotte, "en bac à sable, l'argent ne compte pas");
+            v.Mode = ModeDeJeu.ContreLaMontre;
+            Assert.AreEqual(3f, v.MalusDeCagnotte, 0.01f);
+            int points = Score.Calculer(v).PointsArgent;
+            v.Argent = Equilibrage.CagnotteToleree;
+            Assert.AreEqual(0f, v.MalusDeCagnotte, "à la limite, personne ne dit rien");
+            Assert.AreEqual(points, Score.Calculer(v).PointsArgent, "l'argent qui dort ne rapporte pas de points");
+            v.Argent = 1e9f;
+            Assert.AreEqual(Equilibrage.BonheurPerduCagnotteMax, v.MalusDeCagnotte);
+        }
+
+        [Test]
+        public void LesNomsMontresAuJoueurSontCorriges()
+        {
+            Assert.AreEqual("Café", Catalogue.Creer("Caffe").NomAffiche);
+            Assert.AreEqual("Parc éolien", Catalogue.Creer("Parc Eolienne").NomAffiche);
+            Assert.AreEqual("Château d'O", Catalogue.Creer("Chateau d'O").NomAffiche);
+            Assert.AreEqual("Maison d'ouvrier", Catalogue.Creer("maison d'ouvrier").NomAffiche);
+            // La clé du catalogue, elle, ne bouge pas : les modèles 3D et les sauvegardes s'en servent.
+            Assert.AreEqual("Caffe", Catalogue.Creer("Caffe").Nom);
+            // Aucun nom montré ne garde d'espace en trop, et deux bâtiments ne portent pas le même.
+            var vus = new System.Collections.Generic.HashSet<string>();
+            foreach (string nom in Catalogue.Noms)
+            {
+                string affiche = Catalogue.Creer(nom).NomAffiche;
+                Assert.AreEqual(affiche.Trim(), affiche);
+                Assert.IsTrue(vus.Add(affiche), "deux bâtiments s'appellent « " + affiche + " »");
+            }
+        }
+
+        [Test]
         public void LesGrandsEnsemblesLogentPlusQueLesImmeubles()
         {
             Logement cite = (Logement)Catalogue.Creer("Poor Dream");

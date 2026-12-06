@@ -27,7 +27,7 @@ namespace ProjectRoquesAndBuiBui
             if (a == null || a is Route || !amenagements.Contains(a)) return "Ce bâtiment ne se déplace pas.";
             int ancienX = a.PosX, ancienY = a.PosY;
             UnityEngine.Vector3 ancienne = a.Rotation;
-            if (x == ancienX && y == ancienY && MemeOrientation(rotation, ancienne)) return "« " + a.Nom.Trim() + " » est déjà à cet endroit.";
+            if (x == ancienX && y == ancienY && MemeOrientation(rotation, ancienne)) return "« " + a.NomAffiche + " » est déjà à cet endroit.";
             try
             {
                 a.PosX = x;
@@ -35,7 +35,7 @@ namespace ProjectRoquesAndBuiBui
                 a.Rotation = rotation;
                 if (!map.PlaceLibreEnIgnorant(a, a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
                 if (!map.SeraitRelie(a)) return "Un bâtiment déplacé doit rester relié : une route qui mène à la sortie doit passer devant " + (a.Entrees.Length > 1 ? "chacune de ses entrées." : "son entrée.");
-                if (CoutDeDeplacement(a) > argent) return "Pas assez d'argent : déplacer « " + a.Nom.Trim() + " » coûte " + Texte.Nombre(CoutDeDeplacement(a)) + ".";
+                if (CoutDeDeplacement(a) > argent) return "Pas assez d'argent : déplacer « " + a.NomAffiche + " » coûte " + Texte.Nombre(CoutDeDeplacement(a)) + ".";
                 return null;
             }
             finally

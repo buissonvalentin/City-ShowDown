@@ -285,6 +285,37 @@ namespace ProjectRoquesAndBuiBui
         static readonly Dictionary<string, string> ameliorations = new Dictionary<string, string>();
 
         /// <summary>
+        /// Noms montrés au joueur quand la clé du catalogue (aussi celle des modèles 3D et des sauvegardes) porte
+        /// une faute, une majuscule de travers ou un numéro de série. Les jeux de mots voulus restent tels quels.
+        /// </summary>
+        static readonly Dictionary<string, string> nomsAffiches = new Dictionary<string, string>
+        {
+            { "maison d'ouvrier", "Maison d'ouvrier" },
+            { "Maison Moyenne 2", "Maison moyenne" },
+            { "Maison Moyenne 3", "Pavillon moyen" },
+            { "Immeuble Moyenne", "Immeuble moyen" },
+            { "Caffe", "Café" },
+            { "SuperMarché", "Supermarché" },
+            { "Parc Eolienne", "Parc éolien" },
+            { "Chateau d'O", "Château d'O" },
+            { "Usine De recyclage", "Usine de recyclage" },
+            { "Ecole", "École" },
+            { "Eglise", "Église" },
+            { "Foret", "Forêt" },
+            { "Petit Bureau", "Petit bureau" },
+            { "Moyen Bureau", "Bureau moyen" },
+            { "Grand Bureau", "Grand bureau" },
+        };
+
+        /// <summary>Nom à montrer au joueur pour une clé du catalogue (la clé elle-même, sans espaces autour, par défaut).</summary>
+        public static string NomAffiche(string nom)
+        {
+            if (nom == null) return "";
+            string affiche;
+            return nomsAffiches.TryGetValue(nom, out affiche) ? affiche : nom.Trim();
+        }
+
+        /// <summary>
         /// Place la porte d'un aménagement déjà ajouté : décalage le long de la façade (vers la droite quand on le
         /// regarde depuis la rue) et profondeur depuis le bord de la parcelle, en unités (10 par case).
         /// </summary>

@@ -288,10 +288,10 @@ namespace ProjectRoquesAndBuiBui
                 Amenagement ancien = a.Emploi;
                 a.Emploi = meilleur.Emploi;
                 meilleur.Emploi = ancien;
-                a.Histoire = "a changé d'employeur au mois " + v.NumeroTour + " pour se rapprocher de chez soi : « " + a.Emploi.Nom.Trim() + " », " + gainDeA + " cases de moins";
+                a.Histoire = "a changé d'employeur au mois " + v.NumeroTour + " pour se rapprocher de chez soi : « " + a.Emploi.NomAffiche + " », " + gainDeA + " cases de moins";
                 meilleur.Histoire = gainDeB > 0
-                    ? "a changé d'employeur au mois " + v.NumeroTour + " pour se rapprocher de chez soi : « " + meilleur.Emploi.Nom.Trim() + " », " + gainDeB + " cases de moins"
-                    : "a échangé son poste au mois " + v.NumeroTour + " avec un collègue qui habitait loin du sien : « " + meilleur.Emploi.Nom.Trim() + " », pas plus loin de chez soi";
+                    ? "a changé d'employeur au mois " + v.NumeroTour + " pour se rapprocher de chez soi : « " + meilleur.Emploi.NomAffiche + " », " + gainDeB + " cases de moins"
+                    : "a échangé son poste au mois " + v.NumeroTour + " avec un collègue qui habitait loin du sien : « " + meilleur.Emploi.NomAffiche + " », pas plus loin de chez soi";
                 servis.Add(a);
                 servis.Add(meilleur);
                 faits++;
@@ -302,8 +302,8 @@ namespace ProjectRoquesAndBuiBui
 
         static string Pourquoi(Amenagement a, HashSet<Amenagement> debout, string sinon)
         {
-            if (!debout.Contains(a)) return "« " + a.Nom.Trim() + " » a été démoli";
-            if (!a.EstConnecte) return "« " + a.Nom.Trim() + " » n'est plus relié à la route";
+            if (!debout.Contains(a)) return "« " + a.NomAffiche + " » a été démoli";
+            if (!a.EstConnecte) return "« " + a.NomAffiche + " » n'est plus relié à la route";
             return sinon;
         }
 
@@ -374,7 +374,7 @@ namespace ProjectRoquesAndBuiBui
                 if (nouveau == null) { Partir(h, membres); continue; }
                 Logement quitte = h.Logement as Logement;
                 bool chasse = quitte != null && quitte.Gentrifie && classe == ClasseSocial.ouvriere && debout.Contains(quitte);
-                string cause = chasse ? "« " + quitte.Nom.Trim() + " » s'est embourgeoisé, les loyers ont trop monté (" + plusPres + " cases plus loin)"
+                string cause = chasse ? "« " + quitte.NomAffiche + " » s'est embourgeoisé, les loyers ont trop monté (" + plusPres + " cases plus loin)"
                     : Pourquoi(h.Logement, debout, "son logement n'a plus de place");
                 if (chasse) Evictions++;
                 loges[nouveau] = (loges.ContainsKey(nouveau) ? loges[nouveau] : 0) + 1;
@@ -432,7 +432,7 @@ namespace ProjectRoquesAndBuiBui
                     employes++;
                     continue;
                 }
-                h.Histoire = "a perdu son emploi " + mois + " : " + Pourquoi(h.Emploi, debout, "« " + h.Emploi.Nom.Trim() + " » a réduit ses effectifs");
+                h.Histoire = "a perdu son emploi " + mois + " : " + Pourquoi(h.Emploi, debout, "« " + h.Emploi.NomAffiche + " » a réduit ses effectifs");
                 h.Emploi = null;
                 h.EmploisPerdus++;
                 EmploisPerdus++;
@@ -464,7 +464,7 @@ namespace ProjectRoquesAndBuiBui
                 }
                 if (choisi == null) break;
                 choisi.Emploi = employeur;
-                choisi.Histoire = "travaille à « " + employeur.Nom.Trim() + " » depuis le mois " + v.NumeroTour;
+                choisi.Histoire = "travaille à « " + employeur.NomAffiche + " » depuis le mois " + v.NumeroTour;
                 pourvus[employeur] = (pourvus.ContainsKey(employeur) ? pourvus[employeur] : 0) + 1;
                 employes++;
                 Embauches++;

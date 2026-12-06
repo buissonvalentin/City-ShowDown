@@ -21,6 +21,8 @@ public partial class InterfaceJeu : MonoBehaviour
     Transform racine;
     readonly Dictionary<string, RectTransform> reperes = new Dictionary<string, RectTransform>();
     float prochainRafraichissement;
+    int tourDeRafraichissement;
+    Manager gestionnaire;
 
     Ville V { get { return gameManager.ville; } }
 
@@ -179,7 +181,7 @@ public partial class InterfaceJeu : MonoBehaviour
     {
         Text inutile;
         RectTransform argent = CreerPastille(racine, "Argent", 14, 268, "Coin", UiRuntime.Or, out texteArgent, out texteRevenu);
-        Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nRevenu du mois : impôts, loyers et ventes, moins l'entretien des bâtiments et le coût des lois.\nLe score compte 1 point par " + Texte.Nombre(Equilibrage.EurosParPointArgent) + " en caisse et 1 point par " + Texte.Nombre(Equilibrage.EurosParPointRevenu) + " de revenu mensuel.");
+        Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nRevenu du mois : impôts, loyers et ventes, moins l'entretien des bâtiments et le coût des lois.\nLe score compte 1 point par " + Texte.Nombre(Equilibrage.EurosParPointArgent) + " en caisse (jusqu'à " + Texte.Nombre(Equilibrage.CagnotteToleree) + ", l'argent qui dort au-delà ne compte plus) et 1 point par " + Texte.Nombre(Equilibrage.EurosParPointRevenu) + " de revenu mensuel.");
 
         RectTransform pop = CreerPastille(racine, "Population", 290, 262, "MultiPlayer", UiRuntime.Bleu, out textePopulation, out texteLogements);
         Infobulle.Ajouter(pop, () => "<b>Population</b>\nDe nouveaux habitants arrivent chaque mois s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %.\nEn dessous de " + Equilibrage.BonheurDepart + " %, ils repartent.\nChômage : " + DetailChomage(V, false) + "." + TexteFreins());
@@ -771,7 +773,9 @@ public partial class InterfaceJeu : MonoBehaviour
             if (v.Bonheur < Equilibrage.BonheurMinPourArriver)
                 liste.Add(new Alerte { texte = "Habitants mécontents", aide = "Sous " + Equilibrage.BonheurMinPourArriver + " % de bonheur plus personne ne s'installe ; sous " + Equilibrage.BonheurDepart + " % les habitants partent. Cliquez pour voir le détail.", panneau = "Ville", couleur = UiRuntime.Orange });
             if (v.Population >= v.CapaciteLogement)
-                liste.Add(new Alerte { texte = "Logements pleins", aide = "Tous les logements sont occupés : la population ne peut plus grandir.", famille = "Logements", couleur = UiRuntime.Orange });
+                liste.Add(new Alerte { texte = "Logements pleins : des candidats attendent", aide = "<b>Logements pleins</b>\nTous les logements sont occupés. La ville plaît, mais personne ne peut plus s'y installer : construisez des logements pour qu'elle reprenne sa croissance.", famille = "Logements", couleur = UiRuntime.Orange });
+            if (v.MalusDeCagnotte >= 0.5f)
+                liste.Add(new Alerte { texte = "La caisse dort : -" + v.MalusDeCagnotte.ToString("0") + " bonheur", aide = "<b>Caisse qui dort</b>\nLa ville garde " + Texte.Nombre(v.Argent) + " en caisse. Au-delà de " + Texte.Nombre(Equilibrage.CagnotteToleree) + ", les habitants s'agacent d'être imposés pour rien et cet argent ne compte plus au score. Investissez-le ou baissez les impôts. Cliquez pour voir le budget.", panneau = "Ville", couleur = UiRuntime.Orange });
             if (!v.AUneMairie && v.Population >= Equilibrage.PopulationMaxSansMairie * 0.75f)
                 liste.Add(new Alerte { texte = "Il faut une mairie", aide = "Sans mairie, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.", famille = "Services", couleur = UiRuntime.Orange });
         }
@@ -780,7 +784,10 @@ public partial class InterfaceJeu : MonoBehaviour
         if (v.Population > 0 && v.NumeroTour > 1 && v.VariationPopulation <= 0 && !v.JeuEnPause)
         {
             List<string> freins = v.FreinsCroissance();
-            if (freins.Count > 0)
+            // Des logements pleins ont déjà leur alerte : inutile de dire en plus que la ville « ne grandit plus ».
+            bool autreChoseQueLesLogements = false;
+            foreach (string frein in freins) if (!frein.StartsWith("Logements de la classe")) autreChoseQueLesLogements = true;
+            if (freins.Count > 0 && (autreChoseQueLesLogements || v.VariationPopulation < 0))
                 liste.Add(new Alerte { texte = v.VariationPopulation < 0 ? "La ville se vide" : "La ville ne grandit plus", aide = "<b>Ce qui freine la croissance :</b>\n- " + string.Join("\n- ", freins.ToArray()), panneau = "Ville", couleur = v.VariationPopulation < 0 ? UiRuntime.Rouge : UiRuntime.Orange });
         }
         int aLArret = v.BatimentsALArret;
@@ -838,7 +845,7 @@ public partial class InterfaceJeu : MonoBehaviour
             liste.Add(new Alerte
             {
                 texte = "Un quartier ouvrier s'embourgeoise (" + reste + " mois)",
-                aide = "<b>« " + embourgeoise.Nom.Trim() + " » attire la classe aisée</b>\nSon voisinage est devenu très recherché (agrément " + embourgeoise.Agrement.ToString("0") + ", seuil " + Equilibrage.AgrementQuiAttire + "). Dans " + reste + " mois l'immeuble changera de mains : " + embourgeoise.CapaciteMax + " places ouvrières deviendront " + Mathf.Max(10, Mathf.RoundToInt(embourgeoise.CapaciteMax * Equilibrage.PlacesApresEmbourgeoisement)) + " places aisées, et ses habitants devront se reloger plus loin.\nPrévoyez des logements ouvriers ailleurs, ou déplacez le parc ou le monument qui fait monter le quartier. Cliquez pour voir l'immeuble.",
+                aide = "<b>« " + embourgeoise.NomAffiche + " » attire la classe aisée</b>\nSon voisinage est devenu très recherché (agrément " + embourgeoise.Agrement.ToString("0") + ", seuil " + Equilibrage.AgrementQuiAttire + "). Dans " + reste + " mois l'immeuble changera de mains : " + embourgeoise.CapaciteMax + " places ouvrières deviendront " + Mathf.Max(10, Mathf.RoundToInt(embourgeoise.CapaciteMax * Equilibrage.PlacesApresEmbourgeoisement)) + " places aisées, et ses habitants devront se reloger plus loin.\nPrévoyez des logements ouvriers ailleurs, ou déplacez le parc ou le monument qui fait monter le quartier. Cliquez pour voir l'immeuble.",
                 couleur = UiRuntime.Orange,
                 action = () => souris.Selectionner(embourgeoise),
             });
@@ -1175,7 +1182,7 @@ public partial class InterfaceJeu : MonoBehaviour
             xPuce += l + 9f;
         }
 
-        Text nom = UiRuntime.CreerTexte(c, "Nom", modele.Nom.Trim(), 15, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        Text nom = UiRuntime.CreerTexte(c, "Nom", modele.NomAffiche, 15, TextAnchor.MiddleCenter, UiRuntime.Clair);
         UiRuntime.Placer(nom.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(160, 30));
         nom.resizeTextForBestFit = true;
         nom.resizeTextMinSize = 10;
@@ -1291,12 +1298,13 @@ public partial class InterfaceJeu : MonoBehaviour
     void RafraichirAideOutil()
     {
         string aide = null;
-        string touche = Touches.Nom(FindObjectOfType<Manager>().Settings.shortcutKeyRotate);
+        if (gestionnaire == null) gestionnaire = FindObjectOfType<Manager>();
+        string touche = Touches.Nom(gestionnaire.Settings.shortcutKeyRotate);
         switch (souris.OutilActif)
         {
             case MouseRayCast.Outil.Batiment:
                 Amenagement a = souris.AmenagementEnMain;
-                if (a != null) aide = "<b>" + a.Nom.Trim() + "</b>  ·  " + Texte.Nombre(a.Prix)
+                if (a != null) aide = "<b>" + a.NomAffiche + "</b>  ·  " + Texte.Nombre(a.Prix)
                     + (a is Logement ? "  ·  voisinage ici : " + (souris.AgrementVise >= 0 ? "+" : "") + souris.AgrementVise.ToString("0") + " (" + Fiche.NomAgrement(souris.AgrementVise) + ")" : "")
                     + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler   molette ou " + Touches.Nom(souris.TouchePipette) + " : pipette";
                 break;
@@ -1308,7 +1316,7 @@ public partial class InterfaceJeu : MonoBehaviour
                 break;
             case MouseRayCast.Outil.Deplacement:
                 Amenagement deplace = souris.EnDeplacement;
-                if (deplace != null) aide = "<b>Déplacer " + deplace.Nom.Trim() + "</b>  ·  " + Texte.Nombre(V.CoutDeDeplacement(deplace))
+                if (deplace != null) aide = "<b>Déplacer " + deplace.NomAffiche + "</b>  ·  " + Texte.Nombre(V.CoutDeDeplacement(deplace))
                     + "  ·  clic : reposer ici   " + touche + " : tourner   clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Tampon:
@@ -1488,17 +1496,39 @@ public partial class InterfaceJeu : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("interface", chrono);
+    }
+
+    void Actualiser()
+    {
         if (gameManager == null || gameManager.ville == null) return;
+        long chrono = Mesures.Debut();
         RafraichirAideOutil();
         RafraichirMessages();
         RafraichirInfobulle();
+        Mesures.Fin("interface : aide, messages, infobulle", chrono);
         if (Time.unscaledTime < prochainRafraichissement) return;
-        prochainRafraichissement = Time.unscaledTime + 0.2f;
-        RafraichirBandeau();
-        RafraichirAlertes();
-        RafraichirPlaintes();
-        RafraichirConstruction();
-        RafraichirPanneau();
-        RafraichirFiche();
+        // Dix fois par seconde, l'interface se remet à jour par morceaux : le bandeau (chrono, caisse) une fois
+        // sur deux, et à chaque fois une seule des cinq autres parties, à tour de rôle (chacune deux fois par
+        // seconde). Tout refaire d'un coup, cinq fois par seconde, faisait sauter une image à chaque passage.
+        prochainRafraichissement = Time.unscaledTime + 0.1f;
+        int tour = tourDeRafraichissement++;
+        if (tour % 2 == 0)
+        {
+            chrono = Mesures.Debut();
+            RafraichirBandeau();
+            Mesures.Fin("interface : bandeau", chrono);
+        }
+        chrono = Mesures.Debut();
+        switch (tour % 5)
+        {
+            case 0: RafraichirAlertes(); Mesures.Fin("interface : alertes", chrono); break;
+            case 1: RafraichirPlaintes(); Mesures.Fin("interface : plaintes", chrono); break;
+            case 2: RafraichirConstruction(); Mesures.Fin("interface : menu de construction", chrono); break;
+            case 3: RafraichirPanneau(); Mesures.Fin("interface : panneau", chrono); break;
+            default: RafraichirFiche(); Mesures.Fin("interface : fiche", chrono); break;
+        }
     }
 }

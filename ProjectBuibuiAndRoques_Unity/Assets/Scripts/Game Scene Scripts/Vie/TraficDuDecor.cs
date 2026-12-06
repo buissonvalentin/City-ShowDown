@@ -72,6 +72,13 @@ public class TraficDuDecor : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("trafic du décor", chrono);
+    }
+
+    void Actualiser()
+    {
         float dt = Time.deltaTime;
         foreach (Mobile m in mobiles)
         {

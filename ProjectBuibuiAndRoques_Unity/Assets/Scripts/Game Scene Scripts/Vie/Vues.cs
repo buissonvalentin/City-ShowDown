@@ -108,6 +108,13 @@ public class Vues : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("vues", chrono);
+    }
+
+    void Actualiser()
+    {
         Ville v = GameManager.VilleActive;
         if (v == null || voile == null) return;
         // Le voile : rien sous 10 de pollution, puis de plus en plus épais. Il s'efface pendant une vue.

@@ -23,19 +23,21 @@ namespace CityShowdown.Tests.Banc
         public float SupplementImpots = 0f;
         /// <summary>Construit aussi les services : marché couvert, médiathèque, station d'épuration, hôtel, hôpital, gare routière, banque.</summary>
         public bool ConstruitServices = false;
+        /// <summary>Raccorde la ville au train (puis à l'avion) quand la route ne suffit plus à amener les candidats.</summary>
+        public bool ConstruitDesserte = false;
         /// <summary>Ne construit rien du tout.</summary>
         public bool Inactif = false;
 
         public static ProfilBot Inactifs() { return new ProfilBot { Nom = "Ne fait rien", Inactif = true }; }
         public static ProfilBot Debutant() { return new ProfilBot { Nom = "Débutant", ClicsParTour = 2, RegleProduction = false, ConstruitCulture = false, ConstruitTourisme = false }; }
         public static ProfilBot Moyen() { return new ProfilBot { Nom = "Joueur moyen", ClicsParTour = 3, RegleProduction = false }; }
-        public static ProfilBot Bon() { return new ProfilBot { Nom = "Bon joueur", ClicsParTour = 5, UtiliseBonus = true, GerePollution = true }; }
-        public static ProfilBot Expert() { return new ProfilBot { Nom = "Expert", ClicsParTour = 8, UtiliseBonus = true, UtiliseLois = true, GerePollution = true, SupplementImpots = 2f }; }
+        public static ProfilBot Bon() { return new ProfilBot { Nom = "Bon joueur", ClicsParTour = 5, UtiliseBonus = true, GerePollution = true, ConstruitDesserte = true }; }
+        public static ProfilBot Expert() { return new ProfilBot { Nom = "Expert", ClicsParTour = 8, UtiliseBonus = true, UtiliseLois = true, GerePollution = true, SupplementImpots = 2f, ConstruitDesserte = true }; }
         public static ProfilBot ExpertServices() { ProfilBot p = Expert(); p.Nom = "Expert avec services"; p.ConstruitServices = true; return p; }
         public static ProfilBot BonServices() { ProfilBot p = Bon(); p.Nom = "Bon joueur avec services"; p.ConstruitServices = true; return p; }
-        public static ProfilBot ImpotsPlus5() { return new ProfilBot { Nom = "Impôts +5 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 5f }; }
+        public static ProfilBot ImpotsPlus5() { return new ProfilBot { Nom = "Impôts +5 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 5f, ConstruitDesserte = true }; }
         public static ProfilBot Fiscaliste() { return new ProfilBot { Nom = "Impôts +10 points", ClicsParTour = 5, UtiliseBonus = true, SupplementImpots = 10f }; }
-        public static ProfilBot SansServices() { return new ProfilBot { Nom = "Sans culture ni tourisme", ClicsParTour = 5, UtiliseBonus = true, ConstruitCulture = false, ConstruitTourisme = false }; }
+        public static ProfilBot SansServices() { return new ProfilBot { Nom = "Sans culture ni tourisme", ClicsParTour = 5, UtiliseBonus = true, ConstruitCulture = false, ConstruitTourisme = false, ConstruitDesserte = true }; }
     }
 
     public class PointDeSuivi
@@ -73,6 +75,8 @@ namespace CityShowdown.Tests.Banc
             public int Y;
             public int CurseurHaut = 1;
             public int CurseurBas = 1;
+            /// <summary>Première colonne qui n'est plus à bâtir de chaque côté : une gare au bout de la rue la réserve.</summary>
+            public int FinHaut = Regles.TailleCarte, FinBas = Regles.TailleCarte;
             public bool Construite;
         }
 
@@ -219,6 +223,13 @@ namespace CityShowdown.Tests.Banc
             if (postesAises < v.CapaciteLogementAisee)
                 return Construire(v.Argent > 5000000f ? "Moyen Bureau" : "Petit Bureau");
 
+            // 3 ter. La route ne suffit plus à amener les candidats : une gare contre la voie, puis l'aéroport
+            if (profil.ConstruitDesserte && v.ArriveesRefusees > 0)
+            {
+                if (v.GaresFerroviaires < Regles.GaresComptees && ConstruireGare()) return true;
+                if (v.GaresFerroviaires >= Regles.GaresComptees && !v.AUnAeroport && v.Argent > 12000000f && Construire("Aéroport")) return true;
+            }
+
             // 3 bis. Les services, un par un, quand la ville a la taille et la caisse pour eux
             if (profil.ConstruitServices)
             {
@@ -333,8 +344,9 @@ namespace CityShowdown.Tests.Banc
             foreach (Rangee r in rangees)
             {
                 bool haut = r.CurseurHaut <= r.CurseurBas;
+                if ((haut ? r.CurseurHaut : r.CurseurBas) + a.Taille > (haut ? r.FinHaut : r.FinBas)) haut = !haut;
                 int curseur = haut ? r.CurseurHaut : r.CurseurBas;
-                if (curseur + a.Taille > Regles.TailleCarte) continue;
+                if (curseur + a.Taille > (haut ? r.FinHaut : r.FinBas)) continue;
 
                 ConstruireRue(r);
                 a.PosX = curseur;
@@ -347,6 +359,31 @@ namespace CityShowdown.Tests.Banc
                 return true;
             }
             return false;   // carte pleine
+        }
+
+        /// <summary>Pose une gare au bout d'une rue déjà tracée, contre la voie ferrée du bord est.</summary>
+        bool ConstruireGare()
+        {
+            Amenagement gare = Catalogue.Creer("Gare ferroviaire");
+            if (!v.EstDebloque(gare) || gare.Prix > v.Argent - Reserve - 500000f) return false;
+            int x = Regles.TailleCarte - gare.Taille;
+            foreach (Rangee r in rangees)
+            {
+                if (!r.Construite) continue;
+                foreach (bool haut in new[] { true, false })
+                {
+                    if ((haut ? r.FinHaut : r.FinBas) < Regles.TailleCarte || (haut ? r.CurseurHaut : r.CurseurBas) > x) continue;
+                    gare.PosX = x;
+                    gare.PosY = haut ? r.Y - gare.Taille : r.Y + 1;
+                    v.OrienterVersLaRoute(gare);
+                    if (!v.PlacerUnAmenagement(gare)) continue;
+                    if (haut) r.FinHaut = x; else r.FinBas = x;
+                    clicsRestants--;
+                    batimentsConstruits++;
+                    return true;
+                }
+            }
+            return false;
         }
 
         void ConstruireRue(Rangee r)

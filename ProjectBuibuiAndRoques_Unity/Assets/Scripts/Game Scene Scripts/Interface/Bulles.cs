@@ -118,7 +118,7 @@ public class Bulles : MonoBehaviour
                     icone = "Chainlink",
                     texte = "sans route",
                     couleur = UiRuntime.Rouge,
-                    aide = "<b>« " + a.Nom.Trim() + " » n'est pas relié</b>\nUne route qui mène à la sortie de la ville doit passer devant son entrée. Cliquez : les cases où elle doit passer sont marquées au sol.",
+                    aide = "<b>« " + a.NomAffiche + " » n'est pas relié</b>\nUne route qui mène à la sortie de la ville doit passer devant son entrée. Cliquez : les cases où elle doit passer sont marquées au sol.",
                     clic = () => { if (souris != null) { souris.AllerVoir(cible); souris.Selectionner(cible); } },
                 });
             }
@@ -131,7 +131,7 @@ public class Bulles : MonoBehaviour
                     icone = "Sandclock",
                     texte = "à l'arrêt",
                     couleur = UiRuntime.Orange,
-                    aide = "<b>« " + a.Nom.Trim() + " » est à l'arrêt</b>\nSon camion de livraison n'arrive pas (bouchon, détour trop long, tronçon interdit) : il ne rapporte plus rien. Élargissez la rue ou ouvrez un autre accès.",
+                    aide = "<b>« " + a.NomAffiche + " » est à l'arrêt</b>\nSon camion de livraison n'arrive pas (bouchon, détour trop long, tronçon interdit) : il ne rapporte plus rien. Élargissez la rue ou ouvrez un autre accès.",
                     clic = () => { if (souris != null) { souris.AllerVoir(cible); souris.Selectionner(cible); } },
                 });
             }
@@ -189,6 +189,13 @@ public class Bulles : MonoBehaviour
     }
 
     void LateUpdate()
+    {
+        long chrono = Mesures.Debut();
+        ActualiserLesBulles();
+        Mesures.Fin("bulles", chrono);
+    }
+
+    void ActualiserLesBulles()
     {
         if (gm == null || couche == null) return;
         if (Time.unscaledTime >= prochainCalcul)

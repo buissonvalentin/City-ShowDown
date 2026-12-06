@@ -234,6 +234,7 @@ public partial class InterfaceJeu
         RectTransform l;
         SousTitre(liste, "Croissance");
         Text croissance = Ligne(liste, "Habitants ce mois", out l);
+        Text arrivees = Ligne(liste, "Arrivées possibles par mois", out l);
         Text freins = Note(liste, "");
 
         SousTitre(liste, "Population");
@@ -263,14 +264,22 @@ public partial class InterfaceJeu
         Text bonheurOuvrier = Ligne(liste, "Total classe ouvrière", out l);
         Text pollution = Ligne(liste, "Pollution de la ville", out l);
 
-        SousTitre(liste, "Budget");
+        SousTitre(liste, "Budget du mois");
         Text revenu = Ligne(liste, "Revenu mensuel", out l);
+        Array postesDuBudget = Enum.GetValues(typeof(PosteBudget));
+        Text[] postes = new Text[postesDuBudget.Length];
+        foreach (PosteBudget p in postesDuBudget) postes[(int)p] = Ligne(liste, Ville.NomDuPoste(p), out l);
+        Note(liste, "Voirie, propreté, police, administration : rien jusqu'à " + Texte.Nombre(Equilibrage.PopulationSansServicesMunicipaux) + " habitants, puis chaque habitant coûte d'autant plus cher que la ville est grande (jusqu'à " + Texte.Nombre(Equilibrage.CoutServicesParHabitant) + " par mois à " + Texte.Nombre(Equilibrage.PopulationServicesComplets) + " habitants).");
+        Text cagnotte = Ligne(liste, "Caisse qui dort", out l);
+        Note(liste, "Au-delà de " + Texte.Nombre(Equilibrage.CagnotteToleree) + " en caisse, l'argent ne rapporte plus de points au score et les habitants s'agacent d'être imposés pour rien : un point de bonheur perdu par tranche de " + Texte.Nombre(Equilibrage.EurosParPointDeGrogne) + ", " + Texte.Nombre(Equilibrage.BonheurPerduCagnotteMax) + " au plus. Investissez ou baissez les impôts. Sans effet en bac à sable.");
         Text batiments = Ligne(liste, "Aménagements", out l);
 
         miseAJourVille.Add(() =>
         {
             Ville v = V;
             croissance.text = Colore(Texte.NombreSigne(v.VariationPopulation), v.VariationPopulation > 0 ? UiRuntime.Vert : v.VariationPopulation < 0 ? UiRuntime.Rouge : UiRuntime.Orange);
+            string moyens_darriver = "route" + (v.GaresFerroviaires > 0 ? " + " + Mathf.Min(v.GaresFerroviaires, Equilibrage.GaresComptees) + (v.GaresFerroviaires > 1 ? " gares" : " gare") : "") + (v.AUnAeroport ? " + aéroport" : "");
+            arrivees.text = Colore(v.ArriveesMaxParMois.ToString(), v.ArriveesRefusees > 0 ? UiRuntime.Orange : UiRuntime.Clair) + Colore("  (" + moyens_darriver + ")", UiRuntime.Gris);
             List<string> liste_freins = v.FreinsCroissance();
             freins.text = liste_freins.Count == 0
                 ? Colore("Rien ne freine la croissance.", UiRuntime.Vert)
@@ -296,6 +305,15 @@ public partial class InterfaceJeu
             bonheurMoyen.text = Texte.Pourcent(v.BonheurMoyenne);
             bonheurOuvrier.text = Texte.Pourcent(v.BonheurOuvriere);
             revenu.text = Colore(Texte.NombreSigne(v.Revenu), v.Revenu >= 0 ? UiRuntime.Vert : UiRuntime.Rouge);
+            foreach (PosteBudget p in postesDuBudget)
+            {
+                float montant = v.Budget(p);
+                postes[(int)p].text = Mathf.Abs(montant) < 0.5f ? Colore("—", UiRuntime.Gris) : Colore(Texte.NombreSigne(montant), montant > 0f ? UiRuntime.Vert : UiRuntime.Orange);
+            }
+            float grogne = v.MalusDeCagnotte;
+            cagnotte.text = grogne > 0f
+                ? Colore(Texte.Nombre(v.Argent - Equilibrage.CagnotteToleree) + " de trop : -" + grogne.ToString("0.#") + " bonheur", UiRuntime.Orange)
+                : Colore("rien à signaler", UiRuntime.Gris);
             batiments.text = v.Amenagements.Count.ToString();
         });
     }
@@ -691,7 +709,7 @@ public partial class InterfaceJeu
         if (a == null) { CacherFiche(); return; }
         if (a == amenagementFiche && fiche.gameObject.activeSelf) return;
         amenagementFiche = a;
-        ficheNom.text = a.Nom.Trim();
+        ficheNom.text = a.NomAffiche;
         ficheLogo.sprite = Icone(Fiche.Pictogramme(a));
         ficheLogo.color = Fiche.Teinte(a);
         ficheLogo.enabled = ficheLogo.sprite != null;
@@ -702,7 +720,7 @@ public partial class InterfaceJeu
         foreach (Fiche.Reglage r in reglages) CreerReglage(r);
         if (reglages.Count > 0)
         {
-            Button tous = UiRuntime.CreerBouton(ficheReglages, "Tous", "Appliquer à tous les « " + a.Nom.Trim() + " »", 15, () => AppliquerATous(a), UiRuntime.FondSurvol);
+            Button tous = UiRuntime.CreerBouton(ficheReglages, "Tous", "Appliquer à tous les « " + a.NomAffiche + " »", 15, () => AppliquerATous(a), UiRuntime.FondSurvol);
             UiRuntime.Hauteur(tous, 32);
         }
         ficheReglages.gameObject.SetActive(reglages.Count > 0);
@@ -774,7 +792,7 @@ public partial class InterfaceJeu
             for (int i = 0; i < cible.Count && i < modele.Count; i++) cible[i].Ecrire(modele[i].Lire());
             n++;
         }
-        Annoncer("Réglages appliqués à " + n + " autre" + (n > 1 ? "s" : "") + " « " + source.Nom.Trim() + " ».");
+        Annoncer("Réglages appliqués à " + n + " autre" + (n > 1 ? "s" : "") + " « " + source.NomAffiche + " ».");
     }
 
     void RafraichirFiche()
@@ -790,7 +808,7 @@ public partial class InterfaceJeu
         boutonAmeliorer.gameObject.SetActive(false);
         if (suivant != null)
         {
-            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer : " + suivant.Nom.Trim() + " · " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
+            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer : " + suivant.NomAffiche + " · " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
             boutonAmeliorer.interactable = V.RaisonDuRefusDAmelioration(amenagementFiche) == null;
         }
         foreach (Action a in miseAJourFiche) a();

@@ -37,7 +37,8 @@ namespace ProjectRoquesAndBuiBui
             Score s = new Score();
             s.PointsPopulation = (int)Math.Round(v.Population * Equilibrage.PointsParHabitant);
             // Une ville endettée ou déficitaire perd des points : l'argent et le revenu peuvent être négatifs.
-            s.PointsArgent = (int)Math.Round(v.Argent / Equilibrage.EurosParPointArgent);
+            // Au-delà de la cagnotte tolérée, l'argent qui dort ne vaut plus rien : mieux vaut l'avoir investi.
+            s.PointsArgent = (int)Math.Round(Math.Min(v.Argent, Equilibrage.CagnotteToleree) / Equilibrage.EurosParPointArgent);
             s.PointsRevenu = (int)Math.Round(v.Revenu / Equilibrage.EurosParPointRevenu);
             // Le bonheur compte en proportion de la taille de la ville, jusqu'à un seuil :
             // une ville vide n'a rien à faire valoir, un hameau heureux pas grand-chose.

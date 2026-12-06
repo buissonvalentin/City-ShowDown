@@ -23,6 +23,7 @@ namespace ProjectRoquesAndBuiBui
 
         float argent;
         float revenu;
+        float horsBudget;
         int population;
         int populationAisee;
         int populationMoyenne;
@@ -177,12 +178,12 @@ namespace ProjectRoquesAndBuiBui
         /// </summary>
         public string RaisonDuRefus(Amenagement a)
         {
-            if (a.Prix > argent) return "Pas assez d'argent : « " + a.Nom.Trim() + " » coûte " + Texte.Nombre(a.Prix) + ".";
-            if (!EstDebloque(a)) return "« " + a.Nom.Trim() + " » se débloque à " + Texte.Nombre(a.PopulationRequise) + " habitants.";
+            if (a.Prix > argent) return "Pas assez d'argent : « " + a.NomAffiche + " » coûte " + Texte.Nombre(a.Prix) + ".";
+            if (!EstDebloque(a)) return "« " + a.NomAffiche + " » se débloque à " + Texte.Nombre(a.PopulationRequise) + " habitants.";
             if (!map.VerifierPlace(a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
             if (a is BatimentAdministratif && NombreDeMairies > 0) return "La ville a déjà sa mairie : une seule suffit.";
             if (a is GareFerroviaire && !ToucheLaVoieFerree(a)) return "La gare se pose contre la voie ferrée : tout au bord est de la carte, le long des rails.";
-            if (DejaPose(a)) return "La ville a déjà ce bâtiment (« " + a.Nom.Trim() + " ») : un seul suffit.";
+            if (DejaPose(a)) return "La ville a déjà ce bâtiment (« " + a.NomAffiche + " ») : un seul suffit.";
             return null;
         }
 
@@ -373,6 +374,7 @@ namespace ProjectRoquesAndBuiBui
         public void Tour()
         {
             numeroTour++;
+            horsBudget = 0f;
             AppliquerLaRegion();
             GererEvenements();
             map.RecalculerConnexions(amenagements);
@@ -523,12 +525,28 @@ namespace ProjectRoquesAndBuiBui
         void CalculerPopulation()
         {
             int avant = population;
-            // Place restante pour de nouveaux habitants tant que la ville n'a pas de mairie.
-            int plafond = AUneMairie ? int.MaxValue : Math.Max(0, Equilibrage.PopulationMaxSansMairie - avant);
+            int candidatsA, candidatsM, candidatsO;
+            populationAisee = EvolutionClasse(populationAisee, capaciteLogementAisee, bonheurAisee, Equilibrage.PartAisee, avant, out candidatsA);
+            populationMoyenne = EvolutionClasse(populationMoyenne, capaciteLogementMoyenne, bonheurMoyenne, Equilibrage.PartMoyenne, avant, out candidatsM);
+            populationOuvriere = EvolutionClasse(populationOuvriere, capaciteLogementOuvriere, bonheurOuvriere, Equilibrage.PartOuvriere, avant, out candidatsO);
 
-            populationAisee = EvolutionClasse(populationAisee, capaciteLogementAisee, bonheurAisee, Equilibrage.PartAisee, avant, ref plafond);
-            populationMoyenne = EvolutionClasse(populationMoyenne, capaciteLogementMoyenne, bonheurMoyenne, Equilibrage.PartMoyenne, avant, ref plafond);
-            populationOuvriere = EvolutionClasse(populationOuvriere, capaciteLogementOuvriere, bonheurOuvriere, Equilibrage.PartOuvriere, avant, ref plafond);
+            // Deux plafonds sur les arrivées du mois : ce que la route, le train et l'avion peuvent amener, et la
+            // place qui reste tant que la ville n'a pas de mairie. S'il faut choisir, chaque classe garde sa part.
+            int candidats = candidatsA + candidatsM + candidatsO;
+            int plafond = ArriveesMaxParMois;
+            if (!AUneMairie) plafond = Math.Min(plafond, Math.Max(0, Equilibrage.PopulationMaxSansMairie - avant));
+            arriveesRefusees = 0;
+            if (candidats > plafond)
+            {
+                arriveesRefusees = candidats - Math.Min(candidats, ArriveesMaxParMois);
+                Repartition partage = new Repartition(plafond, candidats);
+                candidatsA = partage.Prendre(candidatsA);
+                candidatsM = partage.Prendre(candidatsM);
+                candidatsO = partage.Prendre(candidatsO);
+            }
+            populationAisee += candidatsA;
+            populationMoyenne += candidatsM;
+            populationOuvriere += candidatsO;
             population = populationAisee + populationMoyenne + populationOuvriere;
             variationPopulation = population - avant;
 
@@ -539,12 +557,46 @@ namespace ProjectRoquesAndBuiBui
             }
         }
 
+        int arriveesRefusees;
+        /// <summary>Candidats qui n'ont pas pu venir au dernier mois parce que la route, le train et l'avion étaient pleins.</summary>
+        public int ArriveesRefusees { get { return arriveesRefusees; } }
+
         /// <summary>
-        /// Nouvelle population d'une classe : des arrivées si elle est heureuse et qu'il reste des logements,
-        /// des départs si elle est malheureuse ou si ses logements ont disparu.
+        /// Partage un nombre limité de places entre plusieurs demandeurs, chacun selon sa demande : le total servi
+        /// tombe juste, sans qu'aucun arrondi ne favorise le premier servi.
         /// </summary>
-        int EvolutionClasse(int pop, int capacite, float bonheurClasse, float part, int populationTotale, ref int plafond)
+        struct Repartition
         {
+            readonly double part;
+            double cumul;
+            int servis;
+
+            public Repartition(int places, int demande)
+            {
+                part = demande > 0 ? Math.Min(1.0, Math.Max(0, places) / (double)demande) : 0.0;
+                cumul = 0.0;
+                servis = 0;
+            }
+
+            /// <summary>Ce que reçoit un demandeur qui voulait <paramref name="demande"/> places.</summary>
+            public int Prendre(int demande)
+            {
+                cumul += Math.Max(0, demande) * part;
+                int n = Math.Max(0, Math.Min(demande, (int)Math.Round(cumul) - servis));
+                servis += n;
+                return n;
+            }
+
+            public int Servis { get { return servis; } }
+        }
+
+        /// <summary>
+        /// Population d'une classe une fois les départs faits (malheur, logements disparus), et dans
+        /// <paramref name="candidats"/> le nombre de personnes qui voudraient s'y installer ce mois-ci.
+        /// </summary>
+        int EvolutionClasse(int pop, int capacite, float bonheurClasse, float part, int populationTotale, out int candidats)
+        {
+            candidats = 0;
             // Plus de logement : les habitants en trop partent tout de suite.
             if (pop > capacite) pop = capacite;
 
@@ -556,14 +608,11 @@ namespace ProjectRoquesAndBuiBui
             {
                 // L'élan va de 0 (bonheur tout juste suffisant) à 1 (ville très heureuse).
                 float elan = Math.Min(1f, (bonheurClasse - Equilibrage.BonheurMinPourArriver) / (Equilibrage.BonheurArriveeMax - Equilibrage.BonheurMinPourArriver));
-                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat * partMigratoire * Desserte;
+                // On ne s'installe pas volontiers dans une ville où l'on ne circule plus.
+                float fluidite = 1f - Equilibrage.ArriveesPerduesDansLesBouchons * embouteillage / 100f;
+                float attrait = (0.75f + attractivite / 200f) * ElanDuMandat * partMigratoire * Desserte * fluidite;
                 float flux = Equilibrage.ArriveesDeBase * (0.5f + 0.5f * elan) + populationTotale * Equilibrage.TauxArriveeMax * elan;
-                int candidats = (int)(flux * part * attrait);
-                int arrivees = Math.Max(0, Math.Min(candidats, capacite - pop));
-                // Le plafond porte sur la population totale : chaque classe servie réduit la place restante.
-                arrivees = Math.Min(arrivees, Math.Max(0, plafond));
-                if (plafond != int.MaxValue) plafond -= arrivees;
-                pop += arrivees;
+                candidats = Math.Max(0, Math.Min((int)(flux * part * attrait), capacite - pop));
             }
             return Math.Max(0, pop);
         }
@@ -604,11 +653,30 @@ namespace ProjectRoquesAndBuiBui
 
         void CalculChomage()
         {
-            int resteAisee = populationAisee;
-            int resteMoyenne = populationMoyenne;
-            int resteOuvriere = populationOuvriere;
             float embauche = FacteurEmbauche;
 
+            // Postes ouverts dans toute la ville, classe par classe (employeurs reliés et bureaux).
+            int postesA = 0, postesM = 0, postesO = 0;
+            foreach (Amenagement a in amenagements)
+            {
+                if (!a.EstConnecte) continue;
+                IEmployable e = a as IEmployable;
+                if (e != null)
+                {
+                    postesA += (int)(e.NbrEmployeMaxAise * embauche);
+                    postesM += (int)(e.NbrEmployeMaxMoyenne * embauche);
+                    postesO += (int)(e.NbrEmployeMaxOuvriere * embauche);
+                    continue;
+                }
+                Bureau b = a as Bureau;
+                if (b != null) { postesA += b.EmploisAises; postesM += b.EmploisMoyens; }
+            }
+
+            // Quand la main-d'œuvre manque, elle se partage entre tous les employeurs, chacun selon ses postes :
+            // aucun ne reste vide pour la seule raison qu'il a été construit le dernier.
+            Repartition aises = new Repartition(populationAisee, postesA);
+            Repartition moyens = new Repartition(populationMoyenne, postesM);
+            Repartition ouvriers = new Repartition(populationOuvriere, postesO);
             foreach (Amenagement a in amenagements)
             {
                 IEmployable e = a as IEmployable;
@@ -622,12 +690,9 @@ namespace ProjectRoquesAndBuiBui
                         e.CoefOccupation = 0;
                         continue;
                     }
-                    e.NbrEmployeActuelAise = Math.Min(resteAisee, (int)(e.NbrEmployeMaxAise * embauche));
-                    e.NbrEmployeActuelMoyenne = Math.Min(resteMoyenne, (int)(e.NbrEmployeMaxMoyenne * embauche));
-                    e.NbrEmployeActuelOuvriere = Math.Min(resteOuvriere, (int)(e.NbrEmployeMaxOuvriere * embauche));
-                    resteAisee -= e.NbrEmployeActuelAise;
-                    resteMoyenne -= e.NbrEmployeActuelMoyenne;
-                    resteOuvriere -= e.NbrEmployeActuelOuvriere;
+                    e.NbrEmployeActuelAise = aises.Prendre((int)(e.NbrEmployeMaxAise * embauche));
+                    e.NbrEmployeActuelMoyenne = moyens.Prendre((int)(e.NbrEmployeMaxMoyenne * embauche));
+                    e.NbrEmployeActuelOuvriere = ouvriers.Prendre((int)(e.NbrEmployeMaxOuvriere * embauche));
                     int postes = e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere;
                     int occupes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
                     e.CoefOccupation = postes > 0 ? (float)occupes / postes : 0f;
@@ -635,17 +700,17 @@ namespace ProjectRoquesAndBuiBui
                 }
 
                 Bureau b = a as Bureau;
-                if (b != null && b.EstConnecte)
-                {
-                    resteAisee -= Math.Min(resteAisee, b.EmploisAises);
-                    resteMoyenne -= Math.Min(resteMoyenne, b.EmploisMoyens);
-                }
+                if (b == null) continue;
+                if (!b.EstConnecte) { b.PartDesPostesPourvus = 0f; continue; }
+                int postesDuBureau = b.EmploisAises + b.EmploisMoyens;
+                int pourvus = aises.Prendre(b.EmploisAises) + moyens.Prendre(b.EmploisMoyens);
+                b.PartDesPostesPourvus = postesDuBureau > 0 ? (float)pourvus / postesDuBureau : 0f;
             }
 
-            personneChomageAisee = resteAisee;
-            personneChomageMoyenne = resteMoyenne;
-            personneChomageOuvriere = resteOuvriere;
-            personneChomage = resteAisee + resteMoyenne + resteOuvriere;
+            personneChomageAisee = populationAisee - aises.Servis;
+            personneChomageMoyenne = populationMoyenne - moyens.Servis;
+            personneChomageOuvriere = populationOuvriere - ouvriers.Servis;
+            personneChomage = personneChomageAisee + personneChomageMoyenne + personneChomageOuvriere;
         }
 
         #endregion
@@ -909,7 +974,7 @@ namespace ProjectRoquesAndBuiBui
                 + (EvenementActif(TypeEvenement.Greve) ? Equilibrage.MoralPerduGreve : 0f)
                 + (GreveDeborde ? Equilibrage.MoralPerduGreveQuiDeborde : 0f)
                 + (EvenementActif(TypeEvenement.Canicule) && !AUnHopital ? Equilibrage.MoralPerduCanicule : 0f)
-                + SanctionDePromesse - BonheurDeLaTreve;
+                + SanctionDePromesse - BonheurDeLaTreve + MalusDeCagnotte;
 
             // Ce que chaque classe attend en propre. Les commerces couvrent la population selon leur niveau.
             int niveauxCommerce = 0;
@@ -976,7 +1041,8 @@ namespace ProjectRoquesAndBuiBui
             float voisinage = AgrementMoyen * Equilibrage.BonheurParPointDAgrement;
             d.Add(new FacteurBonheur { Nom = "Voisinage", Points = voisinage, Max = voisinage > 0 ? 8 : 0 });
             d.Add(new FacteurBonheur { Nom = "Embouteillages", Points = -embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage, Max = 0 });
-            d.Add(new FacteurBonheur { Nom = "Événements", Points = -(malusCommun - embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage), Max = 0 });
+            d.Add(new FacteurBonheur { Nom = "Événements", Points = -(malusCommun - embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage - MalusDeCagnotte), Max = 0 });
+            d.Add(new FacteurBonheur { Nom = "Caisse qui dort", Points = -MalusDeCagnotte, Max = 0 });
             float impots = 0;
             if (population > 0)
                 impots = (populationAisee * EffetImpot(coefImpotAisee, Equilibrage.SeuilImpotAisee)
@@ -1007,6 +1073,9 @@ namespace ProjectRoquesAndBuiBui
             if (!AUneMairie && population >= Equilibrage.PopulationMaxSansMairie)
                 freins.Add("Pas de mairie : la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.");
 
+            if (arriveesRefusees > 0)
+                freins.Add("Arrivées plafonnées à " + ArriveesMaxParMois + " par mois : " + Texte.Nombre(arriveesRefusees) + " candidats n'ont pas pu venir. " + ConseilDeDesserte);
+
             FreinDeClasse(freins, "aisée", populationAisee, capaciteLogementAisee, bonheurAisee, coefImpotAisee, Equilibrage.SeuilImpotAisee, personneChomageAisee);
             FreinDeClasse(freins, "moyenne", populationMoyenne, capaciteLogementMoyenne, bonheurMoyenne, coefImpotMoyenne, Equilibrage.SeuilImpotMoyenne, personneChomageMoyenne);
             FreinDeClasse(freins, "ouvrière", populationOuvriere, capaciteLogementOuvriere, bonheurOuvriere, coefImpotOuvriere, Equilibrage.SeuilImpotOuvriere, personneChomageOuvriere);
@@ -1019,7 +1088,7 @@ namespace ProjectRoquesAndBuiBui
                 if (couvEnergie < 1f) freins.Add("Pénurie d'électricité : " + Texte.Pourcent(100f * couvEnergie) + " des besoins couverts.");
                 if (culture < 60f) freins.Add("Culture insuffisante (" + Texte.Pourcent(culture) + ") : il manque des lieux de culture pour cette population.");
                 if (pollution >= 15f) freins.Add("Pollution (" + Texte.Nombre(pollution) + ") : elle retire " + Texte.Nombre(pollution * Equilibrage.BonheurPerduParPointDePollution) + " points de bonheur.");
-                if (embouteillage >= 15f) freins.Add("Embouteillages (" + Texte.Nombre(embouteillage) + ") : des routes sont saturées, passez-les en avenues ou ouvrez un autre trajet.");
+                if (embouteillage >= 10f) freins.Add("Embouteillages (" + Texte.Nombre(embouteillage) + ") : des routes sont saturées, passez-les en avenues ou ouvrez un autre trajet. Ils retirent " + Texte.Nombre(embouteillage * Equilibrage.BonheurPerduParPointDEmbouteillage) + " points de bonheur et font renoncer " + Texte.Pourcent(Equilibrage.ArriveesPerduesDansLesBouchons * embouteillage) + " des candidats.");
                 if (AgrementMoyen < -15f) freins.Add("Mauvais voisinage : des logements sont trop près d'usines ou de centrales.");
                 if (attractivite < 40f) freins.Add("Ville peu attractive (" + Texte.Pourcent(attractivite) + ") : moins de candidats à l'installation.");
             }
@@ -1046,7 +1115,7 @@ namespace ProjectRoquesAndBuiBui
 
         public void CalculRevenu()
         {
-            float total = 0;
+            Array.Clear(budget, 0, budget.Length);
             int niveauxCommerce = 0;
             int niveauTourisme = 0;
             foreach (Amenagement a in amenagements)
@@ -1056,67 +1125,74 @@ namespace ProjectRoquesAndBuiBui
                 if (a is Tourisme) niveauTourisme += (a as Tourisme).ImpactTourisme;
             }
 
+            bool greve = EvenementActif(TypeEvenement.Greve);
+            float zoneFranche = CarteEnVigueur(TypeCarte.ZoneFranche) ? Equilibrage.RecettesEnZoneFranche : 1f;
             foreach (Amenagement a in amenagements)
             {
                 Batiment b = a as Batiment;
                 if (b == null) continue;
 
                 // L'entretien est dû même si le bâtiment n'est pas relié à la route.
-                total -= b.CoutMensuel * CoefficientEntretien;
+                budget[(int)PosteBudget.Entretien] -= b.CoutMensuel * CoefficientEntretien;
                 if (!b.EstConnecte) continue;
                 // À l'arrêt faute de camion : ni impôt, ni ventes.
                 if (ALArret(b)) continue;
-                bool greve = EvenementActif(TypeEvenement.Greve);
-                float zoneFranche = CarteEnVigueur(TypeCarte.ZoneFranche) ? Equilibrage.RecettesEnZoneFranche : 1f;
 
                 IEmployable e = b as IEmployable;
                 if (e != null && !greve)
                 {
                     int employes = e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere;
-                    total += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise * Productivite(b) * zoneFranche;
+                    budget[(int)PosteBudget.ImpotsDesEntreprises] += employes * Equilibrage.ImpotParEmployeEtParPoint * coefImpotEntreprise * Productivite(b) * zoneFranche;
                 }
 
+                // Des bureaux sans salariés ne rapportent rien : loyers et impôts suivent les postes pourvus.
                 Bureau bureau = b as Bureau;
                 if (bureau != null && !greve)
-                    total += bureau.PlacesOccupees * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise) * Productivite(b) * zoneFranche;
+                    budget[(int)PosteBudget.Bureaux] += bureau.PlacesOccupees * bureau.PartDesPostesPourvus
+                        * (Equilibrage.LoyerParPlaceDeBureau + Equilibrage.ImpotParPlaceEtParPoint * coefImpotEntreprise) * Productivite(b) * zoneFranche;
 
                 Commercant commerce = b as Commercant;
                 if (commerce != null)
-                    total += RecetteCommerce(commerce, niveauxCommerce) * FluiditeDesRecettes * Productivite(b);
+                    budget[(int)PosteBudget.Commerces] += RecetteCommerce(commerce, niveauxCommerce) * FluiditeDesRecettes * Productivite(b);
             }
 
             // Impôts sur le revenu : seuls les habitants qui travaillent en paient.
-            total += (populationAisee - personneChomageAisee) * Equilibrage.SalaireAisee * coefImpotAisee / 100f * ImpotPendantLaTreve;
-            total += (populationMoyenne - personneChomageMoyenne) * Equilibrage.SalaireMoyenne * coefImpotMoyenne / 100f * ImpotPendantLaTreve;
-            total += (populationOuvriere - personneChomageOuvriere) * Equilibrage.SalaireOuvriere * coefImpotOuvriere / 100f * ImpotPendantLaTreve;
+            budget[(int)PosteBudget.ImpotsDesMenages] =
+                ((populationAisee - personneChomageAisee) * Equilibrage.SalaireAisee * coefImpotAisee
+                + (populationMoyenne - personneChomageMoyenne) * Equilibrage.SalaireMoyenne * coefImpotMoyenne
+                + (populationOuvriere - personneChomageOuvriere) * Equilibrage.SalaireOuvriere * coefImpotOuvriere) / 100f * ImpotPendantLaTreve;
 
             // Eau, électricité, nourriture
-            total += BilanRessource(eauProduite, eauConsomme, Equilibrage.CoutEau, Equilibrage.PrixEau, Equilibrage.ExportEau);
-            total += BilanRessource(energieProduite, energieConsomme, Equilibrage.CoutEnergie, Equilibrage.PrixEnergie, Equilibrage.ExportEnergie);
-            total += BilanRessource(nourritureProduite, nourritureConsomme, Equilibrage.CoutNourriture, PrixDeLaNourriture, Equilibrage.ExportNourriture);
-            total += InteretsBancaires;
-            total += argentDeLaBourse;
-
-            total += CalculTransports();
-            total += niveauTourisme * Equilibrage.RecetteParPointDeTourisme * attractivite / 100f * FluiditeDesRecettes;
+            budget[(int)PosteBudget.Ressources] =
+                BilanRessource(eauProduite, eauConsomme, Equilibrage.CoutEau, Equilibrage.PrixEau, Equilibrage.ExportEau)
+                + BilanRessource(energieProduite, energieConsomme, Equilibrage.CoutEnergie, Equilibrage.PrixEnergie, Equilibrage.ExportEnergie)
+                + BilanRessource(nourritureProduite, nourritureConsomme, Equilibrage.CoutNourriture, PrixDeLaNourriture, Equilibrage.ExportNourriture);
+            budget[(int)PosteBudget.BanqueEtBourse] = InteretsBancaires + argentDeLaBourse;
+            budget[(int)PosteBudget.ServicesMunicipaux] = -ServicesMunicipaux;
+            budget[(int)PosteBudget.Transports] = CalculTransports();
+            budget[(int)PosteBudget.Tourisme] = niveauTourisme * Equilibrage.RecetteParPointDeTourisme * attractivite / 100f * FluiditeDesRecettes;
 
             // Lois : coût fixe, puis recette ou dépense par habitant
             int[] populations = { population, populationAisee, populationMoyenne, populationOuvriere };
             foreach (Legislation l in loisExistante)
             {
                 if (!l.Active) continue;
-                total -= l.CoutMensuel;
+                budget[(int)PosteBudget.Lois] -= l.CoutMensuel;
                 LoiEconomique gain = l.Positive as LoiEconomique;
-                if (gain != null) total += gain.CoutLoi(populations);
+                if (gain != null) budget[(int)PosteBudget.Lois] += gain.CoutLoi(populations);
                 LoiEconomique perte = l.Negative as LoiEconomique;
-                if (perte != null) total -= perte.CoutLoi(populations);
+                if (perte != null) budget[(int)PosteBudget.Lois] -= perte.CoutLoi(populations);
             }
 
-            if (BonusActif(BonusAideDeficit) && total < 0) total = 0;
-            if (BonusActif(BonusAideVersement)) total += Equilibrage.VersementAideUE;
-            if (CarteEnVigueur(TypeCarte.FondsDeCohesion)) total += Equilibrage.VersementFondsDeCohesion;
+            float total = 0f;
+            foreach (float poste in budget) total += poste;
+            float aides = 0f;
+            if (BonusActif(BonusAideDeficit) && total < 0) aides = -total;
+            if (BonusActif(BonusAideVersement)) aides += Equilibrage.VersementAideUE;
+            if (CarteEnVigueur(TypeCarte.FondsDeCohesion)) aides += Equilibrage.VersementFondsDeCohesion;
+            budget[(int)PosteBudget.Aides] = aides;
 
-            revenu = total;
+            revenu = total + aides;
         }
 
         /// <summary>Part des recettes des commerces et du tourisme qui arrive malgré les bouchons, entre 0,5 et 1.</summary>
@@ -1206,6 +1282,11 @@ namespace ProjectRoquesAndBuiBui
 
         public float Argent { get { return argent; } set { argent = value; } }
         public float Revenu { get { return revenu; } set { revenu = value; } }
+        /// <summary>
+        /// Ce que la caisse a reçu ou perdu ce mois-ci en dehors du budget : primes d'objectif ou de visite,
+        /// dégâts d'incendie, échéance de l'emprunt d'urgence. La caisse bouge chaque mois de Revenu + HorsBudgetDuMois.
+        /// </summary>
+        public float HorsBudgetDuMois { get { return horsBudget; } }
         public float Attractivite { get { return attractivite; } set { attractivite = value; } }
         public float Culture { get { return culture; } set { culture = value; } }
         public float Bonheur { get { return bonheur; } set { bonheur = value; } }

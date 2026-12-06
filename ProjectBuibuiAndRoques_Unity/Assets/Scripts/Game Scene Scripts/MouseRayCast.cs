@@ -137,7 +137,14 @@ public class MouseRayCast : MonoBehaviour {
         settings = FindObjectOfType<Manager>().Settings;
     }
 
-    void Update () {
+    void Update ()
+    {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("souris", chrono);
+    }
+
+    void Actualiser() {
         // Une partie chargée remplace la ville du GameManager.
         ville = gameManager.ville;
         curseurSpecial = false;
@@ -402,7 +409,7 @@ public class MouseRayCast : MonoBehaviour {
         if (Bulles.Instance != null) Bulles.Instance.Reagir(amenagementPose);
         if (amenagementSpawner != null) amenagementSpawner.GetComponent<AmenagementSpawner>().Spawn(pose.transform);
         if (!amenagementPose.EstConnecte)
-            gameManager.Notifier("« " + amenagementPose.Nom.Trim() + " » n'est pas relié : une route qui mène à la sortie doit passer devant " + (amenagementPose.Entrees.Length > 1 ? "chacune de ses entrées" : "son entrée") + " (cases marquées au sol).");
+            gameManager.Notifier("« " + amenagementPose.NomAffiche + " » n'est pas relié : une route qui mène à la sortie doit passer devant " + (amenagementPose.Entrees.Length > 1 ? "chacune de ses entrées" : "son entrée") + " (cases marquées au sol).");
         caseDeLOrientation = new Vector2Int(-999, -999);
         CreerApercu();
     }
@@ -464,7 +471,7 @@ public class MouseRayCast : MonoBehaviour {
         if (prefab == null) return false;
         SetAmenagement(prefab);
         rotation = a.Rotation;
-        gameManager.Notifier("Pipette : « " + a.Nom.Trim() + " » en main.");
+        gameManager.Notifier("Pipette : « " + a.NomAffiche + " » en main.");
         return true;
     }
 
@@ -555,7 +562,7 @@ public class MouseRayCast : MonoBehaviour {
         if (!ville.Deplacer(a, x, y, orientation)) return false;
         Placement.Poser(lien.gameObject, a);
         if (Pietons.Instance != null) Pietons.Instance.BatimentDeplace(a, Placement.CentreEmprise(a, 0f) - avant);
-        gameManager.Notifier("« " + a.Nom.Trim() + " » déplacé pour " + Texte.Nombre(cout) + " : habitants, employés et stock ont suivi.");
+        gameManager.Notifier("« " + a.NomAffiche + " » déplacé pour " + Texte.Nombre(cout) + " : habitants, employés et stock ont suivi.");
         Annuler();
         selection = lien;
         if (menu != null) menu.AfficheInfoAmenagement(lien.transform);
@@ -729,7 +736,7 @@ public class MouseRayCast : MonoBehaviour {
     {
         float reprise = ville.Demolir(a);
         Destroy(go);
-        if (reprise > 0f && !(a is Route)) gameManager.Notifier("« " + a.Nom.Trim() + " » démoli : " + Texte.Nombre(reprise) + " récupérés.");
+        if (reprise > 0f && !(a is Route)) gameManager.Notifier("« " + a.NomAffiche + " » démoli : " + Texte.Nombre(reprise) + " récupérés.");
         dernierePose.Remove(a);
     }
 
@@ -852,7 +859,7 @@ public class MouseRayCast : MonoBehaviour {
             AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
             if (lien != null) Placement.Poser(lien.gameObject, a);
         }
-        if (tournes.Count > 0) gameManager.Notifier(tournes.Count > 1 ? tournes.Count + " bâtiments se sont tournés vers la nouvelle route." : "« " + tournes[0].Nom.Trim() + " » s'est tourné vers la nouvelle route.");
+        if (tournes.Count > 0) gameManager.Notifier(tournes.Count > 1 ? tournes.Count + " bâtiments se sont tournés vers la nouvelle route." : "« " + tournes[0].NomAffiche + " » s'est tourné vers la nouvelle route.");
         return posees.Count;
     }
 
@@ -949,7 +956,7 @@ public class MouseRayCast : MonoBehaviour {
         Amenagement suivant = ville.AmeliorationPossible(a);
         if (suivant == null) return;
         string refus = ville.RaisonDuRefusDAmelioration(a);
-        InfoAmelioration = refus ?? suivant.Nom.Trim() + "  ·  " + Texte.Nombre(ville.CoutAmelioration(a));
+        InfoAmelioration = refus ?? suivant.NomAffiche + "  ·  " + Texte.Nombre(ville.CoutAmelioration(a));
         if (clic && refus == null && PeutAgir())
         {
             AmenagementPrefab nouveau = AmeliorerBatiment(vise);
@@ -1078,7 +1085,7 @@ public class MouseRayCast : MonoBehaviour {
         Amenagement a = selection.Amenagement;
         ville.Tourner(a);
         Placement.Poser(selection.gameObject, a);
-        if (!a.EstConnecte) gameManager.Notifier("« " + a.Nom.Trim() + " » n'est plus relié : son entrée ne donne plus sur une route.");
+        if (!a.EstConnecte) gameManager.Notifier("« " + a.NomAffiche + " » n'est plus relié : son entrée ne donne plus sur une route.");
     }
 
     #endregion

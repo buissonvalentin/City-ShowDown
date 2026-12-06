@@ -77,10 +77,10 @@ public class EssaisAuto : MonoBehaviour
         if (v.PersonneChomage < 0 || v.PersonneChomage > v.Population) r.Noter("Chômeurs hors bornes", ou + " : " + v.PersonneChomage + " pour " + v.Population + " habitants");
         if (v.PersonneChomageAisee > v.PopulationAisee || v.PersonneChomageMoyenne > v.PopulationMoyenne || v.PersonneChomageOuvriere > v.PopulationOuvriere)
             r.Noter("Plus de chômeurs que d'habitants dans une classe", ou);
-        float saut = v.Argent - caisseApresJeu;
-        if (mois > 1 && Mathf.Abs(saut) > 3000000f) r.Noter("Caisse qui saute de plus de 3 millions en un mois sans achat", ou + " : " + Texte.NombreSigne(saut) + " (revenu affiché " + Texte.NombreSigne(v.Revenu) + ")");
-        if (mois > 1 && Mathf.Abs(saut - v.Revenu) > Mathf.Max(60000f, Mathf.Abs(v.Revenu) * 0.5f) && Mathf.Abs(saut) <= 3000000f)
-            r.Noter("Revenu affiché loin de ce que la caisse a vraiment gagné", ou + " : caisse " + Texte.NombreSigne(saut) + ", affiché " + Texte.NombreSigne(v.Revenu));
+        // La caisse bouge du revenu du mois, plus ce qui tombe hors budget (prime, dégâts d'incendie, échéance d'emprunt).
+        float saut = v.Argent - caisseApresJeu, attendu = v.Revenu + v.HorsBudgetDuMois;
+        if (mois > 1 && Mathf.Abs(saut - attendu) > Mathf.Max(60000f, Mathf.Abs(attendu) * 0.1f))
+            r.Noter("Caisse qui ne bouge pas de ce que le budget annonce", ou + " : caisse " + Texte.NombreSigne(saut) + ", revenu affiché " + Texte.NombreSigne(v.Revenu) + ", hors budget " + Texte.NombreSigne(v.HorsBudgetDuMois));
         int suivisSansEmploi = SuivisSansEmploi(v);
         if (mois > 2 && v.PersonneChomage == 0 && suivisSansEmploi >= 2)
             r.Noter("Plein emploi affiché, mais des habitants suivis se plaignent d'être sans emploi", ou + " : " + suivisSansEmploi + " sur " + v.Registre.Habitants.Count + " suivis");
@@ -127,6 +127,172 @@ public class EssaisAuto : MonoBehaviour
         cam.rotation = Quaternion.LookRotation(cible - position);
     }
 
+    // ----- Contrôle des animations : drapeau de la mairie, fleuve et ponts, dépôt de cars -----
+    float prochainControleDesAnimations, barriereLaPlusLevee, battementLePlusFort, courantAvant = float.NaN;
+    int controlesDesAnimations, drapeauxAuPlus, mairiesAuPlus, pontsAuPlus, routesSurLEauAuPlus, pontsFaux, moisAvecDepot;
+    bool courantVu, drapeauAuSol;
+    readonly Dictionary<Drapeau, int> drapeauxImmobiles = new Dictionary<Drapeau, int>();
+    readonly HashSet<string> dejaNote = new HashSet<string>();
+
+    /// <summary>Une anomalie qui dure n'est notée qu'une fois par endroit.</summary>
+    void Une(RapportEssai r, string libelle, string exemple)
+    {
+        if (dejaNote.Add(libelle + "|" + exemple)) r.Noter(libelle, exemple);
+    }
+
+    void ControlerLesAnimations(Ville ville, RapportEssai r)
+    {
+        // La barrière ne reste levée que le temps du passage : on la relève à chaque image.
+        Circulation circulation = Circulation.Instance;
+        if (circulation != null) barriereLaPlusLevee = Mathf.Max(barriereLaPlusLevee, circulation.BarriereLaPlusLevee);
+        if (Desserte.Instance != null && !Desserte.Instance.TrainSurSaVoie) Une(r, "train qui roule au-delà du bout de sa voie", "");
+        if (Time.unscaledTime < prochainControleDesAnimations) return;
+        prochainControleDesAnimations = Time.unscaledTime + 0.4f;
+        controlesDesAnimations++;
+
+        // Une mairie, un drapeau : planté sur le toit, au-dessus de la parcelle, et qui bat.
+        int mairies = 0;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            if (!(a is BatimentAdministratif)) continue;
+            AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
+            if (lien == null) continue;
+            mairies++;
+            string ou = a.NomAffiche + " en " + a.PosX + "," + a.PosY;
+            Drapeau d = lien.GetComponent<Drapeau>();
+            if (d == null) { Une(r, "mairie sans drapeau", ou); continue; }
+            if (AmenagementSpawner.EnChantier(lien.transform)) continue;
+            Vector3 centre = Placement.CentreEmprise(a, 0f), pied = d.Pied;
+            float demi = a.Taille * Placement.TailleCase / 2f;
+            if (Mathf.Abs(pied.x - centre.x) > demi || Mathf.Abs(pied.z - centre.z) > demi)
+                Une(r, "drapeau planté hors de la parcelle de la mairie", ou + " : pied en " + pied.x.ToString("0") + "," + pied.z.ToString("0"));
+            if (!d.SurLeToit) { drapeauAuSol = true; Une(r, "drapeau planté au sol : aucun toit trouvé sur la mairie", ou); }
+            else if (pied.y < 2f) Une(r, "drapeau annoncé sur le toit mais posé au ras du sol", ou + " : hauteur " + pied.y.ToString("0.0"));
+            battementLePlusFort = Mathf.Max(battementLePlusFort, d.Battement);
+            int immobile;
+            drapeauxImmobiles.TryGetValue(d, out immobile);
+            immobile = d.Battement < 0.0005f ? immobile + 1 : 0;
+            drapeauxImmobiles[d] = immobile;
+            if (immobile == 3) r.Noter("drapeau figé", ou);
+        }
+        mairiesAuPlus = Mathf.Max(mairiesAuPlus, mairies);
+        drapeauxAuPlus = Mathf.Max(drapeauxAuPlus, Drapeau.Hisses.Count);
+        if (Drapeau.Hisses.Count > mairies) Une(r, "plus de drapeaux que de mairies", Drapeau.Hisses.Count + " drapeaux pour " + mairies + " mairies");
+
+        // Le fleuve : un lit creusé, de l'eau qui coule, et un pont sous chaque route qui le franchit.
+        Relief3D relief = Relief3D.Instance;
+        if (relief != null && ville.Map.AUnRelief)
+        {
+            if (!relief.LitCreuse) Une(r, "fleuve resté à plat : le sol n'a pas pu être creusé", "");
+            float courant = relief.Courant;
+            if (!float.IsNaN(courant) && !float.IsNaN(courantAvant) && courant != courantAvant) courantVu = true;
+            courantAvant = courant;
+            if (controlesDesAnimations % 5 == 0)
+            {
+                int surLEau = 0;
+                for (int y = 0; y < ville.Map.Taille; y++)
+                    for (int x = 0; x < ville.Map.Taille; x++)
+                        if (ville.Map.NatureEn(x, y) == Nature.Eau && Reseau.EstRoute(ville.Map, x, y)) surLEau++;
+                routesSurLEauAuPlus = Mathf.Max(routesSurLEauAuPlus, surLEau);
+                pontsAuPlus = Mathf.Max(pontsAuPlus, relief.PontsPoses);
+                // Les ponts suivent les routes à la demi-seconde : seul un écart qui dure est une anomalie.
+                pontsFaux = relief.LitCreuse && surLEau != relief.PontsPoses ? pontsFaux + 1 : 0;
+                if (pontsFaux == 3) r.Noter("routes sur l'eau et ponts ne correspondent pas", surLEau + " cases de route sur l'eau, " + relief.PontsPoses + " ponts");
+            }
+        }
+    }
+
+    /// <summary>Le bilan des animations, à la fin de la partie.</summary>
+    void BilanDesAnimations(Ville ville, RapportEssai r, StringBuilder sb)
+    {
+        Circulation circulation = Circulation.Instance;
+        Relief3D relief = Relief3D.Instance;
+        Desserte desserte = Desserte.Instance;
+        sb.AppendLine("ANIMATIONS (" + controlesDesAnimations + " contrôles)");
+        sb.AppendLine("  Drapeaux : " + drapeauxAuPlus + " hissés pour " + mairiesAuPlus + " mairies" + (drapeauAuSol ? " (au sol, faute de toit)" : "") + " ; battement le plus fort : " + battementLePlusFort.ToString("0.000") + " par image");
+        if (mairiesAuPlus > 0 && battementLePlusFort <= 0f) r.Noter("le drapeau n'a jamais bougé de toute la partie", "");
+        if (relief != null && ville.Map.AUnRelief)
+        {
+            sb.AppendLine("  Fleuve : lit " + (relief.LitCreuse ? "creusé" : "à plat") + ", courant " + (courantVu ? "visible" : "immobile") + " ; au plus " + routesSurLEauAuPlus + " cases de route sur l'eau et " + pontsAuPlus + " ponts");
+            if (!courantVu) r.Noter("l'eau du fleuve ne coule pas", "");
+        }
+        if (circulation != null)
+        {
+            int depots = 0;
+            foreach (Amenagement a in ville.Amenagements) if (a is CompagnieTransport && a.EstConnecte) depots++;
+            sb.AppendLine("  Dépôts de cars : " + depots + " reliés pendant " + moisAvecDepot + " mois ; cars sortis de leur place " + circulation.CarsSortisDuDepot + ", rentrés se ranger " + circulation.CarsRentresAuDepot
+                + ", garés à la fin " + circulation.CarsAuDepot + ", en tournée à la fin " + circulation.CarsEnTournee + " ; barrière levée jusqu'à " + barriereLaPlusLevee.ToString("0") + "°");
+            if (moisAvecDepot >= 12 && ville.Population >= 200 && circulation.CarsSortisDuDepot == 0) r.Noter("dépôt de cars relié depuis un an, aucun car garé n'en est sorti", moisAvecDepot + " mois");
+            if (circulation.CarsSortisDuDepot >= 3 && circulation.CarsRentresAuDepot == 0) r.Noter("des cars sortent du dépôt mais aucun n'y rentre", circulation.CarsSortisDuDepot + " sortis");
+            if (circulation.CarsSortisDuDepot > 0 && barriereLaPlusLevee < 45f) r.Noter("barrière du dépôt jamais levée au passage des cars", "levée au plus de " + barriereLaPlusLevee.ToString("0") + "°");
+        }
+        if (desserte != null)
+        {
+            sb.AppendLine("  Trains passés : " + desserte.TrainsPasses + " ; avions passés : " + desserte.AvionsPasses + " ; quais de gare : " + desserte.QuaisPoses);
+            sb.AppendLine("  Voie ferrée : " + desserte.EntreesDeTunnel + " entrées de tunnel, mur de soutènement " + (desserte.MurDeSoutenementPose ? "posé" : "absent")
+                + ", passage à niveau du décor " + (desserte.PassageANiveauRetire ? "retiré" : "toujours là"));
+            if (ville.NumeroTour >= 60 && desserte.TrainsPasses == 0) r.Noter("aucun train n'est passé de toute la partie", "");
+            if (desserte.EntreesDeTunnel == 0) r.Noter("la voie ferrée s'enfonce dans les collines sans tunnel", "");
+            if (!desserte.MurDeSoutenementPose) r.Noter("le pied de colline recouvre toujours les rails le long de la carte", "");
+            if (!desserte.PassageANiveauRetire) r.Noter("le décor garde une route qui coupe des rails à niveau", "");
+        }
+    }
+
+    /// <summary>Place la caméra au-dessus du centre de la ville bâtie, de trois quarts : la vue la plus chargée du jeu.</summary>
+    static void VueDEnsemble(Ville ville)
+    {
+        Vector3 centre = Vector3.zero;
+        int poses = 0;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            centre += Placement.CentreEmprise(a, 0f);
+            poses++;
+        }
+        if (poses == 0) return;
+        centre /= poses;
+        Viser(centre + new Vector3(110f, 190f, -160f), centre);
+    }
+
+    /// <summary>Ce que la scène donne à dessiner, par famille : c'est le nombre de pièces qui fait la charge de l'affichage.</summary>
+    static void RecenserLAffichage(StringBuilder sb, out int rendus, out int ombres)
+    {
+        rendus = 0;
+        ombres = 0;
+        int dalles = 0, chaussees = 0, piecesDeBatiment = 0, lotsDeBatiment = 0, ajouts = 0, decor = 0;
+        Dictionary<string, int> autres = new Dictionary<string, int>();
+        foreach (Renderer rendu in FindObjectsOfType<Renderer>())
+        {
+            if (!rendu.enabled) continue;
+            rendus++;
+            if (rendu.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) ombres++;
+            AmenagementPrefab lien = rendu.GetComponentInParent<AmenagementPrefab>();
+            if (lien != null && lien.Amenagement is Route) { if (rendu.transform == lien.transform) dalles++; else chaussees++; }
+            else if (lien != null)
+            {
+                if (PiecesGroupees.EstUnGroupe(rendu)) lotsDeBatiment++;
+                else if (rendu.GetComponentInParent<HorsVolume>() != null || rendu is ParticleSystemRenderer) ajouts++;
+                else piecesDeBatiment++;
+            }
+            else
+            {
+                // Hors de la ville : on remonte jusqu'à l'objet posé sous la racine de la scène, ou sous « Game ».
+                Transform t = rendu.transform;
+                bool duDecor = false;
+                while (t.parent != null && t.parent.name != "Game") { if (t.parent.name == "Alentour") duDecor = true; t = t.parent; }
+                if (duDecor || t.name == "Alentour") decor++;
+                else { int n; autres.TryGetValue(t.name, out n); autres[t.name] = n + 1; }
+            }
+        }
+        List<KeyValuePair<string, int>> familles = new List<KeyValuePair<string, int>>(autres);
+        familles.Sort((x, y) => y.Value.CompareTo(x.Value));
+        string reste = "";
+        for (int i = 0; i < familles.Count && i < 8; i++) reste += (i > 0 ? ", " : "") + familles[i].Key + " " + familles[i].Value;
+        sb.AppendLine("  pièces affichées par famille : routes " + (dalles + chaussees) + " (" + dalles + " dalles, " + chaussees + " couches de chaussée), bâtiments "
+            + (piecesDeBatiment + lotsDeBatiment + ajouts) + " (" + piecesDeBatiment + " pièces d'origine, " + lotsDeBatiment + " maillages fondus, " + ajouts + " ajouts : parcelles, fenêtres, fumées), décor " + decor
+            + " ; le reste : " + reste);
+        sb.AppendLine("  regroupement : " + PiecesGroupees.Bilan() + " ; lots : " + Lots.Pieces + " pièces (façades, lanternes, chaussées) dans " + Lots.Maillages + " maillages" + (Lots.Actif ? "" : " — lots coupés"));
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(dossier);
@@ -143,6 +309,9 @@ public class EssaisAuto : MonoBehaviour
         yield return new WaitForSecondsRealtime(1.5f);
 
         string[] arguments = System.Environment.GetCommandLineArgs();
+        // « -sansgroupes » coupe le regroupement des pièces de bâtiments, pour mesurer ce qu'il apporte.
+        if (System.Array.IndexOf(arguments, "-sansgroupes") >= 0) PiecesGroupees.Actif = false;
+        if (System.Array.IndexOf(arguments, "-sanslots") >= 0) Lots.Actif = false;
         bool duel = System.Array.IndexOf(arguments, "-duel") >= 0 && System.Array.IndexOf(arguments, "-duel") + 1 < arguments.Length;
         // « -mode sprint|austerite|marathon|bacasable » joue un autre mode ; « -mois N » borne la partie (le bac à sable n'a pas de chrono).
         ModeDeJeu mode = ModeDeJeu.ContreLaMontre;
@@ -199,11 +368,19 @@ public class EssaisAuto : MonoBehaviour
             bool fin = sansChrono ? dernierMois >= moisMax - 1 : ville.TempsRestant <= 20;
             if (fin && !duel)
             {
-                if (gm.Vitesse != 1) gm.Vitesse = 1;
-                else { imagesNormales++; tempsNormal += image; }
+                if (gm.Vitesse != 1)
+                {
+                    gm.Vitesse = 1;
+                    rapport.sansControle = true;
+                    Mesures.Ouvrir();
+                }
+                else { imagesNormales++; tempsNormal += image; Mesures.Relever(); }
+                // Toujours la même vue pendant la mesure, pour comparer une partie à l'autre : toute la ville, de haut.
+                if (prochaineCapture == null) VueDEnsemble(ville);
             }
             if (images > 30) { pireImage = Mathf.Max(pireImage, image); if (image > 0.1f) imagesLentes++; }
             if (ville.EvenementEnCours != null) vus.Add(ville.EvenementEnCours.Type);
+            if (!rapport.sansControle) ControlerLesAnimations(ville, rapport);
 
             if (ville.NumeroTour != dernierMois)
             {
@@ -213,6 +390,8 @@ public class EssaisAuto : MonoBehaviour
                 caisseLaPlusHaute = Mathf.Max(caisseLaPlusHaute, ville.Argent);
                 populationLaPlusHaute = Mathf.Max(populationLaPlusHaute, ville.Population);
                 if (ville.Argent < 0) moisDansLeRouge++;
+                foreach (Amenagement depot in ville.Amenagements)
+                    if (depot is CompagnieTransport && depot.EstConnecte) { moisAvecDepot++; break; }
                 populationAvant = ville.Population;
                 if (!duel && (dernierMois == 60 || dernierMois == 150)) ControlerLaSauvegarde(ville, rapport, dernierMois);
                 joueur.JouerUnMois();
@@ -254,7 +433,17 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("ESSAI " + numero + " — " + joueur.Description);
         sb.AppendLine("Mode : " + ConfigPartie.Pour(mode).Nom + " ; caisse de " + Texte.Nombre(caisseLaPlusBasse) + " à " + Texte.Nombre(caisseLaPlusHaute) + ", " + moisDansLeRouge + " mois dans le rouge ; population la plus haute " + populationLaPlusHaute);
         if (!duel) ControlerLaSauvegarde(ville, rapport, dernierMois);
-        if (tempsNormal > 1f) sb.AppendLine("À vitesse ×1 en fin de partie : " + (imagesNormales / tempsNormal).ToString("0") + " images par seconde (" + imagesNormales + " images en " + tempsNormal.ToString("0.0") + " s)");
+        if (tempsNormal > 1f)
+        {
+            sb.AppendLine("À vitesse ×1 en fin de partie : " + (imagesNormales / tempsNormal).ToString("0") + " images par seconde (" + imagesNormales + " images en " + tempsNormal.ToString("0.0") + " s), soit " + (1000f * tempsNormal / imagesNormales).ToString("0.0") + " ms par image");
+            sb.Append(Mesures.Bilan());
+            int rendus, ombres;
+            RecenserLAffichage(sb, out rendus, out ombres);
+            sb.AppendLine("  scène : " + FindObjectsOfType<Transform>().Length + " objets, " + rendus + " pièces affichées dont " + ombres + " portent une ombre, " + FindObjectsOfType<Collider>().Length + " volumes de collision, "
+                + FindObjectsOfType<Animator>().Length + " animateurs, " + FindObjectsOfType<ParticleSystem>().Length + " systèmes de particules, " + FindObjectsOfType<Light>().Length + " lumières ; qualité « "
+                + QualitySettings.names[QualitySettings.GetQualityLevel()] + " », ombres jusqu'à " + QualitySettings.shadowDistance.ToString("0") + ", écran " + Screen.width + "×" + Screen.height);
+        }
+        Mesures.Fermer();
         sb.AppendLine("Partie de " + dernierMois + " mois jouée en " + duree.ToString("0") + " s (vitesse demandée ×" + vitesse + ", réelle ×" + (dernierMois * Regles.DureeTourSecondes / Mathf.Max(1f, duree)).ToString("0.0") + ")");
         sb.AppendLine("Images : " + images + ", la plus lente " + (pireImage * 1000f).ToString("0") + " ms, " + imagesLentes + " au-dessus de 100 ms");
         sb.AppendLine("Ville : " + ville.Population + " habitants, " + ville.Amenagements.Count + " aménagements, " + joueur.Construits + " bâtiments posés par le joueur automatique, bonheur " + Texte.Pourcent(ville.Bonheur));
@@ -280,6 +469,10 @@ public class EssaisAuto : MonoBehaviour
             if (ville.ChargeEn(r.PosX, r.PosY) <= 0f) vides++;
         }
         sb.AppendLine("Trafic à la fin : embouteillage " + ville.Embouteillage.ToString("0.0") + " ; sur " + rues + " cases de rue, " + saturees + " saturées, " + chargees + " chargées à plus de 80 %, " + vides + " sans aucun passage");
+        sb.AppendLine("Budget du dernier mois : revenu " + Texte.NombreSigne(ville.Revenu) + " (recettes " + Texte.Nombre(ville.RecettesDuMois) + ", dépenses " + Texte.Nombre(ville.DepensesDuMois) + ") ; arrivées possibles par mois : " + ville.ArriveesMaxParMois + " ; caisse qui dort : -" + ville.MalusDeCagnotte.ToString("0.#") + " bonheur");
+        foreach (KeyValuePair<PosteBudget, float> ligne in ville.DetailDuBudget())
+            sb.AppendLine("  " + Ville.NomDuPoste(ligne.Key) + " : " + Texte.NombreSigne(ligne.Value));
+        BilanDesAnimations(ville, rapport, sb);
         ville.CloreLeMandat();
         if (duel && PartieDuel.Session != null)
         {
@@ -351,7 +544,7 @@ public class EssaisAuto : MonoBehaviour
         foreach (KeyValuePair<string, int> s in rapport.sorties) sb.AppendLine("  " + s.Value + " × " + s.Key);
         sb.AppendLine("ENTRÉES À PIED PAR TYPE DE BÂTIMENT");
         Dictionary<string, int> poses = new Dictionary<string, int>();
-        foreach (Amenagement a in ville.Amenagements) if (!(a is Route)) RapportEssai.Compter(poses, a.Nom.Trim());
+        foreach (Amenagement a in ville.Amenagements) if (!(a is Route)) RapportEssai.Compter(poses, a.NomAffiche);
         foreach (KeyValuePair<string, int> p in poses)
         {
             int n;
@@ -502,6 +695,7 @@ public class JoueurAutomatique
             mairie = Possede("Merry Chrismas");
             return true;
         }
+        if (v.Population >= 350 && !Possede("Parking") && v.Argent > 2500000f && Construire("Parking")) return true;
         if (postesOuvriers < v.CapaciteLogementOuvriere) return Construire(v.Argent > 4000000f ? "Usine de Aime ST" : "Usine De recyclage") || Construire("Usine De recyclage");
         if (postesMoyens < v.CapaciteLogementMoyenne) return Construire(v.Argent > 3000000f ? "SuperMarché" : hasard.Next(2) == 0 ? "Caffe" : "Draugueux") || Construire("Caffe");
         if (postesAises < v.CapaciteLogementAisee) return Construire(v.Argent > 5000000f ? "Moyen Bureau" : "Petit Bureau") || Construire("Petit Bureau");

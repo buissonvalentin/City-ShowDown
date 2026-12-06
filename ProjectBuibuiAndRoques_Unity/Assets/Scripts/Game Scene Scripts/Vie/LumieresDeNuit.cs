@@ -46,6 +46,13 @@ public class LumieresDeNuit : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("lumières de nuit", chrono);
+    }
+
+    void Actualiser()
+    {
         bool maintenant = IlFaitNuit;
         if (maintenant != nuit)
         {
@@ -118,7 +125,7 @@ public class LumieresDeNuit : MonoBehaviour
         List<Collider> provisoires = new List<Collider>();
         foreach (MeshFilter filtre in lien.GetComponentsInChildren<MeshFilter>())
         {
-            if (filtre.sharedMesh == null || filtre.GetComponent<HorsVolume>() != null) continue;
+            if (filtre.sharedMesh == null || filtre.GetComponent<HorsVolume>() != null || PiecesGroupees.EstUnGroupe(filtre)) continue;
             Collider c = filtre.GetComponent<Collider>();
             if (c == null)
             {

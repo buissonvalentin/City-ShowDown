@@ -29,7 +29,7 @@
         }
         public override string AffichageAchat()
         {
-            return "Coût mensuel : " + coutMensuel + "€";
+            return "Coût mensuel : " + coutMensuel;
         }
 
        

@@ -18,6 +18,8 @@ public class RouteOrientationManager : MonoBehaviour {
     bool top, left, bot, right;
     int dernierVoisinage = -1;
     Transform voies;
+    readonly Mesh[] couches = new Mesh[3];
+    bool detachee;
     AmenagementPrefab lien;
     MeshFilter filtre;
 
@@ -34,6 +36,13 @@ public class RouteOrientationManager : MonoBehaviour {
     }
 
     void Update()
+    {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("forme des routes", chrono);
+    }
+
+    void Actualiser()
     {
         UpdateOrientation();
     }
@@ -86,6 +95,7 @@ public class RouteOrientationManager : MonoBehaviour {
     public const float DemiChausseeAvenue = 4.7f;
 
     static Material bitume, peinture, peintureAxe;
+    static Material[] matieres;
     readonly List<Vector3>[] sommets = { new List<Vector3>(), new List<Vector3>(), new List<Vector3>() };
 
     /// <summary>
@@ -97,12 +107,12 @@ public class RouteOrientationManager : MonoBehaviour {
     /// </summary>
     void TracerLesVoies(bool avenue)
     {
-        if (voies != null)
+        EffacerLesVoies();
+        for (int m = 0; m < 3; m++)
         {
-            foreach (MeshFilter f in voies.GetComponentsInChildren<MeshFilter>()) if (f.sharedMesh != null) Destroy(f.sharedMesh);
-            Destroy(voies.gameObject);
+            if (couches[m] != null) Destroy(couches[m]);
+            couches[m] = null;
         }
-        voies = null;
         if (lien != null && lien.Amenagement is Route && ((Route)lien.Amenagement).EstSortie) return;
         if (bitume == null)
         {
@@ -110,13 +120,9 @@ public class RouteOrientationManager : MonoBehaviour {
             peinture = Silhouette.Materiau(new Color(0.93f, 0.92f, 0.88f));
             peintureAxe = Silhouette.Materiau(new Color(0.93f, 0.80f, 0.36f));
         }
+        if (matieres == null || matieres[0] != bitume) matieres = new[] { bitume, peinture, peintureAxe };
         Renderer dalle = GetComponent<Renderer>();
         float h = (dalle != null ? dalle.bounds.max.y : transform.position.y) + 0.012f;
-        voies = new GameObject("Voies").transform;
-        voies.SetParent(transform, false);
-        voies.position = new Vector3(transform.position.x, 0f, transform.position.z);
-        voies.rotation = Quaternion.identity;
-        voies.localScale = new Vector3(1f / transform.lossyScale.x, 1f / transform.lossyScale.y, 1f / transform.lossyScale.z);
         foreach (List<Vector3> liste in sommets) liste.Clear();
 
         // Dans le repère du monde : « top » vers les x décroissants, « bot » vers les x croissants,
@@ -166,7 +172,6 @@ public class RouteOrientationManager : MonoBehaviour {
             }
         }
 
-        Material[] matieres = { bitume, peinture, peintureAxe };
         for (int m = 0; m < 3; m++)
         {
             if (sommets[m].Count == 0) continue;
@@ -181,13 +186,74 @@ public class RouteOrientationManager : MonoBehaviour {
             }
             maillage.triangles = triangles;
             maillage.RecalculateNormals();
+            couches[m] = maillage;
+        }
+        MontrerLesVoies();
+    }
+
+    /// <summary>
+    /// Affiche les couches de la chaussée : confiées aux lots du quartier, ou portées par la case elle-même quand
+    /// elle doit pouvoir changer de couleur seule (survol de la démolition).
+    /// </summary>
+    void MontrerLesVoies()
+    {
+        if (matieres == null) return;
+        Vector3 origine = new Vector3(transform.position.x, 0f, transform.position.z);
+        if (Lots.Actif && !detachee)
+        {
+            // La dalle aussi, quand son maillage s'y prête (lisible, une seule matière, pas de teinte propre).
+            MeshRenderer dalle = GetComponent<MeshRenderer>();
+            Mesh forme = filtre != null ? filtre.sharedMesh : null;
+            if (dalle != null && forme != null && forme.isReadable && forme.subMeshCount == 1 && dalle.sharedMaterial != null
+                && !dalle.HasPropertyBlock() && transform.localToWorldMatrix.determinant > 0f)
+            {
+                Lots.Poser(this, dalle.sharedMaterial, forme, transform.localToWorldMatrix);
+                dalle.enabled = false;
+            }
+            for (int m = 0; m < 3; m++)
+                if (couches[m] != null) Lots.Poser(this, matieres[m], couches[m], Matrix4x4.Translate(origine));
+            return;
+        }
+        voies = new GameObject("Voies").transform;
+        voies.SetParent(transform, false);
+        voies.position = origine;
+        voies.rotation = Quaternion.identity;
+        voies.localScale = new Vector3(1f / transform.lossyScale.x, 1f / transform.lossyScale.y, 1f / transform.lossyScale.z);
+        for (int m = 0; m < 3; m++)
+        {
+            if (couches[m] == null) continue;
             GameObject go = new GameObject("Couche" + m);
             go.transform.SetParent(voies, false);
-            go.AddComponent<MeshFilter>().sharedMesh = maillage;
+            go.AddComponent<MeshFilter>().sharedMesh = couches[m];
             MeshRenderer rendu = go.AddComponent<MeshRenderer>();
             rendu.sharedMaterial = matieres[m];
             rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
+    }
+
+    void EffacerLesVoies()
+    {
+        Lots.Retirer(this);
+        // La dalle redevient une pièce de la case : sa hauteur se relit, et elle peut changer de couleur seule.
+        MeshRenderer dalle = GetComponent<MeshRenderer>();
+        if (dalle != null) dalle.enabled = true;
+        if (voies != null) Destroy(voies.gameObject);
+        voies = null;
+    }
+
+    /// <summary>Sort la chaussée de cette case des lots du quartier (vrai), ou l'y remet (faux).</summary>
+    public void Detacher(bool oui)
+    {
+        if (detachee == oui) return;
+        detachee = oui;
+        EffacerLesVoies();
+        MontrerLesVoies();
+    }
+
+    void OnDestroy()
+    {
+        Lots.Retirer(this);
+        for (int m = 0; m < 3; m++) if (couches[m] != null) Destroy(couches[m]);
     }
 
     void Ligne(bool selonX, float ecart, float de, float a, float largeur, float h, int matiere)

@@ -30,6 +30,8 @@ public class Circulation : MonoBehaviour
     // La file de roulage fait 2,35 de large, la file de stationnement autant : on roule sans frôler les voitures garées.
     const float DecalageVoie = 1.2f;
     const float FileDeStationnement = 3.55f;
+    /// <summary>Distance à laquelle une voiture s'arrête avant sa place, pour s'y glisser en biais.</summary>
+    const float AvantLaPlace = 3.2f;
     const int MaxGarees = 180;         // voitures garées à la fois, au plus
     const float StockDUrgence = 12f;    // mois de stock sous lesquels un commerce se fait livrer sans attendre le soir
     /// <summary>Bâtiments que plus aucun camion ne peut atteindre à cause des tronçons interdits aux camions.</summary>
@@ -79,6 +81,225 @@ public class Circulation : MonoBehaviour
         public float demi = 2.1f, large = 1f; // demi-longueur et demi-largeur du modèle
         public int decalage;                  // rang du point de passage moins rang de la case (1 quand elle sort d'une place)
         public Vector2Int fin;                // la case de rue où va son conducteur
+        public CarDuDepot car;                // le car garé au dépôt qui fait cette tournée (null : véhicule ordinaire)
+        public int retour = int.MaxValue;     // rang du premier point de son retour dans le dépôt
+        public Depot depot;                   // le dépôt d'où il vient
+        public float auPortail;               // secondes passées au portail à attendre que la rue se libère
+        public float enArriere, enTravers, manoeuvre;   // contrôles : secondes à reculer, à glisser de côté, à manœuvrer au dépôt
+        public float controleDAffichage = 0.6f;         // âge auquel on vérifie de nouveau qu'il est bien affiché
+        public int imagesEnArriere, imagesEnTravers;    // … et nombre d'images de suite (en jeu très accéléré, deux images font déjà plus d'une seconde)
+        public bool demiTour;                           // pivote sur place avant de repartir dans l'autre sens
+        public bool controlee;                // sa position a déjà été relevée par les contrôles
+        public Vector3 dernierCap;            // son cap au dernier contrôle
+        public bool engage;                   // il a quitté le dépôt et roule dans la rue
+        public bool rentre;                   // il est revenu à sa place au dépôt
+    }
+
+    /// <summary>Un car garé dans le modèle d'un dépôt : c'est lui qui part en tournée, et lui qui revient s'y ranger.</summary>
+    class CarDuDepot
+    {
+        public Transform t, depot;
+        public Vector3 position, echelle;     // sa place, dans le repère du dépôt
+        public Quaternion rotation;
+        public bool sorti, signale;
+        public int couche;
+    }
+
+    /// <summary>Le bras d'une barrière de dépôt : il se lève quand un car passe.</summary>
+    class Barriere
+    {
+        public Transform bras;
+        public Vector3 position, charniere, axe;   // dans le repère du dépôt
+        public Vector3 passage;                    // le milieu de la voie qu'il barre, au sol
+        public Quaternion rotation;
+        public float angle;
+        public bool signalee;
+    }
+
+    class Depot
+    {
+        public Transform modele;
+        public readonly List<CarDuDepot> cars = new List<CarDuDepot>();
+        public readonly List<Barriere> barrieres = new List<Barriere>();
+        public Vector3 sortie, entree, dehors;     // les deux portails et le côté de la rue, dans le repère du dépôt
+        public bool aDesPortails;
+    }
+
+    readonly Dictionary<Amenagement, Depot> depots = new Dictionary<Amenagement, Depot>();
+
+    /// <summary>Cars partis de leur place au dépôt, et cars revenus s'y ranger, depuis le début de la partie.</summary>
+    public int CarsSortisDuDepot { get; private set; }
+    public int CarsRentresAuDepot { get; private set; }
+    /// <summary>Cars garés dans les dépôts en ce moment, et cars de dépôt en tournée.</summary>
+    public int CarsAuDepot { get { int n = 0; foreach (Depot d in depots.Values) foreach (CarDuDepot c in d.cars) if (!c.sorti && c.t != null) n++; return n; } }
+    public int CarsEnTournee { get { int n = 0; foreach (Depot d in depots.Values) foreach (CarDuDepot c in d.cars) if (c.sorti) n++; return n; } }
+    /// <summary>Angle du bras de barrière le plus levé (0 : toutes baissées), pour les contrôles automatiques.</summary>
+    public float BarriereLaPlusLevee { get { float a = 0f; foreach (Depot d in depots.Values) foreach (Barriere b in d.barrieres) a = Mathf.Max(a, b.angle); return a; } }
+
+    /// <summary>Pour les rapports automatiques : ce qui fait qu'un car part, ou ne part pas, de son dépôt.</summary>
+    public string EtatDesCars(Ville ville)
+    {
+        int voulus = 0, compagnies = 0, gares = 0;
+        Amenagement depot = null;
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            if (!a.EstConnecte) continue;
+            CompagnieTransport t = a as CompagnieTransport;
+            if (t != null)
+            {
+                compagnies++;
+                if (t.NombreTransport > 0) { depot = a; voulus += Mathf.Clamp(Mathf.CeilToInt(t.NombreTransport / 12f), 1, 3); }
+            }
+            if (a is GareRoutiere) { gares++; voulus += 1; }
+        }
+        string s = Nombre(Usage.Car) + " cars en route pour " + voulus + " voulus (" + compagnies + " compagnies reliées, " + gares
+            + " gares routières), " + arretsDeCar.Count + " arrêts";
+        if (depot == null) return s + ", aucun dépôt en service";
+        s += ", dépôt en service : « " + depot.Nom + " » en " + depot.PosX + "," + depot.PosY;
+        Depot d = DepotDe(depot);
+        if (d == null) return s + ", sans modèle";
+        Vector2Int devantLaSortie = Placement.Case(PointDuDepot(d, d.sortie + d.dehors * 6f));
+        Vector2Int devantLEntree = Placement.Case(PointDuDepot(d, d.entree + d.dehors * 6f));
+        int presents = 0;
+        foreach (CarDuDepot c in d.cars) if (!c.sorti && c.t != null) presents++;
+        return s + ", portails : " + (d.aDesPortails ? "oui" : "non") + ", " + presents + " cars garés sur " + d.cars.Count
+            + ", rue devant la sortie : " + (Reseau.EstRoute(ville.Map, devantLaSortie.x, devantLaSortie.y) ? "oui" : "non")
+            + ", devant l'entrée : " + (Reseau.EstRoute(ville.Map, devantLEntree.x, devantLEntree.y) ? "oui" : "non");
+    }
+
+    /// <summary>
+    /// Les cars garés dans le modèle d'un dépôt, ses deux portails et ses barrières. La première fois, les cars
+    /// sont mis au gabarit de ceux qui roulent et tournés le nez vers l'allée : ils n'ont plus qu'à avancer.
+    /// </summary>
+    Depot DepotDe(Amenagement a)
+    {
+        Depot d;
+        if (depots.TryGetValue(a, out d) && d.modele != null) return d;
+        depots.Remove(a);
+        AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
+        // Tant que le bâtiment sort de terre il n'a pas sa taille : on attend la fin du chantier.
+        if (lien == null || AmenagementSpawner.EnChantier(lien.transform)) return null;
+        d = new Depot { modele = lien.transform };
+        float parent = Mathf.Max(0.001f, d.modele.lossyScale.x);
+        List<Transform> socles = new List<Transform>(), gares = new List<Transform>();
+        foreach (Transform enfant in d.modele)
+        {
+            if (enfant.name.StartsWith("Base")) socles.Add(enfant);
+            else if (enfant.name.Contains("Vehicle_Land_Static_Bus")) gares.Add(enfant);
+            else if (enfant.name == "Barrier")
+            {
+                // Le bras pivote autour de son origine ; son milieu dit de quel côté il barre le passage.
+                Renderer r = enfant.GetComponentInChildren<Renderer>();
+                if (r == null) continue;
+                Vector3 charniere = enfant.localPosition;
+                Vector3 leLong = d.modele.InverseTransformPoint(r.bounds.center) - charniere;
+                leLong.y = 0f;
+                if (leLong.magnitude < 0.8f) continue;
+                Vector3 passage = charniere + leLong;
+                passage.y = 0f;
+                d.barrieres.Add(new Barriere { bras = enfant, position = enfant.localPosition, rotation = enfant.localRotation, charniere = charniere,
+                    axe = Vector3.Cross(leLong.normalized, Vector3.up), passage = passage });
+                // Le bras se lève : il ne doit pas être fondu avec les pièces fixes du dépôt.
+                PiecesGroupees.Reserver(enfant);
+            }
+        }
+        // Les deux voies du portail : sous chaque bras de barrière ; à défaut, entre les deux poteaux.
+        Vector3 p0 = Vector3.zero, p1 = Vector3.zero;
+        bool deuxVoies = false;
+        if (d.barrieres.Count >= 2)
+        {
+            p0 = d.barrieres[0].passage;
+            p1 = d.barrieres[1].passage;
+            deuxVoies = true;
+        }
+        else if (socles.Count >= 2)
+        {
+            Vector3 b0 = socles[0].localPosition, b1 = socles[1].localPosition;
+            b0.y = 0f; b1.y = 0f;
+            p0 = Vector3.Lerp(b0, b1, 0.25f);
+            p1 = Vector3.Lerp(b0, b1, 0.75f);
+            deuxVoies = true;
+        }
+        Vector3 milieu = (p0 + p1) / 2f;
+        if (deuxVoies && milieu.sqrMagnitude > 1f && (p0 - p1).sqrMagnitude > 4f)
+        {
+            d.dehors = Mathf.Abs(milieu.x) >= Mathf.Abs(milieu.z) ? new Vector3(Mathf.Sign(milieu.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(milieu.z));
+            // On roule à droite : en regardant dehors, la voie de sortie est celle de droite.
+            Vector3 droite = Vector3.Cross(Vector3.up, d.dehors);
+            d.sortie = Vector3.Dot(p0 - milieu, droite) > 0f ? p0 : p1;
+            d.entree = d.sortie == p0 ? p1 : p0;
+            d.aDesPortails = true;
+            // Les cars garés : au gabarit de ceux qui roulent, le nez vers l'allée centrale.
+            foreach (Transform car in gares)
+            {
+                // Le car partira en tournée : il ne doit pas être fondu avec les pièces fixes du dépôt.
+                PiecesGroupees.Reserver(car);
+                car.localScale = Vector3.one * (EchelleVehicule / parent);
+                Vector3 p = car.localPosition;
+                Vector3 depuisLAllee = p - d.dehors * Vector3.Dot(p, d.dehors);
+                Vector3 nez = car.localRotation * Vector3.forward;
+                if (Vector3.Dot(nez, depuisLAllee) > 0f) car.localRotation = Quaternion.Euler(0f, 180f, 0f) * car.localRotation;
+                d.cars.Add(new CarDuDepot { t = car, depot = d.modele, position = p, rotation = car.localRotation, echelle = car.localScale, couche = car.gameObject.layer });
+            }
+        }
+        depots[a] = d;
+        return d;
+    }
+
+    static Vector3 PointDuDepot(Depot d, Vector3 local)
+    {
+        Vector3 p = d.modele.TransformPoint(local);
+        p.y = HauteurRoute;
+        return p;
+    }
+
+    /// <summary>Le car retrouve sa place au dépôt (ou disparaît avec lui si le dépôt a été démoli pendant sa tournée).</summary>
+    void RentrerAuDepot(Voiture v)
+    {
+        CarDuDepot c = v.car;
+        c.sorti = false;
+        if (c.t == null) return;
+        if (c.depot == null) { Destroy(c.t.gameObject); return; }
+        c.t.SetParent(c.depot, false);
+        c.t.localPosition = c.position;
+        c.t.localRotation = c.rotation;
+        c.t.localScale = c.echelle;
+        foreach (Collider col in c.t.GetComponentsInChildren<Collider>(true)) col.enabled = true;
+        foreach (Transform t in c.t.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = c.couche;
+        if (v.rentre) CarsRentresAuDepot++;
+    }
+
+    /// <summary>Vrai si aucun véhicule ne roule près de ce point de la rue.</summary>
+    bool RueLibre(Voiture v, Vector3 point)
+    {
+        foreach (Voiture autre in voitures)
+        {
+            if (autre == v || autre.t == null || (autre.arrivee && autre.disparition <= 0f)) continue;
+            if ((autre.t.position - point).sqrMagnitude < 12f * 12f) return false;
+        }
+        return true;
+    }
+
+    void AnimerLesBarrieres(float dt)
+    {
+        foreach (Depot d in depots.Values)
+        {
+            if (d.modele == null) continue;
+            foreach (Barriere b in d.barrieres)
+            {
+                if (b.bras == null) continue;
+                Vector3 charniere = d.modele.TransformPoint(b.charniere);
+                bool passage = false;
+                foreach (CarDuDepot c in d.cars)
+                    if (c.sorti && c.t != null && (c.t.position - charniere).sqrMagnitude < 10f * 10f) { passage = true; break; }
+                float cible = passage ? 78f : 0f;
+                if (Mathf.Approximately(b.angle, cible)) continue;
+                b.angle = Mathf.MoveTowards(b.angle, cible, 140f * dt);
+                b.bras.localPosition = b.position;
+                b.bras.localRotation = b.rotation;
+                if (b.angle > 0.01f) b.bras.RotateAround(charniere, d.modele.TransformDirection(b.axe), b.angle);
+            }
+        }
     }
 
     /// <summary>Une voiture garée le long d'une rue : elle y reste jusqu'à ce que son conducteur la reprenne.</summary>
@@ -221,6 +442,13 @@ public class Circulation : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("véhicules", chrono);
+    }
+
+    void Actualiser()
+    {
         Ville ville = GameManager.VilleActive;
         if (ville == null || modeles.Count == 0) return;
         // La ville est à l'écran : ce sont les camions que l'on voit qui approvisionnent les bâtiments.
@@ -281,8 +509,9 @@ public class Circulation : MonoBehaviour
             if (dt > 0f) Avancer(v, ville, dt);
             if (v.arrivee && v.disparition <= 0f)
             {
-                // Rangée à sa place : la voiture reste là, garée. Sans place, elle s'efface.
-                if (v.place != null)
+                // Le car d'un dépôt y retrouve sa place. Rangée à sa place, la voiture reste là, garée. Sans place, elle s'efface.
+                if (v.car != null) RentrerAuDepot(v);
+                else if (v.place != null)
                 {
                     v.place.t = v.t;
                     v.place.depuis = Time.time;
@@ -296,7 +525,9 @@ public class Circulation : MonoBehaviour
                 if (v.aLArrivee != null) v.aLArrivee();
             }
         }
-        if (dt > 0f && Pietons.Instance != null && Pietons.Instance.Rapport != null) Controler(ville, Pietons.Instance.Rapport, dt * pas);
+        // Les barrières d'abord : elles réagissent dans l'image même où un car arrive, avant le contrôle.
+        AnimerLesBarrieres(Time.deltaTime);
+        if (dt > 0f && Pietons.Instance != null && Pietons.Instance.Rapport != null && !Pietons.Instance.Rapport.sansControle) Controler(ville, Pietons.Instance.Rapport, dt * pas);
     }
 
     #region Qui roule
@@ -309,6 +540,13 @@ public class Circulation : MonoBehaviour
         RangerLesGarees(ville);
         Barres.Clear();   // les interdictions ont pu changer : on réessaie
         traficTotal = 0f;
+        // Dépôts démolis : on les oublie (leurs cars en tournée s'effaceront à l'arrivée). Les nouveaux sont préparés.
+        List<Amenagement> demolis = null;
+        foreach (KeyValuePair<Amenagement, Depot> paire in depots)
+            if (paire.Value.modele == null) { if (demolis == null) demolis = new List<Amenagement>(); demolis.Add(paire.Key); }
+        if (demolis != null) foreach (Amenagement demoli in demolis) depots.Remove(demoli);
+        foreach (Amenagement depot in ville.Amenagements)
+            if (depot is CompagnieTransport) DepotDe(depot);
         List<KeyValuePair<int, Vector2Int>> logements = new List<KeyValuePair<int, Vector2Int>>();
         foreach (Amenagement a in ville.Amenagements)
         {
@@ -474,32 +712,63 @@ public class Circulation : MonoBehaviour
         }
         if (depot == null || !Porte(ville, depot, out porte) || arretsDeCar.Count == 0) return;
 
+        // C'est un des cars garés au dépôt qui part : il sort par la voie de droite et rentrera par l'autre.
+        // Tous en tournée : personne ne part. Portail qui ne donne pas sur une rue : un car vient de la rue, comme avant.
+        Depot d = DepotDe(depot);
+        CarDuDepot car = null;
+        Vector2Int depart = porte, fin = porte;
+        if (d != null && d.aDesPortails && d.cars.Count > 0)
+        {
+            Vector2Int devantLaSortie = Placement.Case(PointDuDepot(d, d.sortie + d.dehors * 6f));
+            Vector2Int devantLEntree = Placement.Case(PointDuDepot(d, d.entree + d.dehors * 6f));
+            if (Reseau.EstRoute(ville.Map, devantLaSortie.x, devantLaSortie.y) && Reseau.EstRoute(ville.Map, devantLEntree.x, devantLEntree.y))
+            {
+                List<CarDuDepot> presents = new List<CarDuDepot>();
+                foreach (CarDuDepot c in d.cars) if (!c.sorti && c.t != null) presents.Add(c);
+                if (presents.Count == 0) return;
+                car = presents[Random.Range(0, presents.Count)];
+                depart = devantLaSortie;
+                fin = devantLEntree;
+            }
+        }
+
         // La tournée : jusqu'à trois arrêts pris au hasard, puis retour au dépôt.
         List<Vector2Int> etapes = new List<Vector2Int>();
         List<Vector2Int> candidats = new List<Vector2Int>(arretsDeCar);
         for (int i = 0; i < 3 && candidats.Count > 0; i++)
         {
             int k = Random.Range(0, candidats.Count);
-            if (candidats[k] != porte) etapes.Add(candidats[k]);
+            if (candidats[k] != depart && candidats[k] != fin) etapes.Add(candidats[k]);
             candidats.RemoveAt(k);
         }
         if (etapes.Count == 0) return;
-        etapes.Add(porte);
+        int nombreDArrets = etapes.Count;
+        etapes.Add(fin);
 
         List<Vector2Int> chemin = new List<Vector2Int>();
         HashSet<int> arrets = new HashSet<int>();
-        Vector2Int ici = porte;
-        foreach (Vector2Int etape in etapes)
+        Vector2Int ici = depart;
+        for (int e = 0; e < etapes.Count; e++)
         {
-            List<Vector2Int> morceau = Itineraire(ville, ici, etape);
+            List<Vector2Int> morceau = Itineraire(ville, ici, etapes[e]);
             if (morceau == null || morceau.Count < 2) continue;
             if (chemin.Count > 0) morceau.RemoveAt(0);
             chemin.AddRange(morceau);
-            if (etape != porte) arrets.Add(chemin.Count - 1);
-            ici = etape;
+            if (e < nombreDArrets) arrets.Add(chemin.Count - 1);
+            ici = etapes[e];
         }
-        Voiture v = LancerSur(chemin, Random.value < 0.25f ? "scolaire" : "car", Usage.Car, Random.Range(11f, 14f));
-        if (v != null) v.arrets = arrets;
+        // Le retour n'a pas abouti : le car ne part pas plutôt que de finir ailleurs que devant son portail.
+        if (car != null && (chemin.Count < 2 || chemin[chemin.Count - 1] != fin)) return;
+        Voiture v = LancerSur(chemin, car != null ? "car" : Random.value < 0.25f ? "scolaire" : "car", Usage.Car, Random.Range(11f, 14f), null, car != null ? d : null, car);
+        if (v == null) return;
+        // Les arrêts sont comptés en rangs de points : ceux de la sortie du dépôt passent devant.
+        if (v.decalage > 0)
+        {
+            HashSet<int> decales = new HashSet<int>();
+            foreach (int rang in arrets) decales.Add(rang + v.decalage);
+            arrets = decales;
+        }
+        v.arrets = arrets;
     }
 
     /// <summary>Le camion de pompiers file vers un bâtiment de la ville, depuis la caserne ou depuis l'extérieur.</summary>
@@ -528,7 +797,7 @@ public class Circulation : MonoBehaviour
         return LancerSur(Itineraire(ville, depart, arrivee), genre, usage, vitesse);
     }
 
-    Voiture LancerSur(List<Vector2Int> chemin, string genre, Usage usage, float vitesse, Garee depuis = null)
+    Voiture LancerSur(List<Vector2Int> chemin, string genre, Usage usage, float vitesse, Garee depuis = null, Depot depot = null, CarDuDepot car = null)
     {
         if (chemin == null || chemin.Count < 2) return null;
         GameObject modele = Modele(genre);
@@ -548,8 +817,10 @@ public class Circulation : MonoBehaviour
         }
         // On ne sort pas sur la chaussée au nez d'un autre véhicule (les pompiers, si) : cinq unités de marge
         // entre les deux carrosseries.
-        Vector2 gabarit = garee ? new Vector2(depuis.large, depuis.demi) : Gabarit(modele);
-        if (usage != Usage.Pompiers)
+        bool duDepot = depot != null && car != null && car.t != null;
+        Vector2 gabarit = garee ? new Vector2(depuis.large, depuis.demi) : duDepot ? Gabarit(car.t.gameObject) : Gabarit(modele);
+        // (Le car d'un dépôt, lui, attendra à son portail que la rue soit libre.)
+        if (usage != Usage.Pompiers && !duDepot)
             foreach (Voiture autre in voitures)
             {
                 float marge = 5f + gabarit.y + autre.demi;
@@ -557,12 +828,45 @@ public class Circulation : MonoBehaviour
             }
 
         GameObject go;
+        int ajoutes = 0, retour = int.MaxValue;
         if (garee)
         {
             // La voiture garée quitte sa place : c'est le même véhicule, il part d'où il est.
             go = depuis.t.gameObject;
             points[0] = go.transform.position;
             points.Insert(1, insertion);
+        }
+        else if (duDepot)
+        {
+            // Le car garé quitte sa place : l'allée, le portail de sortie, puis la rue. Au retour, le portail
+            // d'entrée, l'allée, et il se range en marche arrière.
+            go = car.t.gameObject;
+            float lelong = Vector3.Dot(car.position, depot.dehors);
+            float portail = Vector3.Dot(depot.sortie, depot.dehors);
+            Vector3 allee = PointDuDepot(depot, depot.dehors * lelong);
+            Vector3 boutDAllee = PointDuDepot(depot, depot.dehors * (portail - 8f));
+            List<Vector3> sortie = new List<Vector3>
+            {
+                go.transform.position,
+                allee,
+                boutDAllee,
+                PointDuDepot(depot, depot.sortie - depot.dehors * 3f),
+                PointDuDepot(depot, depot.sortie + depot.dehors * 1.5f),
+            };
+            ajoutes = sortie.Count;
+            sortie.AddRange(points);
+            points = sortie;
+            retour = points.Count;
+            points.Add(PointDuDepot(depot, depot.entree + depot.dehors * 1.5f));
+            points.Add(PointDuDepot(depot, depot.entree - depot.dehors * 3f));
+            points.Add(boutDAllee);
+            points.Add(allee);
+            points.Add(go.transform.position);
+            go.transform.SetParent(racine, true);
+            foreach (Collider col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;
+            car.sorti = true;
+            CarsSortisDuDepot++;
         }
         else
         {
@@ -575,8 +879,9 @@ public class Circulation : MonoBehaviour
 
         Voiture v = new Voiture();
         v.genre = genre;
-        if (depuis != null) v.age = 0.3f;
+        if (depuis != null || duDepot) v.age = 0.3f;
         if (garee) v.decalage = 1;
+        if (duDepot) { v.decalage = ajoutes; v.retour = retour; v.car = car; v.depot = depot; }
         v.large = gabarit.x;
         v.demi = gabarit.y;
         v.fin = chemin[chemin.Count - 1];
@@ -651,7 +956,8 @@ public class Circulation : MonoBehaviour
                 long cle = ((long)c.x << 24) | ((long)c.y << 8) | (long)(coteId << 1) | (long)k;
                 if (placesPrises.Contains(cle)) continue;
                 Vector3 hauteur = Centre(c) + sens * (k == 0 ? 2.5f : -2.5f);
-                Vector3 aCote = hauteur + cote * DecalageVoie;
+                // Elle s'arrête un peu avant la place, pour y entrer en biais, le nez d'abord.
+                Vector3 aCote = hauteur - sens * AvantLaPlace + cote * DecalageVoie;
                 // Déjà dans cette case : la place doit être encore devant.
                 if (rang == v.prochain && Vector3.Dot(aCote - v.t.position, sens) < 1.5f) continue;
                 placesPrises.Add(cle);
@@ -668,8 +974,8 @@ public class Circulation : MonoBehaviour
                     demi = v.demi,
                     large = v.large,
                 };
-                // Le trajet s'arrête à la hauteur de la place.
-                int garde = k == 0 ? rang + 1 : rang;
+                // Le trajet s'arrête un peu avant la place : le point du milieu de la case, plus loin, ne sert plus.
+                int garde = rang;
                 v.points.RemoveRange(garde, v.points.Count - garde);
                 v.points.Add(aCote);
                 v.cases.RemoveRange(i + 1, v.cases.Count - (i + 1));
@@ -782,13 +1088,30 @@ public class Circulation : MonoBehaviour
         {
             // Arrêtée à destination (les pompiers restent sur place le temps d'intervenir).
             if (v.pause > 0f) { v.pause -= dt; return; }
+            // Le car est revenu à sa place au dépôt : il y reste tel quel.
+            if (v.car != null && v.rentre) { v.disparition = 0f; return; }
             // Elle a une place : on la voit s'y ranger, puis elle y reste.
             if (v.place != null)
             {
                 v.t.localScale = Vector3.one * EchelleVehicule;
+                // En biais vers le trottoir, le nez d'abord ; elle se redresse en arrivant.
+                Vector3 versLaPlace = v.place.position - v.t.position;
+                versLaPlace.y = 0f;
+                float resteAFaire = versLaPlace.magnitude;
+                Quaternion cap = resteAFaire > 1.3f ? Quaternion.LookRotation(versLaPlace) : v.place.orientation;
+                v.t.rotation = Quaternion.RotateTowards(v.t.rotation, cap, 200f * dt);
+                Vector3 avant = v.t.position;
                 v.t.position = Vector3.MoveTowards(v.t.position, v.place.position, 4f * dt);
-                v.t.rotation = Quaternion.RotateTowards(v.t.rotation, v.place.orientation, 220f * dt);
-                if ((v.t.position - v.place.position).sqrMagnitude < 0.01f) v.disparition = 0f;
+                // Contrôle : pendant la manœuvre, elle avance dans le sens où elle regarde (pas de glissade de côté).
+                Vector3 fait = v.t.position - avant;
+                if (fait.sqrMagnitude > 0.0001f && resteAFaire > 1.3f && Vector3.Dot(fait.normalized, v.t.forward) < 0.5f) v.manoeuvre += dt;
+                RapportEssai rapport = Pietons.Instance != null ? Pietons.Instance.Rapport : null;
+                if (v.manoeuvre > 0.4f && !v.signalee && rapport != null && !rapport.sansControle)
+                {
+                    v.signalee = true;
+                    rapport.Noter("voiture qui se range en glissant de côté", v.usage + " en " + v.ici);
+                }
+                if (resteAFaire < 0.1f && Quaternion.Angle(v.t.rotation, v.place.orientation) < 2f) v.disparition = 0f;
                 return;
             }
             // Pas de place le long de la rue (avenue, carrefour, rue pleine) : elle s'efface.
@@ -804,6 +1127,23 @@ public class Circulation : MonoBehaviour
             v.pause -= dt;
             v.vitesseActuelle = 0f;
             return;
+        }
+
+        // Demi-tour : arrêté le nez à l'opposé de sa route (le camion qui repart de la porte où il vient de livrer),
+        // le véhicule pivote sur place puis repart droit, au lieu de glisser en travers en tournant.
+        if (v.car == null && v.vitesseActuelle < 0.5f)
+        {
+            Vector3 route = v.points[v.prochain] - v.t.position;
+            route.y = 0f;
+            if (route.sqrMagnitude > 0.25f && Vector3.Angle(v.t.forward, route) > (v.demiTour ? 15f : 100f))
+            {
+                v.demiTour = true;
+                v.t.rotation = Quaternion.RotateTowards(v.t.rotation, Quaternion.LookRotation(route), 170f * dt);
+                v.vitesseActuelle = 0f;
+                v.arret = 0f;
+                return;
+            }
+            v.demiTour = false;
         }
 
         // À l'approche, on retient sa place le long de la rue.
@@ -823,9 +1163,25 @@ public class Circulation : MonoBehaviour
             return;
         }
 
+        // Au portail du dépôt, le car attend que la rue soit libre avant de s'y engager (huit secondes au plus).
+        if (v.car != null && !v.engage && v.prochain == v.decalage - 1)
+        {
+            v.auPortail += dt;
+            if (v.auPortail < 8f && !RueLibre(v, v.points[v.decalage]))
+            {
+                v.vitesseActuelle = 0f;
+                v.arret = 0f;
+                return;
+            }
+            v.engage = true;
+        }
+
         float saturation = ville.SaturationEn(v.ici.x, v.ici.y);
         float fluidite = v.usage == Usage.Pompiers ? 1f : saturation > 1f ? 0.3f : saturation > 0.8f ? 0.65f : 1f;
         float cible = v.vitesse * Ralentissement(v, ville, dt) * fluidite;
+        // Dans le dépôt, on manœuvre au pas.
+        bool auDepot = v.car != null && (v.prochain < v.decalage || v.prochain >= v.retour);
+        if (auDepot) cible = Mathf.Min(cible, 5f);
         // On freine plus fort qu'on n'accélère.
         v.vitesseActuelle = Mathf.MoveTowards(v.vitesseActuelle, cible, (cible < v.vitesseActuelle ? 60f : 22f) * dt);
 
@@ -855,6 +1211,7 @@ public class Circulation : MonoBehaviour
                 {
                     Terminer(v);
                     if (v.place != null) v.disparition = 1f;
+                    if (v.car != null) v.rentre = true;
                 }
             }
             else
@@ -880,6 +1237,8 @@ public class Circulation : MonoBehaviour
         {
             Vector3 direction = v.points[v.prochain] - v.t.position;
             direction.y = 0f;
+            // Le car se range en marche arrière : il garde le nez vers l'allée, prêt à repartir.
+            if (v.car != null && v.prochain == v.points.Count - 1 && v.prochain >= v.retour) direction = -direction;
             if (direction.sqrMagnitude > 0.01f)
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, Quaternion.LookRotation(direction), 300f * dt);
         }
@@ -1107,20 +1466,162 @@ public class Circulation : MonoBehaviour
             Vector3 pos = v.t.position;
             Vector2Int c = Placement.Case(pos);
             bool dansLaCarte = c.x >= 0 && c.y >= 0 && c.x < ville.Map.Taille && c.y < ville.Map.Taille;
+            string qui = v.usage + (v.car != null ? " du dépôt" : "") + " en " + c;
+
+            // Le mouvement depuis le dernier contrôle : ni saut, ni marche arrière, ni glissade en travers.
+            Vector3 pas = pos - v.dernierePosition;
+            pas.y = 0f;
+            bool premier = !v.controlee;
+            Vector3 capMoyen = v.dernierCap + v.t.forward;
+            v.dernierePosition = pos;
+            v.dernierCap = v.t.forward;
+            v.controlee = true;
+            if (!premier && v.age > 0.5f)
+            {
+                float longueur = pas.magnitude;
+                if (longueur > v.vitesse * dt * 1.3f + 0.8f)
+                {
+                    v.signalee = true;
+                    r.Noter("véhicule qui saute d'un point à un autre", qui + " : " + longueur.ToString("0.0") + " unités en une image");
+                    continue;
+                }
+                // Au-delà de quatre unités d'un coup (jeu très accéléré), la corde ne dit plus rien du cap.
+                // À l'arrêt non plus : un demi-tour après une livraison ne s'ajoute pas au virage qui l'a précédée.
+                if (longueur > 4f || longueur <= 0.02f || capMoyen.sqrMagnitude < 0.5f) { v.enArriere = 0f; v.enTravers = 0f; v.imagesEnArriere = 0; v.imagesEnTravers = 0; }
+                else
+                {
+                    float cap = Vector3.Dot(pas / longueur, capMoyen.normalized);
+                    // Le car qui se range recule exprès sur son dernier tronçon.
+                    bool reculeVoulu = v.car != null && v.prochain == v.points.Count - 1 && v.prochain >= v.retour;
+                    v.enArriere = cap < -0.5f && !reculeVoulu ? v.enArriere + dt : 0f;
+                    v.enTravers = Mathf.Abs(cap) <= 0.5f ? v.enTravers + dt : 0f;
+                    v.imagesEnArriere = v.enArriere > 0f ? v.imagesEnArriere + 1 : 0;
+                    v.imagesEnTravers = v.enTravers > 0f ? v.imagesEnTravers + 1 : 0;
+                    if (v.enArriere > 1f && v.imagesEnArriere >= 4)
+                    {
+                        v.signalee = true;
+                        r.Noter("véhicule qui roule en marche arrière", qui + ", point " + v.prochain + "/" + v.points.Count);
+                        continue;
+                    }
+                    if (v.enTravers > 1.5f && v.imagesEnTravers >= 4)
+                    {
+                        v.signalee = true;
+                        r.Noter("véhicule qui glisse en travers", qui + ", point " + v.prochain + "/" + v.points.Count);
+                        continue;
+                    }
+                }
+            }
+            // Un véhicule qui roule doit être à l'écran : vérifié au départ, puis quelques secondes plus tard.
+            if (v.age >= v.controleDAffichage)
+            {
+                v.controleDAffichage = v.controleDAffichage < 4f ? 5f : float.MaxValue;
+                if (!Affiche(v.t))
+                {
+                    v.signalee = true;
+                    r.Noter("véhicule qui roule sans être affiché", qui);
+                    continue;
+                }
+            }
+            if (Mathf.Abs(pos.y - HauteurRoute) > 0.1f)
+            {
+                v.signalee = true;
+                r.Noter("véhicule qui ne roule pas à la hauteur de la chaussée", qui + " : hauteur " + pos.y.ToString("0.00"));
+                continue;
+            }
+            if (v.t.up.y < 0.995f)
+            {
+                v.signalee = true;
+                r.Noter("véhicule penché", qui);
+                continue;
+            }
+            if (v.age > 0.6f && Mathf.Abs(v.t.lossyScale.x - EchelleVehicule) > 0.03f)
+            {
+                v.signalee = true;
+                r.Noter("véhicule qui n'a pas la taille des autres", qui + " : échelle " + v.t.lossyScale.x.ToString("0.00"));
+                continue;
+            }
+
+            // Le car d'un dépôt manœuvre dans sa cour, hors de la rue : il doit y rester, lever la barrière, et en finir.
+            if (v.car != null && (v.prochain <= v.decalage || v.prochain >= v.retour))
+            {
+                Amenagement sous = dansLaCarte ? ville.Map.Carte[c.y, c.x] : null;
+                if (!(sous is Route) && !(sous is CompagnieTransport))
+                {
+                    v.signalee = true;
+                    r.Noter("car de dépôt hors de sa cour et hors de la rue", qui + ", point " + v.prochain + "/" + v.points.Count);
+                    continue;
+                }
+                v.manoeuvre += dt;
+                if (v.manoeuvre > 60f)
+                {
+                    v.signalee = true;
+                    r.Noter("car qui n'en finit pas de manœuvrer dans son dépôt", qui + ", point " + v.prochain + "/" + v.points.Count);
+                    continue;
+                }
+                if (v.depot != null && v.depot.modele != null)
+                    foreach (Barriere b in v.depot.barrieres)
+                    {
+                        Vector3 voie = PointDuDepot(v.depot, b.passage) - pos;
+                        voie.y = 0f;
+                        if (voie.sqrMagnitude < 1.5f * 1.5f && b.angle < 45f)
+                        {
+                            v.signalee = true;
+                            r.Noter("car qui passe sous une barrière baissée", qui + " : bras levé de " + b.angle.ToString("0") + "°");
+                            break;
+                        }
+                    }
+                continue;
+            }
+            v.manoeuvre = 0f;
+
             if (!dansLaCarte || !Reseau.EstRoute(ville.Map, c.x, c.y))
             {
                 // Une route démolie sous les roues n'est pas une anomalie : le trajet s'arrête à l'image suivante.
                 if (dansLaCarte && !Reseau.EstRoute(ville.Map, v.vers.x, v.vers.y)) continue;
                 v.signalee = true;
-                r.Noter("véhicule hors de la route", v.usage + " en " + c);
+                r.Noter("véhicule hors de la route", qui);
                 continue;
             }
             if (v.age > 400f + v.cases.Count * 4f)
             {
                 v.signalee = true;
-                r.Noter("trajet de véhicule interminable", v.usage + " en " + c + ", " + v.cases.Count + " cases");
+                r.Noter("trajet de véhicule interminable", qui + ", " + v.cases.Count + " cases");
             }
         }
+        // Les cars garés au dépôt : à leur place, à leur taille, et affichés ; les bras de barrière aussi.
+        bool regarder = Time.frameCount % 40 == 0;
+        foreach (Depot d in depots.Values)
+        {
+            if (d.modele == null) continue;
+            foreach (CarDuDepot car in d.cars)
+            {
+                if (car.sorti || car.t == null || car.signale) continue;
+                if (car.t.parent != d.modele || (car.t.localPosition - car.position).sqrMagnitude > 0.01f || (car.t.localScale - car.echelle).sqrMagnitude > 0.0001f)
+                {
+                    car.signale = true;
+                    r.Noter("car garé hors de sa place au dépôt", "à " + Placement.Case(car.t.position));
+                }
+                else if (regarder && !Affiche(car.t))
+                {
+                    car.signale = true;
+                    r.Noter("car garé au dépôt sans être affiché", "à " + Placement.Case(car.t.position));
+                }
+            }
+            if (regarder)
+                foreach (Barriere b in d.barrieres)
+                    if (b.bras != null && !b.signalee && !Affiche(b.bras))
+                    {
+                        b.signalee = true;
+                        r.Noter("barrière de dépôt dont le bras n'est pas affiché", "à " + Placement.Case(b.bras.position));
+                    }
+        }
+    }
+
+    /// <summary>Vrai si au moins une pièce de cet objet est affichée.</summary>
+    static bool Affiche(Transform t)
+    {
+        foreach (Renderer rendu in t.GetComponentsInChildren<Renderer>()) if (rendu.enabled) return true;
+        return false;
     }
 
     #endregion

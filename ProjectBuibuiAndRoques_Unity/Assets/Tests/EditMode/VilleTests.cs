@@ -141,7 +141,7 @@ namespace CityShowdown.Tests
         public void SansMairieLaPopulationPlafonne()
         {
             Ville v = VilleSurdimensionnee();
-            Outils.Tours(v, 60);
+            Outils.Tours(v, 100);
             Assert.AreEqual(Equilibrage.PopulationMaxSansMairie, v.Population);
             Assert.IsFalse(v.AUneMairie);
         }
@@ -152,7 +152,7 @@ namespace CityShowdown.Tests
             Ville v = VilleSurdimensionnee();
             Outils.AuDessus(v, "Merry Chrismas", 100);
             Assert.IsTrue(v.AUneMairie);
-            Outils.Tours(v, 60);
+            Outils.Tours(v, 100);
             Assert.Greater(v.Population, Equilibrage.PopulationMaxSansMairie);
         }
 
@@ -162,7 +162,7 @@ namespace CityShowdown.Tests
             Ville v = VilleSurdimensionnee();
             int annonces = 0;
             v.Actualite += message => { if (message.Contains("mairie")) annonces++; };
-            Outils.Tours(v, 60);
+            Outils.Tours(v, 100);
             Assert.AreEqual(1, annonces);
         }
 

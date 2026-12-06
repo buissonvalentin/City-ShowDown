@@ -61,7 +61,7 @@ public static class Plaintes
         if (sansEmploi > 0) liste.Add(new Plainte { nombre = sansEmploi, qui = "habitant", motif = "sans emploi" });
         if (malLoges > 0) liste.Add(new Plainte { nombre = malLoges, qui = "habitant", motif = "voisinage pénible (usine ou centrale trop près)" });
         foreach (KeyValuePair<Amenagement, int> paire in loin)
-            liste.Add(new Plainte { nombre = paire.Value, qui = "habitant", motif = "trajet trop long vers « " + paire.Key.Nom.Trim() + " »" });
+            liste.Add(new Plainte { nombre = paire.Value, qui = "habitant", motif = "trajet trop long vers « " + paire.Key.NomAffiche + " »" });
 
         // --- Celles qui attendent de pouvoir partir.
         if (Pietons.Instance != null)

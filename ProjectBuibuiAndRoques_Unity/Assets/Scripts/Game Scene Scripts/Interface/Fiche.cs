@@ -185,8 +185,8 @@ public static class Fiche
         if (c is Mediatheque) return "Culture +" + c.NiveauCulture + " (1 point couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants).\nLa classe moyenne y gagne " + Equilibrage.BonheurMediatheque + " points de bonheur (une seule médiathèque suffit pour cela).";
         if (c != null) return "Culture +" + c.NiveauCulture + " (1 point couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants).";
         Tourisme t = a as Tourisme;
-        if (t is GareFerroviaire) return "Raccorde la ville au train : <b>+" + System.Math.Round(Equilibrage.ArriveesParGare * 100f) + " % d'arrivées</b> chaque mois par gare reliée (" + Equilibrage.GaresComptees + " gares comptent au plus).\nAttractivité +" + t.ImpactTourisme + ". Elle se pose contre la voie ferrée, au bord est de la carte.";
-        if (t is Aeroport) return "<b>+" + System.Math.Round(Equilibrage.ArriveesAvecAeroport * 100f) + " % d'arrivées</b> chaque mois et attractivité +" + t.ImpactTourisme + ". Un seul par ville : il lui faut une grande parcelle, loin des logements.";
+        if (t is GareFerroviaire) return "Raccorde la ville au train : par la route seule, " + Equilibrage.ArriveesMaxParLaRoute + " habitants au plus s'installent chaque mois ; chaque gare reliée en laisse venir <b>" + Equilibrage.ArriveesMaxParGare + " de plus</b> et attire <b>+" + System.Math.Round(Equilibrage.ArriveesParGare * 100f) + " % de candidats</b> (" + Equilibrage.GaresComptees + " gares comptent au plus).\nAttractivité +" + t.ImpactTourisme + ". Elle se pose contre la voie ferrée, au bord est de la carte.";
+        if (t is Aeroport) return "Laisse venir <b>" + Equilibrage.ArriveesMaxAvecAeroport + " habitants de plus</b> chaque mois (la route seule en amène " + Equilibrage.ArriveesMaxParLaRoute + " au plus) et attire <b>+" + System.Math.Round(Equilibrage.ArriveesAvecAeroport * 100f) + " % de candidats</b>. Attractivité +" + t.ImpactTourisme + ". Un seul par ville : il lui faut une grande parcelle, loin des logements.";
         if (t is Hotel) return "Attractivité +" + t.ImpactTourisme + " et recettes touristiques.\nFait profiter des événements : un festival donne +" + Equilibrage.AttractiviteFestivalAvecHotel + " d'attractivité au lieu de +" + Equilibrage.AttractiviteFestival + ", une visite officielle réussie rapporte " + System.Math.Round((Equilibrage.PrimeVisiteAvecHotel - 1f) * 100f) + " % de plus.";
         if (t != null) return "Attractivité +" + t.ImpactTourisme + " (1 point couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants) et recettes touristiques.";
         if (a is BatimentAdministratif) return "Sans mairie, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants.";
@@ -242,7 +242,7 @@ public static class Fiche
     public static string Achat(Amenagement a)
     {
         StringBuilder sb = new StringBuilder();
-        sb.Append("<b><size=22>").Append(a.Nom.Trim()).Append("</size></b>\n");
+        sb.Append("<b><size=22>").Append(a.NomAffiche).Append("</size></b>\n");
         sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Or)).Append(">").Append(Texte.Nombre(a.Prix)).Append("</color>");
         sb.Append("   ·   emprise ").Append(a.Taille).Append(" × ").Append(a.Taille);
         Batiment b = a as Batiment;

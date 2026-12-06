@@ -192,6 +192,7 @@ namespace ProjectRoquesAndBuiBui
                 float echeance = Math.Min(detteDUrgence, Equilibrage.RemboursementMensuel);
                 detteDUrgence -= echeance;
                 argent -= echeance;
+                horsBudget -= echeance;
             }
 
             int t = DureeDuTrimestre;
@@ -303,6 +304,7 @@ namespace ProjectRoquesAndBuiBui
         {
             if (detteDUrgence <= 0f) return;
             argent -= detteDUrgence;
+            horsBudget -= detteDUrgence;
             detteDUrgence = 0f;
         }
 
@@ -351,7 +353,7 @@ namespace ProjectRoquesAndBuiBui
             {
                 case TypeCarte.GrandEvenement:
                     if (attractivite < 50f) { c.Urgence = (50f - attractivite) / 50f; c.Pourquoi = "attractivité à " + Texte.Pourcent(attractivite); }
-                    else if (variationPopulation <= 0 && population > 0) { c.Urgence = 0.3f; c.Pourquoi = "la ville ne grandit plus"; }
+                    else if (variationPopulation <= 0 && population > 0 && population < capaciteLogement) { c.Urgence = 0.3f; c.Pourquoi = "la ville ne grandit plus alors qu'il reste des logements"; }
                     break;
                 case TypeCarte.ReformeDeLEcole:
                     if (culture < 60f) { c.Urgence = (60f - culture) / 60f; c.Pourquoi = "culture à " + Texte.Pourcent(culture); }
@@ -360,7 +362,11 @@ namespace ProjectRoquesAndBuiBui
                     if (revenu < 0f) { c.Urgence = 1f + Math.Min(1f, -revenu / 500000f); c.Pourquoi = "budget en déficit de " + Texte.Nombre(-revenu) + " par mois"; }
                     break;
                 case TypeCarte.FondsDeCohesion:
-                    if (argent < Equilibrage.CaissePourLeFondsDeCohesion) { c.Urgence = 0.6f + (argent < 0f ? 0.6f : 0f); c.Pourquoi = "caisse à " + Texte.Nombre(argent); }
+                    if (argent < 0f || (argent < Equilibrage.CaissePourLeFondsDeCohesion && revenu < Equilibrage.RevenuPourLeFondsDeCohesion))
+                    {
+                        c.Urgence = 0.6f + (argent < 0f ? 0.6f : 0f);
+                        c.Pourquoi = "caisse à " + Texte.Nombre(argent) + ", budget de " + Texte.NombreSigne(revenu) + " par mois";
+                    }
                     break;
                 case TypeCarte.RessourcesGaranties:
                     float pire = Math.Min(couvEau, Math.Min(couvNourriture, couvEnergie));

@@ -247,6 +247,12 @@ namespace ProjectRoquesAndBuiBui
         }
 
 
+        /// <summary>
+        /// Le nom montré au joueur. <see cref="Nom"/> reste la clé du catalogue, des modèles 3D et des sauvegardes :
+        /// on ne la retouche pas, même pour une faute d'orthographe.
+        /// </summary>
+        public string NomAffiche { get { return Catalogue.NomAffiche(nom); } }
+
         public string Nom
         {
             get

@@ -5,7 +5,7 @@ D="${1:-Captures}"
 rm -rf "$D"; mkdir -p "$D"
 "./Build/CityShowdown.exe" -screen-width 1600 -screen-height 900 -screen-fullscreen 0 -captures "$(pwd -W)/$D" $2 -logFile "$(pwd -W)/unity-player.log" >/dev/null 2>&1 &
 PID=$!
-for i in $(seq 1 130); do
+for i in $(seq 1 ${ATTENTE:-220}); do
   sleep 3
   [ -f "$D/termine.txt" ] && break
 done

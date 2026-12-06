@@ -59,6 +59,8 @@ public static class Habillage
         foreach (Renderer r in modele.GetComponentsInChildren<Renderer>(true))
             if (r.sharedMaterial != null && r.sharedMaterial.name == "Eau") r.sharedMaterial = MateriauParcelle(new Color(0.27f, 0.52f, 0.72f));
 
+        PiecesGroupees.Preparer(modele);
+
         GameObject parcelle = new GameObject("Parcelle");
         parcelle.layer = 2;
         parcelle.AddComponent<HorsVolume>();
@@ -73,6 +75,9 @@ public static class Habillage
         float cote = a.Taille * Placement.TailleCase - 0.5f;
         Vector3 echelleParent = modele.transform.lossyScale;
         parcelle.transform.localScale = new Vector3(cote / Mathf.Max(0.001f, echelleParent.x), 1f, cote / Mathf.Max(0.001f, echelleParent.z));
+
+        // La mairie porte le drapeau tricolore.
+        if (a is BatimentAdministratif) modele.AddComponent<Drapeau>().Hisser(a);
 
         if (a is Usine || (a is CompagnieElectricite && a.Nom.StartsWith("Centrale")))
             modele.AddComponent<Fumee>().Preparer(a);
@@ -127,7 +132,7 @@ public class Fumee : MonoBehaviour
         Renderer plusHaut = null;
         foreach (Renderer r in GetComponentsInChildren<Renderer>())
         {
-            if (r is ParticleSystemRenderer || r.GetComponent<HorsVolume>() != null) continue;
+            if (r is ParticleSystemRenderer || r.GetComponent<HorsVolume>() != null || PiecesGroupees.EstUnGroupe(r)) continue;
             if (plusHaut == null || r.bounds.max.y > plusHaut.bounds.max.y) plusHaut = r;
         }
         if (plusHaut == null) return;

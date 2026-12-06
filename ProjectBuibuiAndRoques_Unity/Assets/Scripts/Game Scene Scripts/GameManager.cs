@@ -123,6 +123,13 @@ public class GameManager : MonoBehaviour {
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("simulation", chrono);
+    }
+
+    void Actualiser()
+    {
         // Ces trois calculs ne coûtent rien et tiennent l'affichage à jour dès qu'on pose un bâtiment.
         ville.CalculRessourcesConsomme();
         ville.CalculRessourcesProduite();
@@ -158,6 +165,17 @@ public class GameManager : MonoBehaviour {
             ville.TempsRestant = Mathf.Max(0, Mathf.CeilToInt(tempsRestant));
             if (tempsRestant <= 0) FinDePartie();
         }
+    }
+
+    /// <summary>
+    /// Repousse la fin du mandat. Réservé aux captures automatiques : une prise de vue qui attend un car ou un
+    /// train ne doit pas voir la partie se terminer sous elle.
+    /// </summary>
+    public void RepousserLaFin(float secondes)
+    {
+        if (PartieTerminee || !Config.AUneLimiteDeTemps) return;
+        tempsRestant = Mathf.Max(tempsRestant, secondes);
+        ville.TempsRestant = Mathf.CeilToInt(tempsRestant);
     }
 
     /// <summary>Secondes à afficher au chrono : le temps restant, ou le temps écoulé en partie libre.</summary>

@@ -24,6 +24,8 @@ public class RapportEssai
     public readonly Dictionary<string, int> foules = new Dictionary<string, int>();
     public readonly Dictionary<string, int> sorties = new Dictionary<string, int>();
     public int maxSuivis, maxVisibles, maxSurPlace, trajets, enVoiture, refusFauteDePlace;
+    /// <summary>Vrai pendant la mesure de fluidité : les contrôles, qui n'existent pas en jeu normal, sont suspendus.</summary>
+    public bool sansControle;
     /// <summary>Véhicules mis en circulation, par usage et par genre ; trajets d'habitants vus en voiture.</summary>
     public readonly Dictionary<string, int> vehicules = new Dictionary<string, int>();
     public int maxVoitures, trajetsEnVoiture, deblocages, maxGarees;
@@ -138,6 +140,9 @@ public class Pietons : MonoBehaviour
         public Transform t;
         public MeshRenderer lampe;
         public bool allumee;
+        // Avec les lots : la lanterne n'a pas d'objets à elle, ses blocs sont dessinés avec ceux du quartier.
+        public bool enLot, posee;
+        public readonly object cleDeLaLampe = new object();
     }
 
     public static Pietons Instance { get; private set; }
@@ -226,6 +231,13 @@ public class Pietons : MonoBehaviour
 
     void Update()
     {
+        long chrono = Mesures.Debut();
+        Actualiser();
+        Mesures.Fin("habitants à pied", chrono);
+    }
+
+    void Actualiser()
+    {
         Ville ville = GameManager.VilleActive;
         if (ville == null || racine == null) return;
 
@@ -272,7 +284,7 @@ public class Pietons : MonoBehaviour
                     Oublier(i);
                 }
             }
-            if (Rapport != null) Controler(ville, heure, dt);
+            if (Rapport != null && !Rapport.sansControle) Controler(ville, heure, dt);
             positionsVisibles.Clear();
             foreach (Personne p in liste) if (p.t != null && !p.surPlace) positionsVisibles.Add(p.t.position);
         }
@@ -593,7 +605,7 @@ public class Pietons : MonoBehaviour
             if (refus == Refus.Plein) { Attendre(p, "attend qu'une place se libère sur la chaussée pour sortir sa voiture", 3f); return false; }
         }
         if (refus == Refus.Plein) Attendre(p, "attend que la rue se dégage pour sortir", 3f);
-        else Attendre(p, "ne peut pas partir : aucune rue ne mène à « " + vers.Nom.Trim() + " »", 10f);
+        else Attendre(p, "ne peut pas partir : aucune rue ne mène à « " + vers.NomAffiche + " »", 10f);
         return false;
     }
 
@@ -1250,11 +1262,11 @@ public class Pietons : MonoBehaviour
         // Arrivée normale : au bout du trajet. Sinon la rue a été démolie en route.
         bool auBout = p.prochain > p.bordDArrivee;
         if (!auBout) { Rapport.Noter("trajet interrompu : la rue a disparu en route", Ou(p)); return; }
-        RapportEssai.Compter(Rapport.entrees, p.vers.Nom.Trim());
+        RapportEssai.Compter(Rapport.entrees, p.vers.NomAffiche);
 
         float heure = Ambiance.Heure;
         if (p.etat == Etat.VersLeTravail && !(heure >= p.depart && heure < p.retour))
-            Rapport.Noter("arrive au travail après la fin de sa journée (trajet de " + (p.casesDuTrajet / 10 * 10) + " cases et plus)", Ou(p) + " vers " + p.vers.Nom.Trim());
+            Rapport.Noter("arrive au travail après la fin de sa journée (trajet de " + (p.casesDuTrajet / 10 * 10) + " cases et plus)", Ou(p) + " vers " + p.vers.NomAffiche);
 
         // Un obstacle du modèle juste devant la porte (clôture, mur) ?
         if (p.bordDArrivee + 1 < p.points.Count && p.prochain >= p.points.Count)
@@ -1268,7 +1280,7 @@ public class Pietons : MonoBehaviour
             float jusquALaPorte = Vector3.Distance(bord, dedans) + 0.3f;
             if (modele != null && Physics.Raycast(bord + Vector3.up * 1.0f - direction * 0.3f, direction, out touche, Mathf.Max(0.1f, jusquALaPorte - 2.6f), ~(1 << 2))
                 && touche.collider.GetComponentInParent<AmenagementPrefab>() == modele && touche.collider.GetComponentInParent<Passant>() == null)
-                Rapport.Noter("obstacle du modèle devant l'entrée de « " + p.vers.Nom.Trim() + " »", "pièce « " + touche.collider.name + " » à " + touche.distance.ToString("0.0") + " du bord de la rue");
+                Rapport.Noter("obstacle du modèle devant l'entrée de « " + p.vers.NomAffiche + " »", "pièce « " + touche.collider.name + " » à " + touche.distance.ToString("0.0") + " du bord de la rue");
         }
     }
 
@@ -1303,7 +1315,7 @@ public class Pietons : MonoBehaviour
                         if (p.immobile > 5f)
                         {
                             p.signalee = true;
-                            r.Noter("bloqué en marchant", Ou(p) + " de " + (p.de != null ? p.de.Nom.Trim() : "?") + " vers " + (p.vers != null ? p.vers.Nom.Trim() : "?")
+                            r.Noter("bloqué en marchant", Ou(p) + " de " + (p.de != null ? p.de.NomAffiche : "?") + " vers " + (p.vers != null ? p.vers.NomAffiche : "?")
                                 + ", point " + p.prochain + "/" + p.points.Count + " (arrivée au rang " + p.bordDArrivee + "), à " + (p.prochain < p.points.Count ? Vector3.Distance(pos, p.points[p.prochain]).ToString("0.00") : "?")
                                 + " du point, vitesse " + p.vitesse.ToString("0.0") + ", devant " + p.devant + ", événement " + evenement
                                 + ", trace " + p.trace + ", dt " + dt.ToString("0.000") + ", échelle " + p.t.localScale.x.ToString("0.00") + ", âge " + p.age.ToString("0.0") + ", surPlaceDepuis " + p.surPlaceDepuis.ToString("0.0") + ", actif " + p.t.gameObject.activeInHierarchy);
@@ -1313,8 +1325,8 @@ public class Pietons : MonoBehaviour
                         else if (!(sous is Route) && sous != p.de && sous != p.vers)
                         {
                             p.signalee = true;
-                            r.Noter(sous == null ? "marche hors de la rue, sur le terrain nu" : "traverse le bâtiment « " + sous.Nom.Trim() + " »",
-                                Ou(p) + " de " + (p.de != null ? p.de.Nom.Trim() : "?") + " vers " + (p.vers != null ? p.vers.Nom.Trim() : "?") + ", point " + p.prochain + "/" + p.points.Count);
+                            r.Noter(sous == null ? "marche hors de la rue, sur le terrain nu" : "traverse le bâtiment « " + sous.NomAffiche + " »",
+                                Ou(p) + " de " + (p.de != null ? p.de.NomAffiche : "?") + " vers " + (p.vers != null ? p.vers.NomAffiche : "?") + ", point " + p.prochain + "/" + p.points.Count);
                         }
                     }
                 }
@@ -1322,9 +1334,9 @@ public class Pietons : MonoBehaviour
                 {
                     if (p.devant)
                     {
-                        if (!(sous is Route) && sous != p.ou) { p.signalee = true; r.Noter(sous == null ? "attroupé hors de la rue, sur le terrain nu" : "attroupé dans le bâtiment « " + sous.Nom.Trim() + " »", Ou(p) + " devant " + p.ou.Nom.Trim()); }
+                        if (!(sous is Route) && sous != p.ou) { p.signalee = true; r.Noter(sous == null ? "attroupé hors de la rue, sur le terrain nu" : "attroupé dans le bâtiment « " + sous.NomAffiche + " »", Ou(p) + " devant " + p.ou.NomAffiche); }
                     }
-                    else if (sous != p.ou) { p.signalee = true; r.Noter("s'active hors de l'emprise de son lieu", Ou(p) + " à " + p.ou.Nom.Trim()); }
+                    else if (sous != p.ou) { p.signalee = true; r.Noter("s'active hors de l'emprise de son lieu", Ou(p) + " à " + p.ou.NomAffiche); }
                 }
                 p.dernierePosition = pos;
             }
@@ -1334,7 +1346,7 @@ public class Pietons : MonoBehaviour
             string quoi = null;
             Amenagement abri = Abri(p);
             if (abri != null && !ville.Amenagements.Contains(abri)) { incoherent = true; quoi = "à l'intérieur d'un bâtiment démoli"; }
-            else if (abri != null && !abri.EstConnecte) { incoherent = true; quoi = "à l'intérieur d'un bâtiment qui n'est plus relié (« " + abri.Nom.Trim() + " »)"; }
+            else if (abri != null && !abri.EstConnecte) { incoherent = true; quoi = "à l'intérieur d'un bâtiment qui n'est plus relié (« " + abri.NomAffiche + " »)"; }
             else if (p.attend != null) { }
             else if (evenement == TypeEvenement.Greve && p.etat == Etat.AuTravail && p.h.Emploi != null) { incoherent = true; quoi = "au travail en pleine grève"; }
             else if (p.surPlace && p.t == null) { incoherent = true; quoi = "à vue sur place sans modèle"; }
@@ -1353,7 +1365,7 @@ public class Pietons : MonoBehaviour
             r.foules[nom] = Mathf.Max(deja, attroupes);
         }
         foreach (KeyValuePair<Amenagement, Lanterne> l in lanternes)
-            if (l.Value.allumee && !l.Key.EstConnecte) r.Noter("lanterne allumée sur un bâtiment non relié", l.Key.Nom.Trim());
+            if (l.Value.allumee && !l.Key.EstConnecte) r.Noter("lanterne allumée sur un bâtiment non relié", l.Key.NomAffiche);
 
         // Tournée d'essai : de temps en temps, quelqu'un qui est chez lui va visiter un type de bâtiment où personne
         // n'est encore entré à pied, pour que toutes les portes de la ville soient essayées pendant la partie.
@@ -1361,7 +1373,7 @@ public class Pietons : MonoBehaviour
         prochaineTournee = Time.time + 2.5f;
         foreach (Amenagement a in ville.Amenagements)
         {
-            if (a is Route || !a.EstConnecte || r.entrees.ContainsKey(a.Nom.Trim()) || tournee.Contains(a)) continue;
+            if (a is Route || !a.EstConnecte || r.entrees.ContainsKey(a.NomAffiche) || tournee.Contains(a)) continue;
             foreach (Personne p in liste)
             {
                 if (p.etat != Etat.ALaMaison || p.t != null || p.h.Logement == a) continue;
@@ -1443,18 +1455,42 @@ public class Pietons : MonoBehaviour
                 l = new Lanterne();
                 l.t = new GameObject("Lanterne").transform;
                 l.t.SetParent(racineLanternes, false);
-                Bloc(l.t, new Vector3(0, 1.9f, 0), new Vector3(0.22f, 3.8f, 0.22f), poteau);
-                l.lampe = Bloc(l.t, new Vector3(0, 4.25f, 0), new Vector3(0.95f, 0.9f, 0.95f), lampeEteinte);
-                Bloc(l.t, new Vector3(0, 4.8f, 0), new Vector3(1.25f, 0.2f, 1.25f), poteau);
+                l.enLot = Lots.Actif;
+                if (!l.enLot)
+                {
+                    Bloc(l.t, new Vector3(0, 1.9f, 0), new Vector3(0.22f, 3.8f, 0.22f), poteau);
+                    l.lampe = Bloc(l.t, new Vector3(0, 4.25f, 0), new Vector3(0.95f, 0.9f, 0.95f), lampeEteinte);
+                    Bloc(l.t, new Vector3(0, 4.8f, 0), new Vector3(1.25f, 0.2f, 1.25f), poteau);
+                }
                 lanternes[a] = l;
             }
             // À droite de la porte en entrant, au ras de la parcelle : elle suit le bâtiment s'il est tourné.
             Vector3 bord, dedans;
             Seuil(a, new Vector2Int(porte[0], porte[1]), out bord, out dedans);
             Vector3 versLInterieur = (dedans - bord).normalized;
-            l.t.position = bord + versLInterieur * 0.9f + Vector3.Cross(Vector3.up, versLInterieur) * 1.7f;
-
+            Vector3 place = bord + versLInterieur * 0.9f + Vector3.Cross(Vector3.up, versLInterieur) * 1.7f;
             bool allumee = a.EstConnecte && presents.ContainsKey(a);
+            if (l.enLot)
+            {
+                // Le poteau et son chapeau ne sont reposés que si la lanterne bouge ; la lampe, que si elle change d'état.
+                bool deplacee = !l.posee || (place - l.t.position).sqrMagnitude > 0.0001f;
+                if (deplacee)
+                {
+                    l.t.position = place;
+                    Lots.Retirer(l);
+                    Lots.Poser(l, poteau, Lots.Cube, Matrix4x4.TRS(place + new Vector3(0, 1.9f, 0), Quaternion.identity, new Vector3(0.22f, 3.8f, 0.22f)));
+                    Lots.Poser(l, poteau, Lots.Cube, Matrix4x4.TRS(place + new Vector3(0, 4.8f, 0), Quaternion.identity, new Vector3(1.25f, 0.2f, 1.25f)));
+                }
+                if (deplacee || allumee != l.allumee)
+                {
+                    l.allumee = allumee;
+                    Lots.Retirer(l.cleDeLaLampe);
+                    Lots.Poser(l.cleDeLaLampe, allumee ? lampeAllumee : lampeEteinte, Lots.Cube, Matrix4x4.TRS(place + new Vector3(0, 4.25f, 0), Quaternion.identity, new Vector3(0.95f, 0.9f, 0.95f)));
+                }
+                l.posee = true;
+                continue;
+            }
+            l.t.position = place;
             if (allumee != l.allumee || l.lampe.sharedMaterial == null)
             {
                 l.allumee = allumee;
@@ -1469,6 +1505,8 @@ public class Pietons : MonoBehaviour
         if (partis != null)
             foreach (Amenagement a in partis)
             {
+                Lots.Retirer(lanternes[a]);
+                Lots.Retirer(lanternes[a].cleDeLaLampe);
                 Destroy(lanternes[a].t.gameObject);
                 lanternes.Remove(a);
             }
@@ -1581,7 +1619,7 @@ public class Pietons : MonoBehaviour
     string EnCeMoment(Personne p)
     {
         string presse = evenement == TypeEvenement.Incendie && p.t != null && !p.surPlace ? " en pressant le pas : il y a le feu en ville" : "";
-        if (p.attend != null && p.t == null && p.dans != null) return "à « " + p.dans.Nom.Trim() + " », " + p.attend;
+        if (p.attend != null && p.t == null && p.dans != null) return "à « " + p.dans.NomAffiche + " », " + p.attend;
         switch (p.etat)
         {
             case Etat.VersSaVoiture: return "rejoint sa voiture";
@@ -1592,14 +1630,14 @@ public class Pietons : MonoBehaviour
             case Etat.VersLaMaison: return "rentre à la maison à pied" + presse;
             case Etat.EnVoitureVersLeTravail: return "va au travail en voiture (" + p.casesDuTrajet + " cases, trop loin à pied)";
             case Etat.EnVoitureVersLaMaison: return "rentre à la maison en voiture";
-            case Etat.EnVoitureVersLaSortie: return "sort ce soir en voiture" + (p.lieu != null ? " : « " + p.lieu.Nom.Trim() + " »" : "");
-            case Etat.VersLaPromenade: return "sort" + (p.motif != null ? " pour " + p.motif : " se promener") + ", vers « " + p.lieu.Nom.Trim() + " »" + presse;
+            case Etat.EnVoitureVersLaSortie: return "sort ce soir en voiture" + (p.lieu != null ? " : « " + p.lieu.NomAffiche + " »" : "");
+            case Etat.VersLaPromenade: return "sort" + (p.motif != null ? " pour " + p.motif : " se promener") + ", vers « " + p.lieu.NomAffiche + " »" + presse;
             case Etat.EnPromenade:
-                if (p.devant) return "dans la foule devant « " + p.lieu.Nom.Trim() + " »" + (p.motif != null ? " (" + p.motif + ")" : "");
-                return (p.surPlace ? "flâne à « " : "se détend à « ") + p.lieu.Nom.Trim() + " »" + (p.motif != null ? " (" + p.motif + ")" : "");
+                if (p.devant) return "dans la foule devant « " + p.lieu.NomAffiche + " »" + (p.motif != null ? " (" + p.motif + ")" : "");
+                return (p.surPlace ? "flâne à « " : "se détend à « ") + p.lieu.NomAffiche + " »" + (p.motif != null ? " (" + p.motif + ")" : "");
             case Etat.RetourDePromenade: return "rentre de sa sortie" + presse;
-            case Etat.VersLeRassemblement: return p.lieu is BatimentAdministratif ? "en grève : va manifester devant la mairie" : "en grève : rejoint le piquet devant « " + p.lieu.Nom.Trim() + " »";
-            case Etat.AuRassemblement: return p.lieu is BatimentAdministratif ? "en grève : manifeste devant la mairie" : "en grève : tient le piquet devant « " + p.lieu.Nom.Trim() + " »";
+            case Etat.VersLeRassemblement: return p.lieu is BatimentAdministratif ? "en grève : va manifester devant la mairie" : "en grève : rejoint le piquet devant « " + p.lieu.NomAffiche + " »";
+            case Etat.AuRassemblement: return p.lieu is BatimentAdministratif ? "en grève : manifeste devant la mairie" : "en grève : tient le piquet devant « " + p.lieu.NomAffiche + " »";
             default:
                 if (evenement == TypeEvenement.Greve && p.h.Emploi != null) return "en grève, à la maison";
                 return "à la maison";
@@ -1616,8 +1654,8 @@ public class Pietons : MonoBehaviour
         Color teinte = bonheur >= 60f ? UiRuntime.Vert : bonheur >= Equilibrage.BonheurDepart ? UiRuntime.Orange : UiRuntime.Rouge;
 
         textePanneau.text = "<b><size=22>" + h.Nom + "</size></b>   <color=" + UiRuntime.Hex(UiRuntime.Gris) + ">classe " + Fiche.NomClasse(h.Classe) + "</color>\n"
-            + "Habite : " + h.Logement.Nom.Trim() + "\n"
-            + (h.Emploi != null ? "Travaille : " + h.Emploi.Nom.Trim() : "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Sans emploi</color> : aucun poste libre pour sa classe") + "\n"
+            + "Habite : " + h.Logement.NomAffiche + "\n"
+            + (h.Emploi != null ? "Travaille : " + h.Emploi.NomAffiche : "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Sans emploi</color> : aucun poste libre pour sa classe") + "\n"
             + "En ce moment : " + EnCeMoment(suivie) + "\n"
             + (string.IsNullOrEmpty(h.Histoire) ? "" : "Parcours : " + h.Histoire + "\n")
             + "Moral de sa classe : <color=" + UiRuntime.Hex(teinte) + ">" + Texte.Pourcent(bonheur) + "</color>   ·   son quartier : " + (agrement >= 0 ? "+" : "") + agrement.ToString("0") + " (" + Fiche.NomAgrement(agrement) + ")";

@@ -25,7 +25,14 @@ public class AmenagementSpawner : MonoBehaviour
     }
 
     readonly List<Chantier> chantiers = new List<Chantier>();
+    static readonly HashSet<Transform> enChantier = new HashSet<Transform>();
     AudioSource audioSource;
+
+    /// <summary>Vrai tant que ce bâtiment sort de terre : il n'a pas encore sa taille.</summary>
+    public static bool EnChantier(Transform batiment)
+    {
+        return batiment != null && enChantier.Contains(batiment);
+    }
 
     void Start()
     {
@@ -56,6 +63,7 @@ public class AmenagementSpawner : MonoBehaviour
         }
 
         chantiers.Add(c);
+        enChantier.Add(batiment);
         transform.position = batiment.position;
         if (audioSource != null && !audioSource.isPlaying)
         {
@@ -91,6 +99,7 @@ public class AmenagementSpawner : MonoBehaviour
             {
                 Terminer(c);
                 chantiers.RemoveAt(i);
+                enChantier.RemoveWhere(t => t == null);
                 continue;
             }
             c.temps += Time.deltaTime;
@@ -98,6 +107,7 @@ public class AmenagementSpawner : MonoBehaviour
             if (avancement >= 1f)
             {
                 c.batiment.localScale = c.echelle;
+                enChantier.Remove(c.batiment);
                 Terminer(c);
                 chantiers.RemoveAt(i);
             }

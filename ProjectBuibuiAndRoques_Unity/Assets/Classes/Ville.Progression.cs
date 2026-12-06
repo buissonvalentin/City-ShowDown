@@ -250,11 +250,13 @@ namespace ProjectRoquesAndBuiBui
                         // Les pompiers arrivent à temps : le feu ne prend qu'un bâtiment, personne ne s'en émeut.
                         degats = (float)Math.Round(degats * Equilibrage.DegatsIncendieAvecCaserne);
                         argent -= degats;
+                        horsBudget -= degats;
                         evenement.Description = "Les pompiers ont contenu le feu : " + Texte.Nombre(degats) + " de réparations seulement.";
                     }
                     else
                     {
                         argent -= degats;
+                        horsBudget -= degats;
                         malusMoral = Equilibrage.MoralPerduIncendie;
                         toursDeMalus = 3;
                         evenement.Description = "Un quartier a brûlé : " + Texte.Nombre(degats) + " de réparations, et un moral en berne pour trois mois. Une caserne de pompiers aurait limité les dégâts.";
@@ -286,6 +288,7 @@ namespace ProjectRoquesAndBuiBui
                 bool logee = AUnHotel;
                 if (logee) prime *= Equilibrage.PrimeVisiteAvecHotel;
                 argent += prime;
+                horsBudget += prime;
                 Annoncer("La délégation repart conquise" + (logee ? ", et bien logée à l'hôtel" : "") + " : prime de " + Texte.Nombre(prime) + ".");
             }
             else Annoncer("La délégation repart déçue : pas de prime cette fois.");
@@ -345,6 +348,7 @@ namespace ProjectRoquesAndBuiBui
             {
                 o.Etat = EtatObjectif.Reussi;
                 argent += o.Prime;
+                horsBudget += o.Prime;
                 Annoncer("Objectif atteint : " + o.Description + ". Prime de " + Texte.Nombre(o.Prime) + ".");
             }
             else if (numeroTour >= o.TourLimite)
@@ -436,8 +440,8 @@ namespace ProjectRoquesAndBuiBui
         {
             Amenagement suivant = AmeliorationPossible(a);
             if (suivant == null || !amenagements.Contains(a)) return "Ce bâtiment ne s'améliore pas.";
-            if (!TrouverLEmplacement(a, suivant)) return "Pas la place de s'agrandir : « " + suivant.Nom.Trim() + " » occupe " + suivant.Taille + " × " + suivant.Taille + " cases, libérez-en autour.";
-            if (!EstDebloque(suivant)) return "« " + suivant.Nom.Trim() + " » se débloque à " + Texte.Nombre(suivant.PopulationRequise) + " habitants.";
+            if (!TrouverLEmplacement(a, suivant)) return "Pas la place de s'agrandir : « " + suivant.NomAffiche + " » occupe " + suivant.Taille + " × " + suivant.Taille + " cases, libérez-en autour.";
+            if (!EstDebloque(suivant)) return "« " + suivant.NomAffiche + " » se débloque à " + Texte.Nombre(suivant.PopulationRequise) + " habitants.";
             float cout = CoutAmelioration(a);
             if (cout > argent) return "Pas assez d'argent : l'amélioration coûte " + Texte.Nombre(cout) + ".";
             return null;

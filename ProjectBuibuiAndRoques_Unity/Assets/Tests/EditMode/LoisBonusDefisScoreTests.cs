@@ -166,7 +166,7 @@ namespace CityShowdown.Tests
             Outils.AuDessus(v, "Tous Allo", 33);
             for (int i = 0; i < 12; i++) Outils.EnDessous(v, "Immeuble d'Ouvriers", 1 + i);
             Outils.Tours(v, 500);   // peu de culture : la ville se remplit lentement
-            Assert.Greater(v.Population, 1000, "la ville de test doit être presque pleine");
+            Assert.Greater(v.Population, 900, "la ville de test doit être presque pleine");
             return v;
         }
     }

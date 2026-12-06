@@ -496,8 +496,8 @@ namespace ProjectRoquesAndBuiBui
                 if (autres > 0) vie.Add(Pluriel(autres, "autre événement", "autres événements"));
                 g.Portrait = "En ville depuis le mois " + h.Arrivee + ", " + h.Nom + " a traversé "
                     + (vie.Count > 0 ? string.Join(", ", vie.ToArray()) : "le mandat sans encombre") + ". "
-                    + (h.Emploi != null ? "Aujourd'hui à « " + h.Emploi.Nom.Trim() + " »" : "Aujourd'hui sans emploi")
-                    + (h.Logement != null ? ", loge à « " + h.Logement.Nom.Trim() + " »." : ".")
+                    + (h.Emploi != null ? "Aujourd'hui à « " + h.Emploi.NomAffiche + " »" : "Aujourd'hui sans emploi")
+                    + (h.Logement != null ? ", loge à « " + h.Logement.NomAffiche + " »." : ".")
                     + (string.IsNullOrEmpty(h.Histoire) ? "" : " Dernière nouvelle : " + h.Histoire + ".");
             }
             return g;

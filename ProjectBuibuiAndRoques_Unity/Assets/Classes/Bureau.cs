@@ -105,6 +105,13 @@ namespace ProjectRoquesAndBuiBui
         public int EmploisAises { get { return placesOccupees * Equilibrage.EmploisAisesParPlace; } }
         public int EmploisMoyens { get { return placesOccupees * Equilibrage.EmploisMoyensParPlace; } }
 
+        float partDesPostesPourvus = 1f;
+        /// <summary>
+        /// Part des postes des entreprises installées qui ont trouvé preneur dans la ville, de 0 à 1 :
+        /// des bureaux sans salariés ne paient ni loyer ni impôt.
+        /// </summary>
+        public float PartDesPostesPourvus { get { return partDesPostesPourvus; } set { partDesPostesPourvus = value; } }
+
         public override string ToString()
         {
             return base.ToString() + "\nPlaces occupées : " + placesOccupees + "\nPlaces disponibles : " + maxPlaceDispo + "\nMinimum d'occupation : " + minOccupation + "\nCoefficient de chance d'installation : " + coefInstallation + "\nPrix location : " + prixLocation;

@@ -33,7 +33,7 @@ namespace ProjectRoquesAndBuiBui
                 : impacter == ClasseSocial.aisee ? "habitant aisé"
                 : impacter == ClasseSocial.moyenne ? "habitant de classe moyenne"
                 : "habitant ouvrier";
-            return (effetPositif ? "+" : "-") + Coef.ToString("0.#", CultureInfo.GetCultureInfo("fr-FR")) + " € par " + qui + " et par mois";
+            return (effetPositif ? "+" : "-") + Coef.ToString("0.#", CultureInfo.GetCultureInfo("fr-FR")) + " par " + qui + " et par mois";
         }
     }
 }

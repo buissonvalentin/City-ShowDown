@@ -44,7 +44,7 @@ namespace ProjectRoquesAndBuiBui
             float avant = a.Ponctualite;
             a.Ponctualite = Math.Max(0f, Math.Min(1f, aLHeure));
             if (a.Ponctualite < 0.75f && avant >= 0.75f)
-                Annoncer("« " + a.Nom.Trim() + " » : " + enRetard + " des " + suivis + " personnes suivies sont arrivées en retard ce matin, prises dans les bouchons. Sa production et ses recettes baissent de "
+                Annoncer("« " + a.NomAffiche + " » : " + enRetard + " des " + suivis + " personnes suivies sont arrivées en retard ce matin, prises dans les bouchons. Sa production et ses recettes baissent de "
                     + Math.Round((1f - Productivite(a)) * 100f) + " % pour la journée.");
         }
 
@@ -96,7 +96,7 @@ namespace ProjectRoquesAndBuiBui
             prochainEmbourgeoisement = numeroTour + Equilibrage.MoisEntreDeuxEmbourgeoisements;
             Embourgeoisements++;
             CalculLogements();
-            Annoncer("« " + mur.Nom.Trim() + " » s'est embourgeoisé : le quartier est devenu trop recherché (agrément " + Math.Round(mur.Agrement)
+            Annoncer("« " + mur.NomAffiche + " » s'est embourgeoisé : le quartier est devenu trop recherché (agrément " + Math.Round(mur.Agrement)
                 + "). Ses " + avant + " places ouvrières deviennent " + mur.CapaciteMax + " places aisées ; ses habitants ouvriers doivent se reloger plus loin.");
         }
 
@@ -279,7 +279,7 @@ namespace ProjectRoquesAndBuiBui
                 foreach (Habitant h in Registre.Habitants) if (Concerne(h, type)) concernes.Add(h);
                 if (concernes.Count == 0) continue;
                 Habitant qui = concernes[Hasard(numeroTour + 3 * essai, concernes.Count)];
-                string chezLui = "« " + qui.Logement.Nom.Trim() + " »";
+                string chezLui = "« " + qui.Logement.NomAffiche + " »";
                 Demande d = new Demande { Qui = qui, Type = type, Etat = EtatDemande.EnCours };
                 int duree = options.NombreDeTours > 0 ? Math.Min(Equilibrage.MoisPourUneDemande, Math.Max(3, options.NombreDeTours / 4 - 1)) : Equilibrage.MoisPourUneDemande;
                 d.Echeance = numeroTour + duree;
@@ -293,7 +293,7 @@ namespace ProjectRoquesAndBuiBui
                             + ") : éloignez la nuisance ou posez un parc pour repasser au-dessus de 0.";
                         break;
                     case TypeDemande.Trajet:
-                        d.Texte = qui.Nom + " fait " + Distance(qui.Logement.PosX, qui.Logement.PosY, qui.Logement.Taille, qui.Emploi) + " cases pour aller à « " + qui.Emploi.Nom.Trim()
+                        d.Texte = qui.Nom + " fait " + Distance(qui.Logement.PosX, qui.Logement.PosY, qui.Logement.Taille, qui.Emploi) + " cases pour aller à « " + qui.Emploi.NomAffiche
                             + " » : ramenez son trajet à " + TrajetSupportable + " cases (employeur plus proche, logement déplacé).";
                         break;
                     case TypeDemande.Commerce:
