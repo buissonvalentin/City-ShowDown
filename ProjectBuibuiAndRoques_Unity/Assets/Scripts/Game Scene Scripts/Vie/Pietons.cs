@@ -982,6 +982,93 @@ public class Pietons : MonoBehaviour
         return true;
     }
 
+    /// <summary>Vrai si quelqu'un se tient debout (attroupé devant une porte) dans ce rectangle, ou va s'y tenir.</summary>
+    public bool QuelquUnDebout(Vector3 centre, Vector3 sens, float demi, float large)
+    {
+        Vector3 cote = Vector3.Cross(Vector3.up, sens);
+        foreach (Personne p in liste)
+        {
+            if (!p.surPlace || !p.devant || p.t == null) continue;
+            Vector3 ecart = p.t.position - centre;
+            if (Mathf.Abs(Vector3.Dot(ecart, sens)) < demi && Mathf.Abs(Vector3.Dot(ecart, cote)) < large) return true;
+            ecart = p.but - centre;
+            if (Mathf.Abs(Vector3.Dot(ecart, sens)) < demi && Mathf.Abs(Vector3.Dot(ecart, cote)) < large) return true;
+        }
+        return false;
+    }
+
+    static bool SurUneRue(Ville ville, Vector3 point)
+    {
+        Vector2Int c = Placement.Case(point);
+        return Reseau.EstRoute(ville.Map, c.x, c.y);
+    }
+
+    /// <summary>
+    /// Avance d'un pas vers « point » en tenant compte des véhicules : tout droit si la voie est libre, sinon à petits
+    /// pas, en longeant ce qui barre le passage. « bloque » : elle n'a pas pu bouger (un véhicule arrive).
+    /// </summary>
+    Vector3 Cheminer(Personne p, Vector3 point, float pas, ref Vector3 cap, out bool atteint, out bool bloque)
+    {
+        Vector3 depart = p.t.position, ici = depart;
+        Ville ville = GameManager.VilleActive;
+        atteint = false;
+        float reste = pas;
+        bool petit = false;
+        for (int k = 0; k < 16 && reste > 0.0005f; k++)
+        {
+            Vector3 vers = point - ici;
+            float d = vers.magnitude;
+            if (d < 0.0005f) { atteint = true; break; }
+            float l = Mathf.Min(reste, d);
+            if (petit) l = Mathf.Min(l, 0.4f);
+            Vector3 direction = vers / d, la = ici + direction * l, lelong, autre;
+            // Écartée de sa ligne par un contournement, elle ne coupe pas pour autant par une parcelle : elle longe la rue.
+            if (ville != null && !SurUneRue(ville, la) && SurUneRue(ville, ici) && SurUneRue(ville, point))
+            {
+                Vector3 selonX = ici + new Vector3(Mathf.Sign(vers.x) * Mathf.Min(l, Mathf.Abs(vers.x)), 0f, 0f);
+                Vector3 selonZ = ici + new Vector3(0f, 0f, Mathf.Sign(vers.z) * Mathf.Min(l, Mathf.Abs(vers.z)));
+                bool parX = Mathf.Abs(vers.x) > 0.01f && SurUneRue(ville, selonX), parZ = Mathf.Abs(vers.z) > 0.01f && SurUneRue(ville, selonZ);
+                if (parX && (!parZ || Mathf.Abs(vers.x) >= Mathf.Abs(vers.z))) la = selonX;
+                else if (parZ) la = selonZ;
+                direction = (la - ici).sqrMagnitude > 0.000001f ? (la - ici).normalized : direction;
+            }
+            Circulation.Pas quoi = Circulation.Instance.PasDuPieton(ici, la, point, SurLeTrottoir(la), out lelong);
+            if (quoi == Circulation.Pas.Libre)
+            {
+                ici = la;
+                reste -= l;
+                cap = direction;
+                if ((point - ici).sqrMagnitude < 0.000001f) { atteint = true; break; }
+                continue;
+            }
+            // Un grand pas (jeu accéléré) : on reprend à petits pas, pour se glisser entre deux voitures.
+            if (!petit && l > 0.4f) { petit = true; continue; }
+            if (quoi != Circulation.Pas.Contourner) break;
+            // Elle garde le sens déjà pris, pour ne pas hésiter entre deux voitures.
+            if (p.glisse != Vector3.zero && Mathf.Abs(Vector3.Dot(lelong, p.glisse)) > 0.7f) lelong = p.glisse;
+            bool passe = false;
+            for (int sens = 0; sens < 2 && !passe; sens++)
+            {
+                Vector3 deCote = ici + lelong * l;
+                Vector2Int c = Placement.Case(deCote);
+                if (ville != null && Reseau.EstRoute(ville.Map, c.x, c.y)
+                    && Circulation.Instance.PasDuPieton(ici, deCote, point, SurLeTrottoir(deCote), out autre) == Circulation.Pas.Libre)
+                {
+                    ici = deCote;
+                    reste -= l;
+                    cap = lelong;
+                    p.glisse = lelong;
+                    p.glisseEncore = 0.6f;
+                    passe = true;
+                }
+                else lelong = -lelong;
+            }
+            if (!passe) break;
+        }
+        bloque = !atteint && (ici - depart).sqrMagnitude < 0.000001f;
+        return ici;
+    }
+
     /// <summary>
     /// Vrai si ce point est sur le trottoir : la bande qui longe un bord de case sans rue de l'autre côté, ou le coin
     /// d'un carrefour. Là, aucun véhicule ne gêne le passage.
@@ -993,7 +1080,7 @@ public class Pietons : MonoBehaviour
         Vector2Int c = Placement.Case(point);
         Vector3 centre = Centre(c);
         float dx = point.x - centre.x, dz = point.z - centre.z;
-        const float bord = Placement.TailleCase / 2f - 0.45f;
+        const float bord = Placement.TailleCase / 2f - 0.3f;
         bool auBordX = Mathf.Abs(dx) > bord, auBordZ = Mathf.Abs(dz) > bord;
         if (auBordX && auBordZ) return true;
         if (auBordX) return !Reseau.EstRoute(ville.Map, c.x + (dx > 0f ? 1 : -1), c.y);
@@ -1015,28 +1102,10 @@ public class Pietons : MonoBehaviour
         if (p.glisseEncore > 0f) { p.glisseEncore -= dt; if (p.glisseEncore <= 0f) p.glisse = Vector3.zero; }
         if (Circulation.Instance != null && pas > 0f && distance > 0.001f && !p.surPlace)
         {
-            Vector3 lelong, autre;
-            bool trottoir = SurLeTrottoir(suivant);
-            Circulation.Pas quoi = Circulation.Instance.PasDuPieton(p.t.position, suivant, point, trottoir, out lelong);
-            if (quoi == Circulation.Pas.Contourner)
-            {
-                // Elle garde le sens déjà pris, pour ne pas hésiter entre deux voitures.
-                if (p.glisse != Vector3.zero && Mathf.Abs(Vector3.Dot(lelong, p.glisse)) > 0.7f) lelong = p.glisse;
-                p.glisse = lelong;
-                p.glisseEncore = 0.6f;
-                Vector3 deCote = p.t.position + lelong * pas;
-                Vector2Int caseDeCote = Placement.Case(deCote);
-                if (GameManager.VilleActive != null && Reseau.EstRoute(GameManager.VilleActive.Map, caseDeCote.x, caseDeCote.y)
-                    && Circulation.Instance.PasDuPieton(p.t.position, deCote, point, false, out autre) == Circulation.Pas.Libre)
-                {
-                    suivant = deCote;
-                    versPoint = lelong;
-                    atteint = false;
-                    quoi = Circulation.Pas.Libre;
-                }
-                else quoi = Circulation.Pas.Attendre;
-            }
-            if (quoi == Circulation.Pas.Attendre && p.patience < PatienceDevantUnVehicule)
+            bool arrive, bloque;
+            Vector3 cap = versPoint;
+            Vector3 ou = Cheminer(p, point, pas, ref cap, out arrive, out bloque);
+            if (bloque && p.patience < PatienceDevantUnVehicule)
             {
                 if (p.patience == 0f && Rapport != null) Rapport.pietonsQuiOntAttendu++;
                 p.patience += Mathf.Min(dt, 0.5f);
@@ -1044,7 +1113,13 @@ public class Pietons : MonoBehaviour
                 Poser(p, 0f, 0f, 0f, 0f);
                 return false;
             }
-            if (quoi == Circulation.Pas.Libre) p.patience = 0f;
+            if (!bloque)
+            {
+                p.patience = 0f;
+                suivant = ou;
+                atteint = arrive;
+                versPoint = cap;
+            }
         }
         p.t.position = suivant;
         if (distance > 0.05f)
@@ -1132,9 +1207,15 @@ public class Pietons : MonoBehaviour
         Vector3 versLaRue = (bord - dedans).normalized;
         Vector3 leLong = Vector3.Cross(Vector3.up, versLaRue);
         // Une grève restée sans réponse : le piquet déborde sur la chaussée, les véhicules doivent le laisser passer.
-        if (ville.GreveDeborde && p.etat == Etat.AuRassemblement && !(p.ou is BatimentAdministratif))
-            return bord + versLaRue * Random.Range(1.2f, 6.5f) + leLong * Random.Range(-7f, 7f);
-        return bord + versLaRue * Random.Range(-0.3f, 1.3f) + leLong * Random.Range(-6f, 6f);
+        bool deborde = ville.GreveDeborde && p.etat == Etat.AuRassemblement && !(p.ou is BatimentAdministratif);
+        // On ne se plante pas dans une voiture garée : quelques essais, puis le trottoir, où il n'y en a jamais.
+        for (int essai = 0; essai < 8; essai++)
+        {
+            Vector3 point = deborde ? bord + versLaRue * Random.Range(1.2f, 6.5f) + leLong * Random.Range(-7f, 7f)
+                : bord + versLaRue * Random.Range(-0.3f, 1.3f) + leLong * Random.Range(-6f, 6f);
+            if (Circulation.Instance == null || Circulation.Instance.PlaceLibre(point)) return point;
+        }
+        return bord + versLaRue * Random.Range(-0.45f, -0.1f) + leLong * Random.Range(-6f, 6f);
     }
 
     /// <summary>

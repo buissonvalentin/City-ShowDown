@@ -88,6 +88,7 @@ public class Circulation : MonoBehaviour
         public float enArriere, enTravers, manoeuvre;   // contrôles : secondes à reculer, à glisser de côté, à manœuvrer au dépôt
         public float controleDAffichage = 0.6f;         // âge auquel on vérifie de nouveau qu'il est bien affiché
         public int imagesEnArriere, imagesEnTravers;    // … et nombre d'images de suite (en jeu très accéléré, deux images font déjà plus d'une seconde)
+        public float pivotRetenu;                       // secondes passées à attendre qu'un piéton sorte du cercle de son demi-tour
         public bool demiTour;                           // pivote sur place avant de repartir dans l'autre sens
         public bool controlee;                // sa position a déjà été relevée par les contrôles
         public Vector3 dernierCap;            // son cap au dernier contrôle
@@ -847,6 +848,21 @@ public class Circulation : MonoBehaviour
                 if ((!autre.arrivee || autre.disparition > 0f) && (autre.t.position - insertion).sqrMagnitude < marge * marge) return null;
             }
 
+        // Une voiture ne déboîte pas sur un piéton, et n'apparaît pas sur lui devant une porte : s'il y en a un contre
+        // elle ou là où elle va s'insérer, elle attend.
+        if (!duDepot && usage != Usage.Pompiers && Pietons.Instance != null)
+        {
+            float pres = gabarit.y + 1.2f;
+            Vector3 origine = garee ? depuis.t.position : insertion;
+            foreach (Vector3 pieton in Pietons.Instance.PositionsVisibles)
+            {
+                Vector3 a = pieton - origine, b = pieton - insertion;
+                a.y = 0f;
+                b.y = 0f;
+                if (a.sqrMagnitude < pres * pres || b.sqrMagnitude < pres * pres) return null;
+            }
+        }
+
         GameObject go;
         int ajoutes = 0, retour = int.MaxValue;
         if (garee)
@@ -992,6 +1008,7 @@ public class Circulation : MonoBehaviour
                 if (placesPrises.Contains(cle)) continue;
                 Vector3 hauteur = Centre(c) + sens * (k == 0 ? 2.5f : -2.5f);
                 if (DevantUnePorte(c, hauteur + cote * FileDeStationnement, sens, cote, v.demi)) continue;
+                if (Pietons.Instance != null && Pietons.Instance.QuelquUnDebout(hauteur + cote * FileDeStationnement, sens, v.demi + 0.4f, v.large + 0.4f)) continue;
                 // Elle s'arrête un peu avant la place, pour y entrer en biais, le nez d'abord.
                 Vector3 aCote = hauteur - sens * AvantLaPlace + cote * DecalageVoie;
                 // Déjà dans cette case : la place doit être encore devant.
@@ -1174,12 +1191,28 @@ public class Circulation : MonoBehaviour
             if (route.sqrMagnitude > 0.25f && Vector3.Angle(v.t.forward, route) > (v.demiTour ? 15f : 100f))
             {
                 v.demiTour = true;
+                v.vitesseActuelle = 0f;
+                v.arret = 0f;
+                // Un long véhicule balaie la rue en pivotant : il attend (trois secondes au plus) que les piétons s'en écartent.
+                if (v.demi > v.large + 0.5f && v.pivotRetenu < 3f && Pietons.Instance != null)
+                {
+                    float cercle = v.demi + 0.4f;
+                    foreach (Vector3 pieton in Pietons.Instance.PositionsVisibles)
+                    {
+                        Vector3 ecart = pieton - v.t.position;
+                        ecart.y = 0f;
+                        if (ecart.sqrMagnitude >= cercle * cercle) continue;
+                        v.pivotRetenu += dt;
+                        return;
+                    }
+                }
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, Quaternion.LookRotation(route), 170f * dt);
                 v.vitesseActuelle = 0f;
                 v.arret = 0f;
                 return;
             }
             v.demiTour = false;
+            v.pivotRetenu = 0f;
         }
 
         // À l'approche, on retient sa place le long de la rue.
@@ -1448,7 +1481,7 @@ public class Circulation : MonoBehaviour
                 Vector3 ecart = pieton - v.t.position;
                 float devant = Vector3.Dot(ecart, avant);
                 if (devant <= 0.5f || devant > v.demi + 5.5f || Mathf.Abs(Vector3.Dot(ecart, droite)) > 1.2f) continue;
-                if (!courtois && devant > v.demi + 1.5f) continue;
+                if (!courtois && devant > v.demi + 0.8f) continue;
                 facteur = Mathf.Min(facteur, Mathf.Clamp01((devant - v.demi - 1f) / 4f));
                 if (courtois) cede = true;
             }
@@ -1475,10 +1508,16 @@ public class Circulation : MonoBehaviour
         public float demi, large;
         public float elan;      // longueur de chaussée qu'il va couvrir devant lui dans la seconde
         public bool gare;
+        public bool pivote;     // long véhicule qui tourne sur place : il balaie tout un cercle
+        public object source;   // le véhicule, pour les rapports d'essai
     }
 
     const float RayonDuPieton = 0.28f;
     readonly Dictionary<int, List<Obstacle>> obstacles = new Dictionary<int, List<Obstacle>>();
+    // Les voitures garées ne bougent pas : elles sont rangées à part, et seulement quand leur nombre change (ou deux fois par seconde).
+    readonly Dictionary<int, List<Obstacle>> obstaclesGares = new Dictionary<int, List<Obstacle>>();
+    int nombreDeGares = -1;
+    float prochainRangementDesGares;
     int imageDesObstacles = -1;
 
     /// <summary>Range, une fois par image, les véhicules (en route ou garés) par case, pour que les piétons les trouvent vite.</summary>
@@ -1490,11 +1529,27 @@ public class Circulation : MonoBehaviour
         foreach (Voiture v in voitures)
         {
             if (v.t == null || v.t.localScale.x < 0.3f) continue;
+            // Arrivé, il est à l'arrêt devant sa place (sa vitesse n'est plus tenue à jour) : on le contourne.
             float elan = v.arrivee ? 0f : Mathf.Max(v.vitesseActuelle * 0.9f, v.force > 0f ? 4f : 0f);
-            Ranger(new Obstacle { position = v.t.position, avant = v.t.forward, demi = v.demi, large = v.large, elan = elan, gare = false });
+            // La place qu'il a retenue est déjà la sienne : on n'y passe plus, il va s'y ranger.
+            if (v.place != null)
+                Ranger(new Obstacle { position = v.place.position, avant = v.place.orientation * Vector3.forward, demi = v.place.demi, large = v.place.large, gare = false, source = v });
+            // Un camion qui fait demi-tour sur place à la porte de son client balaie la rue d'un trottoir à l'autre.
+            bool pivote = false;
+            if (v.demi > v.large + 0.5f && !v.arrivee && v.vitesseActuelle < 0.5f && (v.demiTour || v.pause > 0f) && v.prochain < v.points.Count)
+            {
+                Vector3 route = v.points[v.prochain] - v.t.position;
+                route.y = 0f;
+                pivote = v.demiTour || (route.sqrMagnitude > 0.25f && Vector3.Angle(v.t.forward, route) > 15f);
+            }
+            Ranger(new Obstacle { position = v.t.position, avant = v.t.forward, demi = v.demi, large = v.large, elan = elan, gare = false, pivote = pivote, source = v });
         }
+        if (garees.Count == nombreDeGares && Time.unscaledTime < prochainRangementDesGares) return;
+        nombreDeGares = garees.Count;
+        prochainRangementDesGares = Time.unscaledTime + 0.5f;
+        foreach (List<Obstacle> liste in obstaclesGares.Values) liste.Clear();
         foreach (Garee g in garees)
-            if (g.t != null) Ranger(new Obstacle { position = g.t.position, avant = g.t.forward, demi = g.demi, large = g.large, gare = true });
+            if (g.t != null) Ranger(new Obstacle { position = g.position, avant = g.orientation * Vector3.forward, demi = g.demi, large = g.large, gare = true, source = g });
     }
 
     void Ranger(Obstacle o)
@@ -1505,10 +1560,16 @@ public class Circulation : MonoBehaviour
             for (int y = mini.y; y <= maxi.y; y++)
             {
                 int cle = x + y * 4096;
+                Dictionary<int, List<Obstacle>> rangement = o.gare ? obstaclesGares : obstacles;
                 List<Obstacle> liste;
-                if (!obstacles.TryGetValue(cle, out liste)) obstacles[cle] = liste = new List<Obstacle>();
+                if (!rangement.TryGetValue(cle, out liste)) rangement[cle] = liste = new List<Obstacle>();
                 liste.Add(o);
             }
+    }
+
+    static float Horizontale(Vector3 v)
+    {
+        return Mathf.Sqrt(v.x * v.x + v.z * v.z);
     }
 
     /// <summary>
@@ -1521,17 +1582,26 @@ public class Circulation : MonoBehaviour
         lelong = Vector3.zero;
         RecenserLesObstacles();
         Vector2Int c = Placement.Case(la);
-        List<Obstacle> liste;
-        if (!obstacles.TryGetValue(c.x + c.y * 4096, out liste) || liste.Count == 0) return Pas.Libre;
         Pas resultat = Pas.Libre;
-        Vector3 marche = (la - ici).normalized;
+        for (int n = surLeTrottoir ? 1 : 0; n < 2; n++)
+        {
+        List<Obstacle> liste;
+        if (!(n == 0 ? obstaclesGares : obstacles).TryGetValue(c.x + c.y * 4096, out liste)) continue;
         for (int i = 0; i < liste.Count; i++)
         {
             Obstacle o = liste[i];
-            // Sur le trottoir, seul compte le véhicule qui le coupe en travers (un car au portail de son dépôt).
-            if (surLeTrottoir && (o.gare || Mathf.Abs(Vector3.Dot(o.avant, marche)) > 0.5f)) continue;
+            if (o.pivote)
+            {
+                // On n'entre pas dans le cercle qu'il balaie ; qui s'y trouve déjà en sort, sans passer au travers.
+                float cercle = o.demi + RayonDuPieton;
+                float dLa = Horizontale(la - o.position), dIci = Horizontale(ici - o.position);
+                if (dLa >= cercle) continue;
+                if (dIci >= cercle) return Pas.Attendre;
+            }
+            // Sur le trottoir, les voitures rangées le long ne gênent pas ; seul compte le véhicule qui déborde dessus.
+            float rayon = surLeTrottoir ? 0.05f : RayonDuPieton;
             Vector3 droite = Droite(o.avant), ecart = la - o.position;
-            float longueur = o.demi + RayonDuPieton, largeur = o.large + RayonDuPieton;
+            float longueur = o.demi + rayon, largeur = o.large + rayon;
             float fl = Vector3.Dot(ecart, o.avant), sl = Vector3.Dot(ecart, droite);
             if (Mathf.Abs(sl) >= largeur || fl <= -longueur || fl >= longueur + o.elan) continue;
             // Le point visé touche ce véhicule : on s'en approche au plus près ; il est dessous : on ne peut que passer.
@@ -1548,7 +1618,7 @@ public class Circulation : MonoBehaviour
             float fi = Vector3.Dot(ecart, o.avant), si = Vector3.Dot(ecart, droite);
             // Déjà dans la carrosserie (le véhicule est venu jusqu'à lui) : il s'en dégage, par où il veut.
             float enfonceIci = Mathf.Min(longueur - Mathf.Abs(fi), largeur - Mathf.Abs(si));
-            if (enfonceIci > RayonDuPieton + 0.05f) continue;
+            if (enfonceIci > rayon + 0.05f) continue;
 
             if (Mathf.Abs(fl) < longueur)
             {
@@ -1575,7 +1645,37 @@ public class Circulation : MonoBehaviour
             }
             else if (Mathf.Abs(si) >= largeur) return Pas.Attendre;   // il entrerait par le côté dans la voie d'un véhicule qui arrive
         }
+        }
         return resultat;
+    }
+
+    static string Decrire(object source)
+    {
+        Garee g = source as Garee;
+        if (g != null) return "garée depuis " + (Time.time - g.depuis).ToString("0") + " s" + (g.visiteur ? " (visiteur)" : "");
+        Voiture v = source as Voiture;
+        if (v == null) return "?";
+        return v.usage + (v.arrivee ? " arrivé" : "") + (v.place != null ? " avec place" : "") + (v.demiTour ? " en demi-tour" : "") + (v.car != null ? " du dépôt" : "") + (v.pause > 0f ? " en pause" : "")
+            + (v.force > 0f ? " qui force" : "") + ", âge " + v.age.ToString("0.0") + ", vitesse " + v.vitesseActuelle.ToString("0.0") + ", point " + v.prochain + "/" + v.points.Count;
+    }
+
+    /// <summary>Vrai si l'on peut se tenir debout à cet endroit : aucun véhicule garé ou arrêté n'y est.</summary>
+    public bool PlaceLibre(Vector3 point)
+    {
+        RecenserLesObstacles();
+        Vector2Int c = Placement.Case(point);
+        for (int n = 0; n < 2; n++)
+        {
+        List<Obstacle> liste;
+        if (!(n == 0 ? obstaclesGares : obstacles).TryGetValue(c.x + c.y * 4096, out liste)) continue;
+        for (int i = 0; i < liste.Count; i++)
+        {
+            Obstacle o = liste[i];
+            Vector3 ecart = point - o.position;
+            if (Mathf.Abs(Vector3.Dot(ecart, o.avant)) < o.demi + 0.4f && Mathf.Abs(Vector3.Dot(ecart, Droite(o.avant))) < o.large + 0.4f) return false;
+        }
+        }
+        return true;
     }
 
     /// <summary>Contrôle des essais : 1 si ce point est dans la carrosserie d'un véhicule en route, 2 dans celle d'une voiture garée, 0 sinon.</summary>
@@ -1584,8 +1684,10 @@ public class Circulation : MonoBehaviour
         detail = null;
         RecenserLesObstacles();
         Vector2Int c = Placement.Case(point);
+        for (int n = 0; n < 2; n++)
+        {
         List<Obstacle> liste;
-        if (!obstacles.TryGetValue(c.x + c.y * 4096, out liste)) return 0;
+        if (!(n == 0 ? obstaclesGares : obstacles).TryGetValue(c.x + c.y * 4096, out liste)) continue;
         for (int i = 0; i < liste.Count; i++)
         {
             Obstacle o = liste[i];
@@ -1595,9 +1697,10 @@ public class Circulation : MonoBehaviour
             {
                 Vector3 centre = Placement.CentreCase(c.x, c.y, 0f);
                 detail = "à " + f.ToString("0.0") + " en long et " + s.ToString("0.0") + " en travers d'un véhicule de " + o.demi.ToString("0.0") + " × " + o.large.ToString("0.0")
-                    + (o.gare ? "" : ", élan " + o.elan.ToString("0.0")) + ", à (" + (point.x - centre.x).ToString("0.0") + " ; " + (point.z - centre.z).ToString("0.0") + ") du centre de la case";
+                    + (o.gare ? "" : ", élan " + o.elan.ToString("0.0")) + " [" + Decrire(o.source) + "], à (" + (point.x - centre.x).ToString("0.0") + " ; " + (point.z - centre.z).ToString("0.0") + ") du centre de la case";
                 return o.gare ? 2 : 1;
             }
+        }
         }
         return 0;
     }
