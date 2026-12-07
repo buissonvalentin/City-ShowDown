@@ -314,7 +314,7 @@ namespace ProjectRoquesAndBuiBui
                     mesure = "culture " + Texte.Pourcent(culture) + tropPetite;
                     return assezGrande && culture >= 85f;
                 case TypePrix.BonGestionnaire:
-                    mesure = moisDeDecouvert + " mois dans le rouge, revenu " + Texte.NombreSigne(revenu);
+                    mesure = moisDeDecouvert + " mois dans le rouge, revenu " + Texte.EurosSigne(revenu);
                     return moisComptes > 0 && moisDeDecouvert == 0 && revenu > 0f;
                 case TypePrix.VilleAccueillante:
                     mesure = Texte.Nombre(population) + " habitants pour un record de " + Texte.Nombre(populationMax) + tropPetite;
@@ -439,7 +439,7 @@ namespace ProjectRoquesAndBuiBui
             else if (bonheur >= 45f) g.Manchette = "Mandat en demi-teinte pour " + Texte.Nombre(population) + " habitants";
             else g.Manchette = "Fin de mandat sous les huées";
             g.Chapeau = "Au terme de " + numeroTour + " mois, la ville compte " + Texte.Nombre(population) + " habitants" + (populationMax > population * 1.03f ? " (record : " + Texte.Nombre(populationMax) + ")" : "") + ", un bonheur de "
-                + Texte.Pourcent(bonheur) + " et " + Texte.Nombre(argent) + " en caisse.";
+                + Texte.Pourcent(bonheur) + " et " + Texte.Euros(argent) + " en caisse.";
 
             // Les crises traversées, regroupées par sorte.
             if (evenementsSubis.Count > 0)

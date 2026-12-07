@@ -538,6 +538,26 @@ public class Circulation : MonoBehaviour
         activites.Clear();
         arretsDeCar.Clear();
         RangerLesGarees(ville);
+        // Les seuils des bâtiments : on ne se gare pas devant une porte, les piétons y passent.
+        seuils.Clear();
+        foreach (Amenagement a in ville.Amenagements)
+        {
+            int[] porte = a is Route ? null : ville.PorteSurLaRue(a);
+            if (porte == null) continue;
+            Vector3 bord, dedans, fond;
+            Pietons.Seuil(a, new Vector2Int(porte[0], porte[1]), out bord, out dedans, out fond);
+            int cle = porte[0] + porte[1] * 4096;
+            List<Vector3> liste;
+            if (!seuils.TryGetValue(cle, out liste)) seuils[cle] = liste = new List<Vector3>();
+            liste.Add(bord);
+        }
+        // Une porte s'est ouverte derrière une voiture déjà garée : la voiture s'en va.
+        for (int i = garees.Count - 1; i >= 0; i--)
+        {
+            Garee g = garees[i];
+            Vector3 sens = g.orientation * Vector3.forward;
+            if (DevantUnePorte(Placement.Case(g.position), g.position, sens, Droite(sens), g.demi)) Liberer(g, true);
+        }
         Barres.Clear();   // les interdictions ont pu changer : on réessaie
         traficTotal = 0f;
         // Dépôts démolis : on les oublie (leurs cars en tournée s'effaceront à l'arrivée). Les nouveaux sont préparés.
@@ -935,6 +955,21 @@ public class Circulation : MonoBehaviour
     /// dans la file de roulage : il n'a plus qu'à se ranger de côté, sans reculer ni couper la route à personne.
     /// Pas de place : il va jusqu'au bout et s'efface.
     /// </summary>
+    readonly Dictionary<int, List<Vector3>> seuils = new Dictionary<int, List<Vector3>>();
+
+    /// <summary>Vrai si une voiture de cette demi-longueur, rangée là, barrerait la porte d'un bâtiment.</summary>
+    bool DevantUnePorte(Vector2Int c, Vector3 place, Vector3 sens, Vector3 cote, float demi)
+    {
+        List<Vector3> liste;
+        if (!seuils.TryGetValue(c.x + c.y * 4096, out liste)) return false;
+        foreach (Vector3 seuil in liste)
+        {
+            Vector3 ecart = seuil - place;
+            if (Vector3.Dot(ecart, cote) > 0f && Mathf.Abs(Vector3.Dot(ecart, sens)) < demi + 0.45f) return true;
+        }
+        return false;
+    }
+
     void Reserver(Voiture v, Ville ville)
     {
         if ((v.usage != Usage.Habitant && v.usage != Usage.Visiteur) || garees.Count >= MaxGarees || v.cases == null) return;
@@ -956,6 +991,7 @@ public class Circulation : MonoBehaviour
                 long cle = ((long)c.x << 24) | ((long)c.y << 8) | (long)(coteId << 1) | (long)k;
                 if (placesPrises.Contains(cle)) continue;
                 Vector3 hauteur = Centre(c) + sens * (k == 0 ? 2.5f : -2.5f);
+                if (DevantUnePorte(c, hauteur + cote * FileDeStationnement, sens, cote, v.demi)) continue;
                 // Elle s'arrête un peu avant la place, pour y entrer en biais, le nez d'abord.
                 Vector3 aCote = hauteur - sens * AvantLaPlace + cote * DecalageVoie;
                 // Déjà dans cette case : la place doit être encore devant.
@@ -1403,15 +1439,18 @@ public class Circulation : MonoBehaviour
         }
         v.bloquePar = facteur < 0.05f ? bloqueur : null;
 
-        // Un piéton sur la chaussée, droit devant : on le laisse traverser.
-        if (courtois && Pietons.Instance != null)
+        // Un piéton sur la chaussée, droit devant : on le laisse traverser. Même celui qui force le passage après avoir
+        // trop attendu ne roule pas sur quelqu'un : il s'arrête pour qui est juste devant son capot, et repart dès
+        // que la voie est libre (les piétons qui n'y sont pas encore engagés, eux, le laissent passer).
+        if (v.usage != Usage.Pompiers && Pietons.Instance != null)
             foreach (Vector3 pieton in Pietons.Instance.PositionsVisibles)
             {
                 Vector3 ecart = pieton - v.t.position;
                 float devant = Vector3.Dot(ecart, avant);
-                if (devant <= 0.5f || devant > 7f || Mathf.Abs(Vector3.Dot(ecart, droite)) > 1.2f) continue;
-                facteur = Mathf.Min(facteur, Mathf.Clamp01((devant - 3f) / 4f));
-                cede = true;
+                if (devant <= 0.5f || devant > v.demi + 5.5f || Mathf.Abs(Vector3.Dot(ecart, droite)) > 1.2f) continue;
+                if (!courtois && devant > v.demi + 1.5f) continue;
+                facteur = Mathf.Min(facteur, Mathf.Clamp01((devant - v.demi - 1f) / 4f));
+                if (courtois) cede = true;
             }
 
         v.attente = cede ? v.attente + dt : Mathf.Max(0f, v.attente - dt);
@@ -1421,6 +1460,146 @@ public class Circulation : MonoBehaviour
             v.force = 2.5f;
         }
         return facteur;
+    }
+
+    #endregion
+
+    #region Piétons et véhicules
+
+    /// <summary>Ce qu'un piéton peut faire de son prochain pas.</summary>
+    public enum Pas { Libre, Attendre, Contourner }
+
+    struct Obstacle
+    {
+        public Vector3 position, avant;
+        public float demi, large;
+        public float elan;      // longueur de chaussée qu'il va couvrir devant lui dans la seconde
+        public bool gare;
+    }
+
+    const float RayonDuPieton = 0.28f;
+    readonly Dictionary<int, List<Obstacle>> obstacles = new Dictionary<int, List<Obstacle>>();
+    int imageDesObstacles = -1;
+
+    /// <summary>Range, une fois par image, les véhicules (en route ou garés) par case, pour que les piétons les trouvent vite.</summary>
+    void RecenserLesObstacles()
+    {
+        if (imageDesObstacles == Time.frameCount) return;
+        imageDesObstacles = Time.frameCount;
+        foreach (List<Obstacle> liste in obstacles.Values) liste.Clear();
+        foreach (Voiture v in voitures)
+        {
+            if (v.t == null || v.t.localScale.x < 0.3f) continue;
+            float elan = v.arrivee ? 0f : Mathf.Max(v.vitesseActuelle * 0.9f, v.force > 0f ? 4f : 0f);
+            Ranger(new Obstacle { position = v.t.position, avant = v.t.forward, demi = v.demi, large = v.large, elan = elan, gare = false });
+        }
+        foreach (Garee g in garees)
+            if (g.t != null) Ranger(new Obstacle { position = g.t.position, avant = g.t.forward, demi = g.demi, large = g.large, gare = true });
+    }
+
+    void Ranger(Obstacle o)
+    {
+        float portee = o.demi + o.elan + 1f;
+        Vector2Int mini = Placement.Case(o.position - new Vector3(portee, 0f, portee)), maxi = Placement.Case(o.position + new Vector3(portee, 0f, portee));
+        for (int x = mini.x; x <= maxi.x; x++)
+            for (int y = mini.y; y <= maxi.y; y++)
+            {
+                int cle = x + y * 4096;
+                List<Obstacle> liste;
+                if (!obstacles.TryGetValue(cle, out liste)) obstacles[cle] = liste = new List<Obstacle>();
+                liste.Add(o);
+            }
+    }
+
+    /// <summary>
+    /// Un piéton va de « ici » à « la », en visant « but ». Libre : il avance. Attendre : un véhicule arrive, il le
+    /// laisse passer. Contourner : un véhicule arrêté ou garé lui barre le pas ; « lelong » dit par où le longer.
+    /// Qui est déjà engagé devant un véhicule finit de traverser (c'est le véhicule qui s'arrête).
+    /// </summary>
+    public Pas PasDuPieton(Vector3 ici, Vector3 la, Vector3 but, bool surLeTrottoir, out Vector3 lelong)
+    {
+        lelong = Vector3.zero;
+        RecenserLesObstacles();
+        Vector2Int c = Placement.Case(la);
+        List<Obstacle> liste;
+        if (!obstacles.TryGetValue(c.x + c.y * 4096, out liste) || liste.Count == 0) return Pas.Libre;
+        Pas resultat = Pas.Libre;
+        Vector3 marche = (la - ici).normalized;
+        for (int i = 0; i < liste.Count; i++)
+        {
+            Obstacle o = liste[i];
+            // Sur le trottoir, seul compte le véhicule qui le coupe en travers (un car au portail de son dépôt).
+            if (surLeTrottoir && (o.gare || Mathf.Abs(Vector3.Dot(o.avant, marche)) > 0.5f)) continue;
+            Vector3 droite = Droite(o.avant), ecart = la - o.position;
+            float longueur = o.demi + RayonDuPieton, largeur = o.large + RayonDuPieton;
+            float fl = Vector3.Dot(ecart, o.avant), sl = Vector3.Dot(ecart, droite);
+            if (Mathf.Abs(sl) >= largeur || fl <= -longueur || fl >= longueur + o.elan) continue;
+            // Le point visé touche ce véhicule : on s'en approche au plus près ; il est dessous : on ne peut que passer.
+            ecart = but - o.position;
+            float fb = Mathf.Abs(Vector3.Dot(ecart, o.avant)), sb = Mathf.Abs(Vector3.Dot(ecart, droite));
+            if (fb < o.demi && sb < o.large) continue;
+            if (fb < longueur && sb < largeur)
+            {
+                longueur = o.demi + 0.02f;
+                largeur = o.large + 0.02f;
+                if (Mathf.Abs(sl) >= largeur || fl <= -longueur || fl >= longueur + o.elan) continue;
+            }
+            ecart = ici - o.position;
+            float fi = Vector3.Dot(ecart, o.avant), si = Vector3.Dot(ecart, droite);
+            // Déjà dans la carrosserie (le véhicule est venu jusqu'à lui) : il s'en dégage, par où il veut.
+            float enfonceIci = Mathf.Min(longueur - Mathf.Abs(fi), largeur - Mathf.Abs(si));
+            if (enfonceIci > RayonDuPieton + 0.05f) continue;
+
+            if (Mathf.Abs(fl) < longueur)
+            {
+                // Il frôle déjà ce véhicule : il peut le longer ou s'en écarter, pas s'y enfoncer.
+                float enfonceLa = Mathf.Min(longueur - Mathf.Abs(fl), largeur - Mathf.Abs(sl));
+                if (enfonceIci > 0f && enfonceLa <= enfonceIci + 0.0005f) continue;
+                // Le pas le mènerait dans la carrosserie.
+                if (!o.gare && o.elan >= 0.5f) return Pas.Attendre;
+                if (resultat == Pas.Contourner) continue;
+                resultat = Pas.Contourner;
+                Vector3 versLeBut = but - ici;
+                if (longueur - Mathf.Abs(fi) < largeur - Mathf.Abs(si))
+                {
+                    // Il bute sur un pare-chocs : il passe par le côté.
+                    float sens = Vector3.Dot(versLeBut, droite);
+                    lelong = droite * (Mathf.Abs(sens) > 0.3f ? Mathf.Sign(sens) : si >= 0f ? 1f : -1f);
+                }
+                else
+                {
+                    // Il bute sur un flanc : il passe par l'avant ou par l'arrière.
+                    float sens = Vector3.Dot(versLeBut, o.avant);
+                    lelong = o.avant * (Mathf.Abs(sens) > 0.3f ? Mathf.Sign(sens) : fi >= 0f ? 1f : -1f);
+                }
+            }
+            else if (Mathf.Abs(si) >= largeur) return Pas.Attendre;   // il entrerait par le côté dans la voie d'un véhicule qui arrive
+        }
+        return resultat;
+    }
+
+    /// <summary>Contrôle des essais : 1 si ce point est dans la carrosserie d'un véhicule en route, 2 dans celle d'une voiture garée, 0 sinon.</summary>
+    public int VehiculeSur(Vector3 point, out string detail)
+    {
+        detail = null;
+        RecenserLesObstacles();
+        Vector2Int c = Placement.Case(point);
+        List<Obstacle> liste;
+        if (!obstacles.TryGetValue(c.x + c.y * 4096, out liste)) return 0;
+        for (int i = 0; i < liste.Count; i++)
+        {
+            Obstacle o = liste[i];
+            Vector3 ecart = point - o.position;
+            float f = Vector3.Dot(ecart, o.avant), s = Vector3.Dot(ecart, Droite(o.avant));
+            if (Mathf.Abs(f) < o.demi - 0.15f && Mathf.Abs(s) < o.large - 0.15f)
+            {
+                Vector3 centre = Placement.CentreCase(c.x, c.y, 0f);
+                detail = "à " + f.ToString("0.0") + " en long et " + s.ToString("0.0") + " en travers d'un véhicule de " + o.demi.ToString("0.0") + " × " + o.large.ToString("0.0")
+                    + (o.gare ? "" : ", élan " + o.elan.ToString("0.0")) + ", à (" + (point.x - centre.x).ToString("0.0") + " ; " + (point.z - centre.z).ToString("0.0") + ") du centre de la case";
+                return o.gare ? 2 : 1;
+            }
+        }
+        return 0;
     }
 
     #endregion

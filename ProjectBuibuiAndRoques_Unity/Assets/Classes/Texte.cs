@@ -22,6 +22,18 @@ namespace ProjectRoquesAndBuiBui
             return Math.Round(valeur).ToString("N0", format);
         }
 
+        /// <summary>Somme d'argent : 1 500 786 €. Toute somme affichée au joueur passe par ici.</summary>
+        public static string Euros(float valeur)
+        {
+            return Nombre(valeur) + " €";
+        }
+
+        /// <summary>Somme d'argent avec son signe : +7 568 € ou -1 200 €.</summary>
+        public static string EurosSigne(float valeur)
+        {
+            return NombreSigne(valeur) + " €";
+        }
+
         /// <summary>Nombre entier avec son signe : +7 568 ou -1 200.</summary>
         public static string NombreSigne(float valeur)
         {

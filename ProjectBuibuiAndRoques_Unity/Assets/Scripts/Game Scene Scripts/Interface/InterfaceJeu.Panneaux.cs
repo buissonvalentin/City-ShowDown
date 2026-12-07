@@ -269,9 +269,9 @@ public partial class InterfaceJeu
         Array postesDuBudget = Enum.GetValues(typeof(PosteBudget));
         Text[] postes = new Text[postesDuBudget.Length];
         foreach (PosteBudget p in postesDuBudget) postes[(int)p] = Ligne(liste, Ville.NomDuPoste(p), out l);
-        Note(liste, "Voirie, propreté, police, administration : rien jusqu'à " + Texte.Nombre(Equilibrage.PopulationSansServicesMunicipaux) + " habitants, puis chaque habitant coûte d'autant plus cher que la ville est grande (jusqu'à " + Texte.Nombre(Equilibrage.CoutServicesParHabitant) + " par mois à " + Texte.Nombre(Equilibrage.PopulationServicesComplets) + " habitants).");
+        Note(liste, "Voirie, propreté, police, administration : rien jusqu'à " + Texte.Nombre(Equilibrage.PopulationSansServicesMunicipaux) + " habitants, puis chaque habitant coûte d'autant plus cher que la ville est grande (jusqu'à " + Texte.Euros(Equilibrage.CoutServicesParHabitant) + " par mois à " + Texte.Nombre(Equilibrage.PopulationServicesComplets) + " habitants).");
         Text cagnotte = Ligne(liste, "Caisse qui dort", out l);
-        Note(liste, "Au-delà de " + Texte.Nombre(Equilibrage.CagnotteToleree) + " en caisse, l'argent ne rapporte plus de points au score et les habitants s'agacent d'être imposés pour rien : un point de bonheur perdu par tranche de " + Texte.Nombre(Equilibrage.EurosParPointDeGrogne) + ", " + Texte.Nombre(Equilibrage.BonheurPerduCagnotteMax) + " au plus. Investissez ou baissez les impôts. Sans effet en bac à sable.");
+        Note(liste, "Au-delà de " + Texte.Euros(Equilibrage.CagnotteToleree) + " en caisse, l'argent ne rapporte plus de points au score et les habitants s'agacent d'être imposés pour rien : un point de bonheur perdu par tranche de " + Texte.Euros(Equilibrage.EurosParPointDeGrogne) + ", " + Texte.Nombre(Equilibrage.BonheurPerduCagnotteMax) + " au plus. Investissez ou baissez les impôts. Sans effet en bac à sable.");
         Text batiments = Ligne(liste, "Aménagements", out l);
 
         miseAJourVille.Add(() =>
@@ -304,15 +304,15 @@ public partial class InterfaceJeu
             bonheurAise.text = Texte.Pourcent(v.BonheurAisee);
             bonheurMoyen.text = Texte.Pourcent(v.BonheurMoyenne);
             bonheurOuvrier.text = Texte.Pourcent(v.BonheurOuvriere);
-            revenu.text = Colore(Texte.NombreSigne(v.Revenu), v.Revenu >= 0 ? UiRuntime.Vert : UiRuntime.Rouge);
+            revenu.text = Colore(Texte.EurosSigne(v.Revenu), v.Revenu >= 0 ? UiRuntime.Vert : UiRuntime.Rouge);
             foreach (PosteBudget p in postesDuBudget)
             {
                 float montant = v.Budget(p);
-                postes[(int)p].text = Mathf.Abs(montant) < 0.5f ? Colore("—", UiRuntime.Gris) : Colore(Texte.NombreSigne(montant), montant > 0f ? UiRuntime.Vert : UiRuntime.Orange);
+                postes[(int)p].text = Mathf.Abs(montant) < 0.5f ? Colore("—", UiRuntime.Gris) : Colore(Texte.EurosSigne(montant), montant > 0f ? UiRuntime.Vert : UiRuntime.Orange);
             }
             float grogne = v.MalusDeCagnotte;
             cagnotte.text = grogne > 0f
-                ? Colore(Texte.Nombre(v.Argent - Equilibrage.CagnotteToleree) + " de trop : -" + grogne.ToString("0.#") + " bonheur", UiRuntime.Orange)
+                ? Colore(Texte.Euros(v.Argent - Equilibrage.CagnotteToleree) + " de trop : -" + grogne.ToString("0.#") + " bonheur", UiRuntime.Orange)
                 : Colore("rien à signaler", UiRuntime.Gris);
             batiments.text = v.Amenagements.Count.ToString();
         });
@@ -351,7 +351,7 @@ public partial class InterfaceJeu
         return () =>
         {
             valeur.text = Colore(Texte.Pourcent(lire()), lire() > seuil ? UiRuntime.Orange : UiRuntime.Clair) + Colore("   seuil " + seuil + " %", UiRuntime.Gris);
-            recette.text = "rapporte " + Colore("+" + Texte.Nombre(V.RecettesDesImpots()[rang]), UiRuntime.Or) + " par mois";
+            recette.text = "rapporte " + Colore("+" + Texte.Euros(V.RecettesDesImpots()[rang]), UiRuntime.Or) + " par mois";
         };
     }
 
@@ -389,9 +389,9 @@ public partial class InterfaceJeu
                 if (loi == null) return;
                 if (loi.Active)
                 {
-                    if (!V.DesactiverLegislation(nom)) Annoncer("Pas assez d'argent pour abroger « " + nom + " » (" + Texte.Nombre(loi.PrixAnnulation) + ").");
+                    if (!V.DesactiverLegislation(nom)) Annoncer("Pas assez d'argent pour abroger « " + nom + " » (" + Texte.Euros(loi.PrixAnnulation) + ").");
                 }
-                else if (!V.ActiverLegislation(nom)) Annoncer("Pas assez d'argent pour adopter « " + nom + " » (" + Texte.Nombre(loi.PrixLoi) + ").");
+                else if (!V.ActiverLegislation(nom)) Annoncer("Pas assez d'argent pour adopter « " + nom + " » (" + Texte.Euros(loi.PrixLoi) + ").");
                 RafraichirPanneau();
             });
             miseAJourLois.Add(() =>
@@ -399,7 +399,7 @@ public partial class InterfaceJeu
                 Legislation loi = V.TrouverLoi(nom);
                 if (loi == null) return;
                 titre.text = loi.Active ? nom + Colore("   en vigueur", UiRuntime.Vert) : nom;
-                libelle.text = loi.Active ? "Abroger  ·  " + Texte.Nombre(loi.PrixAnnulation) : "Adopter  ·  " + Texte.Nombre(loi.PrixLoi);
+                libelle.text = loi.Active ? "Abroger  ·  " + Texte.Euros(loi.PrixAnnulation) : "Adopter  ·  " + Texte.Euros(loi.PrixLoi);
                 UiRuntime.Teinter(bouton, loi.Active ? UiRuntime.FondSurvol : UiRuntime.Accent);
                 bouton.interactable = V.Argent >= (loi.Active ? loi.PrixAnnulation : loi.PrixLoi);
             });
@@ -481,7 +481,7 @@ public partial class InterfaceJeu
                 : v.DecretPris != null ? "Le décret de ce trimestre est pris."
                 : "Réservés aux trimestres « sous tension » : un seul décret, une seule fois par trimestre."
                 + (v.DetteDUrgence > 0f ? "" : "");
-            if (v.DetteDUrgence > 0f) noteDecrets.text += " Emprunt d'urgence : reste " + Texte.Nombre(v.DetteDUrgence) + " à rembourser.";
+            if (v.DetteDUrgence > 0f) noteDecrets.text += " Emprunt d'urgence : reste " + Texte.Euros(v.DetteDUrgence) + " à rembourser.";
         });
         foreach (Decret modele in Ville.Decrets)
         {
@@ -800,15 +800,15 @@ public partial class InterfaceJeu
         if (amenagementFiche == null || !fiche.gameObject.activeSelf) return;
         if (!V.Amenagements.Contains(amenagementFiche)) { CacherFiche(); return; }
         ficheEtat.text = Fiche.Etat(amenagementFiche);
-        texteDemolir.text = "Démolir  ·  +" + Texte.Nombre(V.ValeurDeReprise(amenagementFiche));
-        texteDeplacer.text = "Déplacer  ·  −" + Texte.Nombre(V.CoutDeDeplacement(amenagementFiche));
+        texteDemolir.text = "Démolir  ·  +" + Texte.Euros(V.ValeurDeReprise(amenagementFiche));
+        texteDeplacer.text = "Déplacer  ·  −" + Texte.Euros(V.CoutDeDeplacement(amenagementFiche));
         Amenagement suivant = V.AmeliorationPossible(amenagementFiche);
         // L'amélioration sur place est retirée du jeu.
         suivant = null;
         boutonAmeliorer.gameObject.SetActive(false);
         if (suivant != null)
         {
-            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer : " + suivant.NomAffiche + " · " + Texte.Nombre(V.CoutAmelioration(amenagementFiche));
+            boutonAmeliorer.GetComponentInChildren<Text>().text = "Améliorer : " + suivant.NomAffiche + " · " + Texte.Euros(V.CoutAmelioration(amenagementFiche));
             boutonAmeliorer.interactable = V.RaisonDuRefusDAmelioration(amenagementFiche) == null;
         }
         foreach (Action a in miseAJourFiche) a();
@@ -1103,7 +1103,7 @@ public partial class InterfaceJeu
         finChiffres[0].text = Texte.Nombre(v.Population);
         finChiffres[1].text = Texte.Pourcent(v.Bonheur);
         finChiffres[1].color = v.Bonheur >= Equilibrage.BonheurMinPourArriver ? UiRuntime.Vert : UiRuntime.Rouge;
-        finChiffres[2].text = Fiche.Court(Mathf.Max(0f, v.Argent));
+        finChiffres[2].text = (Fiche.Court(Mathf.Max(0f, v.Argent)) + " €").Replace(' ', '\u00A0');
         finChiffres[2].color = v.Argent >= 0 ? UiRuntime.Clair : UiRuntime.Rouge;
         finChiffres[3].text = v.NombreDefisRemportes + " / " + v.Defis.Count;
         finPortrait.text = g.Portrait != null ? "<b>Portrait : " + g.TitreDuPortrait + ".</b> " + g.Portrait : "<b>Portrait.</b> Aucun habitant n'a été suivi pendant ce mandat.";

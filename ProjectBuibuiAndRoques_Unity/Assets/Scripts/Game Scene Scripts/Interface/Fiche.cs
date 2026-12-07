@@ -193,7 +193,7 @@ public static class Fiche
         if (a is Caserne) return "Contient les incendies : " + System.Math.Round((1f - Equilibrage.DegatsIncendieAvecCaserne) * 100f) + " % de dégâts en moins, et le moral ne baisse pas.";
         if (a is Hopital) return "Santé : +" + Equilibrage.BonheurHopital + " de bonheur pour tous. Pendant une canicule, le moral ne baisse pas (sans hôpital : -" + Equilibrage.MoralPerduCanicule + ").";
         if (a is GareRoutiere) return "Les cars retirent " + System.Math.Round(Equilibrage.TraficRetireParLaGare * 100f) + " % des véhicules de toutes les routes : moins d'embouteillages.";
-        if (a is Banque) return "Verse chaque mois " + (Equilibrage.TauxInteretBancaire * 100f).ToString("0.##") + " % de la caisse de la ville, dans la limite de " + Texte.Nombre(Equilibrage.InteretsBancairesMax) + ".";
+        if (a is Banque) return "Verse chaque mois " + (Equilibrage.TauxInteretBancaire * 100f).ToString("0.##") + " % de la caisse de la ville, dans la limite de " + Texte.Euros(Equilibrage.InteretsBancairesMax) + ".";
         if (a is StationEpuration) return "Rend à la ville " + System.Math.Round(Equilibrage.PartDEauRecyclee * 100f) + " % de l'eau consommée, jusqu'à " + Texte.Nombre(Equilibrage.EauRecycleeMaxParStation) + " par station.";
         if (a is CompagnieTransport) return "Transports en commun : jusqu'à +" + Equilibrage.BonheurTransportMax + " de bonheur, et des recettes de billets.";
         if (a is Route) return "Relie les bâtiments à la sortie de la ville.";
@@ -243,10 +243,10 @@ public static class Fiche
     {
         StringBuilder sb = new StringBuilder();
         sb.Append("<b><size=22>").Append(a.NomAffiche).Append("</size></b>\n");
-        sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Or)).Append(">").Append(Texte.Nombre(a.Prix)).Append("</color>");
+        sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Or)).Append(">").Append(Texte.Euros(a.Prix)).Append("</color>");
         sb.Append("   ·   emprise ").Append(a.Taille).Append(" × ").Append(a.Taille);
         Batiment b = a as Batiment;
-        if (b != null) sb.Append("   ·   entretien ").Append(Texte.Nombre(b.CoutMensuel)).Append(" / mois");
+        if (b != null) sb.Append("   ·   entretien ").Append(Texte.Euros(b.CoutMensuel)).Append(" / mois");
         sb.Append("\n").Append(Apport(a));
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append("\n").Append(contreparties);
@@ -331,7 +331,7 @@ public static class Fiche
         if (com != null)
         {
             sb.Append("Employés : ").Append(com.NbrEmployeActuelAise + com.NbrEmployeActuelMoyenne + com.NbrEmployeActuelOuvriere).Append(" / ").Append(com.NbrEmployeMaxAise + com.NbrEmployeMaxMoyenne + com.NbrEmployeMaxOuvriere).Append("\n");
-            sb.Append("Ventes du mois : ").Append(Texte.Nombre(com.ProduitVendu)).Append(" · prix conseillé ").Append(com.PrixOptimal).Append("\n");
+            sb.Append("Ventes du mois : ").Append(Texte.Nombre(com.ProduitVendu)).Append(" · prix conseillé ").Append(com.PrixOptimal).Append(" €\n");
         }
         if (e != null) sb.Append("Employés : ").Append(e.NbrEmployeActuelAise + e.NbrEmployeActuelMoyenne + e.NbrEmployeActuelOuvriere).Append(" / ").Append(e.NbrEmployeMaxAise + e.NbrEmployeMaxMoyenne + e.NbrEmployeMaxOuvriere).Append("\n");
         if (b != null) sb.Append("Places louées : ").Append(b.PlacesOccupees).Append(" / ").Append(b.MaxPlacesDisponible).Append(" (").Append(b.EmploisAises + b.EmploisMoyens).Append(" emplois)\n");
@@ -346,14 +346,14 @@ public static class Fiche
             if (a is Hopital) sb.Append("Santé : +").Append(Equilibrage.BonheurHopital).Append(" de bonheur pour tous. Une canicule ne touchera pas au moral.\n");
             if (a is Hotel) sb.Append("Les visiteurs ont où dormir : festivals et visites officielles rapportent davantage.\n");
             if (a is StationEpuration) sb.Append("Eau rendue à la ville ce mois-ci : ").Append(Texte.Nombre(v.EauRecyclee)).Append(" (toutes stations confondues).\n");
-            if (a is MarcheCouvert) sb.Append("La nourriture de la ville se vend ").Append(Texte.Nombre(v.PrixDeLaNourriture)).Append(" au lieu de ").Append(Texte.Nombre(Equilibrage.PrixNourriture)).Append(".\n");
+            if (a is MarcheCouvert) sb.Append("La nourriture de la ville se vend ").Append(Texte.Euros(v.PrixDeLaNourriture)).Append(" au lieu de ").Append(Texte.Euros(Equilibrage.PrixNourriture)).Append(".\n");
             if (a is GareRoutiere) sb.Append("Les cars retirent ").Append(System.Math.Round(Equilibrage.TraficRetireParLaGare * 100f)).Append(" % des véhicules des routes.\n");
             if (a is Mediatheque) sb.Append("La classe moyenne y gagne ").Append(Equilibrage.BonheurMediatheque).Append(" points de bonheur.\n");
-            if (a is Banque) sb.Append("Intérêts du mois : ").Append(Texte.Nombre(v.InteretsBancaires)).Append(" (plafond ").Append(Texte.Nombre(Equilibrage.InteretsBancairesMax)).Append(").\n");
+            if (a is Banque) sb.Append("Intérêts du mois : ").Append(Texte.Euros(v.InteretsBancaires)).Append(" (plafond ").Append(Texte.Euros(Equilibrage.InteretsBancairesMax)).Append(").\n");
         }
         string contreparties = Contreparties(a);
         if (contreparties != "") sb.Append(contreparties).Append("\n");
-        if (bat != null) sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Entretien : ").Append(Texte.Nombre(bat.CoutMensuel)).Append(" / mois</color>");
+        if (bat != null) sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Entretien : ").Append(Texte.Euros(bat.CoutMensuel)).Append(" / mois</color>");
         return sb.ToString().TrimEnd('\n');
     }
 

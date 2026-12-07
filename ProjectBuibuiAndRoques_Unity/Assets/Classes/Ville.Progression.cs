@@ -188,7 +188,7 @@ namespace ProjectRoquesAndBuiBui
             {
                 evenement.ToursRestants--;
                 if (GreveDeborde && evenement.ToursRestants == Equilibrage.DureeGreveSansReponse - Equilibrage.MoisAvantQueLaGreveDeborde)
-                    Annoncer("La grève s'étend : restés sans réponse, les piquets débordent sur la chaussée, ralentissent les livraisons du quartier et le moral baisse encore. Négocier coûte " + Texte.Nombre(CoutDeNegociation) + " et y met fin tout de suite.");
+                    Annoncer("La grève s'étend : restés sans réponse, les piquets débordent sur la chaussée, ralentissent les livraisons du quartier et le moral baisse encore. Négocier coûte " + Texte.Euros(CoutDeNegociation) + " et y met fin tout de suite.");
                 if (evenement.ToursRestants <= 0)
                 {
                     TerminerEvenement();
@@ -238,7 +238,7 @@ namespace ProjectRoquesAndBuiBui
                     evenement.ToursRestants = 3;
                     if (options.Societe)
                     {
-                        evenement.Description += " Sans réponse au bout de " + Equilibrage.MoisAvantQueLaGreveDeborde + " mois, les piquets débordent sur la chaussée. Négocier (" + Texte.Nombre(CoutDeNegociation) + ") y met fin.";
+                        evenement.Description += " Sans réponse au bout de " + Equilibrage.MoisAvantQueLaGreveDeborde + " mois, les piquets débordent sur la chaussée. Négocier (" + Texte.Euros(CoutDeNegociation) + ") y met fin.";
                         evenement.ToursRestants = Equilibrage.DureeGreveSansReponse;
                     }
                     break;
@@ -251,7 +251,7 @@ namespace ProjectRoquesAndBuiBui
                         degats = (float)Math.Round(degats * Equilibrage.DegatsIncendieAvecCaserne);
                         argent -= degats;
                         horsBudget -= degats;
-                        evenement.Description = "Les pompiers ont contenu le feu : " + Texte.Nombre(degats) + " de réparations seulement.";
+                        evenement.Description = "Les pompiers ont contenu le feu : " + Texte.Euros(degats) + " de réparations seulement.";
                     }
                     else
                     {
@@ -259,7 +259,7 @@ namespace ProjectRoquesAndBuiBui
                         horsBudget -= degats;
                         malusMoral = Equilibrage.MoralPerduIncendie;
                         toursDeMalus = 3;
-                        evenement.Description = "Un quartier a brûlé : " + Texte.Nombre(degats) + " de réparations, et un moral en berne pour trois mois. Une caserne de pompiers aurait limité les dégâts.";
+                        evenement.Description = "Un quartier a brûlé : " + Texte.Euros(degats) + " de réparations, et un moral en berne pour trois mois. Une caserne de pompiers aurait limité les dégâts.";
                     }
                     evenement.ToursRestants = 1;
                     break;
@@ -289,7 +289,7 @@ namespace ProjectRoquesAndBuiBui
                 if (logee) prime *= Equilibrage.PrimeVisiteAvecHotel;
                 argent += prime;
                 horsBudget += prime;
-                Annoncer("La délégation repart conquise" + (logee ? ", et bien logée à l'hôtel" : "") + " : prime de " + Texte.Nombre(prime) + ".");
+                Annoncer("La délégation repart conquise" + (logee ? ", et bien logée à l'hôtel" : "") + " : prime de " + Texte.Euros(prime) + ".");
             }
             else Annoncer("La délégation repart déçue : pas de prime cette fois.");
         }
@@ -349,7 +349,7 @@ namespace ProjectRoquesAndBuiBui
                 o.Etat = EtatObjectif.Reussi;
                 argent += o.Prime;
                 horsBudget += o.Prime;
-                Annoncer("Objectif atteint : " + o.Description + ". Prime de " + Texte.Nombre(o.Prime) + ".");
+                Annoncer("Objectif atteint : " + o.Description + ". Prime de " + Texte.Euros(o.Prime) + ".");
             }
             else if (numeroTour >= o.TourLimite)
             {
@@ -443,7 +443,7 @@ namespace ProjectRoquesAndBuiBui
             if (!TrouverLEmplacement(a, suivant)) return "Pas la place de s'agrandir : « " + suivant.NomAffiche + " » occupe " + suivant.Taille + " × " + suivant.Taille + " cases, libérez-en autour.";
             if (!EstDebloque(suivant)) return "« " + suivant.NomAffiche + " » se débloque à " + Texte.Nombre(suivant.PopulationRequise) + " habitants.";
             float cout = CoutAmelioration(a);
-            if (cout > argent) return "Pas assez d'argent : l'amélioration coûte " + Texte.Nombre(cout) + ".";
+            if (cout > argent) return "Pas assez d'argent : l'amélioration coûte " + Texte.Euros(cout) + ".";
             return null;
         }
 

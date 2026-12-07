@@ -178,7 +178,7 @@ namespace ProjectRoquesAndBuiBui
         /// </summary>
         public string RaisonDuRefus(Amenagement a)
         {
-            if (a.Prix > argent) return "Pas assez d'argent : « " + a.NomAffiche + " » coûte " + Texte.Nombre(a.Prix) + ".";
+            if (a.Prix > argent) return "Pas assez d'argent : « " + a.NomAffiche + " » coûte " + Texte.Euros(a.Prix) + ".";
             if (!EstDebloque(a)) return "« " + a.NomAffiche + " » se débloque à " + Texte.Nombre(a.PopulationRequise) + " habitants.";
             if (!map.VerifierPlace(a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
             if (a is BatimentAdministratif && NombreDeMairies > 0) return "La ville a déjà sa mairie : une seule suffit.";

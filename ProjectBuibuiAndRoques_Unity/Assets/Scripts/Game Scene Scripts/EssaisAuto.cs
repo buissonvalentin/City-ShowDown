@@ -458,6 +458,8 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("Chevauchements : sur " + rapport.secondesDeRoulage.ToString("0") + " s de véhicule en mouvement, " + rapport.secondesEmpilees.ToString("0.0") + " s dans un autre véhicule ("
             + (100f * rapport.secondesEmpilees / roulage).ToString("0.00") + " %), " + rapport.secondesDansUneGaree.ToString("0.0") + " s dans une voiture garée (" + (100f * rapport.secondesDansUneGaree / roulage).ToString("0.00") + " %)");
         sb.AppendLine("Voitures garées le long des rues à la fois, au plus : " + rapport.maxGarees);
+        sb.AppendLine("Piétons et véhicules : sur " + rapport.secondesDeMarche.ToString("0") + " s de marche, " + rapport.secondesDePietonDansUnVehicule.ToString("0.0") + " s dans la carrosserie d'un véhicule ("
+            + (100f * rapport.secondesDePietonDansUnVehicule / Mathf.Max(1f, rapport.secondesDeMarche)).ToString("0.000") + " %) ; " + rapport.pietonsQuiOntAttendu + " attentes au bord de la chaussée, dont " + rapport.pietonsPasses + " à bout de patience");
         int rues = 0, saturees = 0, chargees = 0, vides = 0;
         foreach (Amenagement a in ville.Amenagements)
         {

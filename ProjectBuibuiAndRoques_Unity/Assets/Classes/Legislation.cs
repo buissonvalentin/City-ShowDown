@@ -49,9 +49,9 @@ namespace ProjectRoquesAndBuiBui
         {
             CultureInfo fr = CultureInfo.GetCultureInfo("fr-FR");
             List<string> morceaux = new List<string>();
-            morceaux.Add("Prix " + prixLoi.ToString("N0", fr));
+            morceaux.Add("Prix " + prixLoi.ToString("N0", fr) + " €");
             if (coutMensuel != 0)
-                morceaux.Add("Coût mensuel " + coutMensuel.ToString("N0", fr));
+                morceaux.Add("Coût mensuel " + coutMensuel.ToString("N0", fr) + " €");
             string effets = "";
             if (positive != null) effets += positive.Decrire(true);
             if (negative != null) effets += (effets == "" ? "" : ", ") + negative.Decrire(false);

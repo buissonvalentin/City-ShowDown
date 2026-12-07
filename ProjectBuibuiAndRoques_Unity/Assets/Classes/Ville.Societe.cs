@@ -158,7 +158,7 @@ namespace ProjectRoquesAndBuiBui
             argent -= cout;
             evenement = null;
             prochainEvenement = numeroTour + 9 + Hasard(numeroTour, 8);
-            Annoncer("Accord trouvé : la grève est levée contre " + Texte.Nombre(cout) + ". Les piquets rentrent, les entreprises paient de nouveau.");
+            Annoncer("Accord trouvé : la grève est levée contre " + Texte.Euros(cout) + ". Les piquets rentrent, les entreprises paient de nouveau.");
             return true;
         }
 

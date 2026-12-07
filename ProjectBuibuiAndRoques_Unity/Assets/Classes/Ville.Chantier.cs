@@ -35,7 +35,7 @@ namespace ProjectRoquesAndBuiBui
                 a.Rotation = rotation;
                 if (!map.PlaceLibreEnIgnorant(a, a)) return SurLEau(a) ? "On ne construit pas sur l'eau : seule une route peut la franchir." : "Emplacement occupé ou hors de la carte.";
                 if (!map.SeraitRelie(a)) return "Un bâtiment déplacé doit rester relié : une route qui mène à la sortie doit passer devant " + (a.Entrees.Length > 1 ? "chacune de ses entrées." : "son entrée.");
-                if (CoutDeDeplacement(a) > argent) return "Pas assez d'argent : déplacer « " + a.NomAffiche + " » coûte " + Texte.Nombre(CoutDeDeplacement(a)) + ".";
+                if (CoutDeDeplacement(a) > argent) return "Pas assez d'argent : déplacer « " + a.NomAffiche + " » coûte " + Texte.Euros(CoutDeDeplacement(a)) + ".";
                 return null;
             }
             finally

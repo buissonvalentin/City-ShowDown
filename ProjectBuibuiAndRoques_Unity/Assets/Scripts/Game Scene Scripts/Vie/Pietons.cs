@@ -31,6 +31,8 @@ public class RapportEssai
     public int maxVoitures, trajetsEnVoiture, deblocages, maxGarees;
     /// <summary>Secondes de véhicule passées à rouler, à chevaucher un autre véhicule en mouvement, à chevaucher une voiture garée.</summary>
     public float secondesDeRoulage, secondesEmpilees, secondesDansUneGaree;
+    public float secondesDeMarche, secondesDePietonDansUnVehicule;
+    public int pietonsQuiOntAttendu, pietonsPasses;
     /// <summary>Phase 2 : pointages du matin (personnes suivies, retards, employeurs pénalisés) et sorties du soir.</summary>
     public int pointages, retards, employeursPenalises, matins, sortiesDuSoir, sortiesDuSoirEnVoiture, livraisonsDuSoir;
     /// <summary>Déplacements faits sans trajet visible, par cause : l'objectif est qu'il n'y en ait aucun.</summary>
@@ -90,6 +92,8 @@ public class Pietons : MonoBehaviour
     const float TrottoirDAvenue = 4.88f;
     const float Hauteur = 0.22f;
     const float Taille = 1.0f;
+    /// <summary>Secondes qu'un piéton accorde à un véhicule avant de passer quand même.</summary>
+    const float PatienceDevantUnVehicule = 4f;
 
     enum Etat { ALaMaison, VersLeTravail, AuTravail, VersLaMaison, VersLaPromenade, EnPromenade, RetourDePromenade, VersLeRassemblement, AuRassemblement, EnVoitureVersLeTravail, EnVoitureVersLaMaison, VersSaVoiture, EnVoitureVersLaSortie }
     enum Refus { Aucun, Loin, Plein, Impossible }
@@ -121,6 +125,11 @@ public class Pietons : MonoBehaviour
         public Amenagement de, vers;      // d'où elle vient et où elle va quand elle marche
         public string trace;              // dernier traitement reçu (essais automatiques)
         public float surPlaceDepuis;      // secondes passées sans avancer pendant une marche
+        public float patience;            // secondes passées à laisser passer un véhicule
+        public Vector3 glisse;            // sens dans lequel elle longe le véhicule qui lui barre le pas
+        public float glisseEncore;        // secondes pendant lesquelles elle garde ce sens
+        public float dansUnVehicule;      // contrôle : secondes passées dans la carrosserie d'un véhicule
+        public bool signaleeDansUnVehicule;
         public int bordDArrivee;          // rang, dans son trajet, du point où elle quitte la rue pour entrer
         public float dureeDeMarche, immobile, incoherence;   // suivi des essais automatiques
         public Vector3 dernierePosition;
@@ -677,6 +686,9 @@ public class Pietons : MonoBehaviour
         p.dureeDeMarche = 0f;
         p.immobile = 0f;
         p.signalee = false;
+        p.signaleeDansUnVehicule = false;
+        p.patience = 0f;
+        p.glisse = Vector3.zero;
     }
 
     static bool EstUnParc(Amenagement a)
@@ -791,6 +803,9 @@ public class Pietons : MonoBehaviour
         p.dureeDeMarche = 0f;
         p.immobile = 0f;
         p.signalee = false;
+        p.signaleeDansUnVehicule = false;
+        p.patience = 0f;
+        p.glisse = Vector3.zero;
         if (Rapport != null) Rapport.trajets++;
 
         p.points = Trajet(ville, chemin, de, depart, vers, arrivee, p.ecart, out p.bordDArrivee);
@@ -967,6 +982,25 @@ public class Pietons : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Vrai si ce point est sur le trottoir : la bande qui longe un bord de case sans rue de l'autre côté, ou le coin
+    /// d'un carrefour. Là, aucun véhicule ne gêne le passage.
+    /// </summary>
+    static bool SurLeTrottoir(Vector3 point)
+    {
+        Ville ville = GameManager.VilleActive;
+        if (ville == null) return false;
+        Vector2Int c = Placement.Case(point);
+        Vector3 centre = Centre(c);
+        float dx = point.x - centre.x, dz = point.z - centre.z;
+        const float bord = Placement.TailleCase / 2f - 0.45f;
+        bool auBordX = Mathf.Abs(dx) > bord, auBordZ = Mathf.Abs(dz) > bord;
+        if (auBordX && auBordZ) return true;
+        if (auBordX) return !Reseau.EstRoute(ville.Map, c.x + (dx > 0f ? 1 : -1), c.y);
+        if (auBordZ) return !Reseau.EstRoute(ville.Map, c.x, c.y + (dz > 0f ? 1 : -1));
+        return false;
+    }
+
     /// <summary>Un pas vers un point, avec le balancement de la marche. Vrai quand le point est atteint.</summary>
     bool Avancer(Personne p, Vector3 point, float dt)
     {
@@ -975,7 +1009,44 @@ public class Pietons : MonoBehaviour
         float allure = evenement == TypeEvenement.Incendie ? 1.8f : p.etat == Etat.VersLeRassemblement ? 1.6f : 1f;
         float pas = p.vitesse * allure * dt;
         bool atteint = distance <= pas;
-        p.t.position = atteint ? point : p.t.position + versPoint / distance * pas;
+        Vector3 suivant = atteint ? point : p.t.position + versPoint / distance * pas;
+
+        // Les véhicules : on laisse passer celui qui arrive, on contourne celui qui est arrêté ou garé.
+        if (p.glisseEncore > 0f) { p.glisseEncore -= dt; if (p.glisseEncore <= 0f) p.glisse = Vector3.zero; }
+        if (Circulation.Instance != null && pas > 0f && distance > 0.001f && !p.surPlace)
+        {
+            Vector3 lelong, autre;
+            bool trottoir = SurLeTrottoir(suivant);
+            Circulation.Pas quoi = Circulation.Instance.PasDuPieton(p.t.position, suivant, point, trottoir, out lelong);
+            if (quoi == Circulation.Pas.Contourner)
+            {
+                // Elle garde le sens déjà pris, pour ne pas hésiter entre deux voitures.
+                if (p.glisse != Vector3.zero && Mathf.Abs(Vector3.Dot(lelong, p.glisse)) > 0.7f) lelong = p.glisse;
+                p.glisse = lelong;
+                p.glisseEncore = 0.6f;
+                Vector3 deCote = p.t.position + lelong * pas;
+                Vector2Int caseDeCote = Placement.Case(deCote);
+                if (GameManager.VilleActive != null && Reseau.EstRoute(GameManager.VilleActive.Map, caseDeCote.x, caseDeCote.y)
+                    && Circulation.Instance.PasDuPieton(p.t.position, deCote, point, false, out autre) == Circulation.Pas.Libre)
+                {
+                    suivant = deCote;
+                    versPoint = lelong;
+                    atteint = false;
+                    quoi = Circulation.Pas.Libre;
+                }
+                else quoi = Circulation.Pas.Attendre;
+            }
+            if (quoi == Circulation.Pas.Attendre && p.patience < PatienceDevantUnVehicule)
+            {
+                if (p.patience == 0f && Rapport != null) Rapport.pietonsQuiOntAttendu++;
+                p.patience += Mathf.Min(dt, 0.5f);
+                if (p.patience >= PatienceDevantUnVehicule && Rapport != null) Rapport.pietonsPasses++;
+                Poser(p, 0f, 0f, 0f, 0f);
+                return false;
+            }
+            if (quoi == Circulation.Pas.Libre) p.patience = 0f;
+        }
+        p.t.position = suivant;
         if (distance > 0.05f)
             p.t.rotation = Quaternion.RotateTowards(p.t.rotation, Quaternion.LookRotation(Horizontal(versPoint)), 420f * dt);
 
@@ -1304,6 +1375,21 @@ public class Pietons : MonoBehaviour
                 bool dansLaCarte = c.x >= 0 && c.y >= 0 && c.x < ville.Map.Taille && c.y < ville.Map.Taille;
                 Amenagement sous = dansLaCarte ? ville.Map.Carte[c.y, c.x] : null;
 
+                if (!p.surPlace && Circulation.Instance != null)
+                {
+                    // En marche : jamais dans la carrosserie d'un véhicule, qu'il roule ou qu'il soit garé.
+                    r.secondesDeMarche += dt;
+                    string detail;
+                    int vehicule = Circulation.Instance.VehiculeSur(pos, out detail);
+                    p.dansUnVehicule = vehicule != 0 ? p.dansUnVehicule + Mathf.Min(dt, 0.5f) : 0f;
+                    if (vehicule != 0) r.secondesDePietonDansUnVehicule += dt;
+                    if (p.dansUnVehicule > 0.3f && !p.signaleeDansUnVehicule)
+                    {
+                        p.signaleeDansUnVehicule = true;
+                        r.Noter(vehicule == 2 ? "piéton qui traverse une voiture garée" : "piéton qui traverse un véhicule en route", Ou(p) + ", point " + p.prochain + "/" + p.points.Count + ", " + detail
+                            + ", patience " + p.patience.ToString("0.0") + ", glisse " + p.glisse + ", pas de " + (pos - p.dernierePosition).magnitude.ToString("0.00") + ", vers " + (p.prochain < p.points.Count ? (p.points[p.prochain] - pos).ToString() : "-"));
+                    }
+                }
                 if (!p.surPlace)
                 {
                     // En marche : elle doit avancer, rester sur la rue ou sur les parcelles de départ et d'arrivée, et finir par arriver.

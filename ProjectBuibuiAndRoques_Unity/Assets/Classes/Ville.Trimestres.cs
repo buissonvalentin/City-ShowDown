@@ -206,8 +206,8 @@ namespace ProjectRoquesAndBuiBui
             BilanDeTrimestre b = new BilanDeTrimestre { Numero = bilans.Count + 1, Tour = numeroTour };
             if (bonheur < Equilibrage.BonheurFlorissant)
                 b.Reproches.Add("bonheur à " + Texte.Pourcent(bonheur) + " (il en faut " + Equilibrage.BonheurFlorissant + " %)");
-            if (argent < 0f) b.Reproches.Add("caisse dans le rouge (" + Texte.Nombre(argent) + ")");
-            else if (revenu < 0f) b.Reproches.Add("budget en déficit (" + Texte.Nombre(revenu) + " par mois)");
+            if (argent < 0f) b.Reproches.Add("caisse dans le rouge (" + Texte.Euros(argent) + ")");
+            else if (revenu < 0f) b.Reproches.Add("budget en déficit (" + Texte.Euros(revenu) + " par mois)");
             if (population <= populationAuDernierBilan)
                 b.Reproches.Add(populationAuDernierBilan > 0
                     ? "population en recul (" + Texte.Nombre(population) + " habitants contre " + Texte.Nombre(populationAuDernierBilan) + " au dernier bilan)"
@@ -245,15 +245,15 @@ namespace ProjectRoquesAndBuiBui
             new Decret
             {
                 Type = TypeDecret.EmpruntDUrgence, Nom = "Emprunt d'urgence",
-                Effet = "+" + Texte.Nombre(Equilibrage.MontantDeLEmprunt) + " en caisse tout de suite.",
-                Contrepartie = "Remboursé " + Texte.Nombre(Equilibrage.RemboursementMensuel) + " par mois jusqu'à " + Texte.Nombre(Equilibrage.MontantDeLEmprunt * Equilibrage.CoutDeLEmprunt)
+                Effet = "+" + Texte.Euros(Equilibrage.MontantDeLEmprunt) + " en caisse tout de suite.",
+                Contrepartie = "Remboursé " + Texte.Euros(Equilibrage.RemboursementMensuel) + " par mois jusqu'à " + Texte.Euros(Equilibrage.MontantDeLEmprunt * Equilibrage.CoutDeLEmprunt)
                     + " ; ce qui reste dû à la fin du mandat est retenu sur la caisse.",
             },
             new Decret
             {
                 Type = TypeDecret.Ravitaillement, Nom = "Ravitaillement d'urgence",
                 Effet = "Eau, nourriture et électricité couvertes à 100 % pendant " + Equilibrage.MoisDeRavitaillement + " mois.",
-                Contrepartie = "Facture de " + Texte.Nombre(Equilibrage.CoutDuRavitaillement) + ", payée tout de suite.",
+                Contrepartie = "Facture de " + Texte.Euros(Equilibrage.CoutDuRavitaillement) + ", payée tout de suite.",
             },
             new Decret
             {
@@ -276,12 +276,12 @@ namespace ProjectRoquesAndBuiBui
                 case TypeDecret.EmpruntDUrgence:
                     argent += Equilibrage.MontantDeLEmprunt;
                     detteDUrgence += Equilibrage.MontantDeLEmprunt * Equilibrage.CoutDeLEmprunt;
-                    Annoncer("Décret — emprunt d'urgence : +" + Texte.Nombre(Equilibrage.MontantDeLEmprunt) + " en caisse, à rembourser " + Texte.Nombre(Equilibrage.RemboursementMensuel) + " par mois.");
+                    Annoncer("Décret — emprunt d'urgence : +" + Texte.Euros(Equilibrage.MontantDeLEmprunt) + " en caisse, à rembourser " + Texte.Euros(Equilibrage.RemboursementMensuel) + " par mois.");
                     break;
                 case TypeDecret.Ravitaillement:
                     argent -= Equilibrage.CoutDuRavitaillement;
                     moisDeRavitaillement = Equilibrage.MoisDeRavitaillement;
-                    Annoncer("Décret — ravitaillement d'urgence : eau, nourriture et électricité sont assurées pendant " + Equilibrage.MoisDeRavitaillement + " mois, contre " + Texte.Nombre(Equilibrage.CoutDuRavitaillement) + ".");
+                    Annoncer("Décret — ravitaillement d'urgence : eau, nourriture et électricité sont assurées pendant " + Equilibrage.MoisDeRavitaillement + " mois, contre " + Texte.Euros(Equilibrage.CoutDuRavitaillement) + ".");
                     break;
                 default:
                     moisDeTreve = Equilibrage.MoisDeTreve;
@@ -324,7 +324,7 @@ namespace ProjectRoquesAndBuiBui
                 case TypeCarte.FiletBudgetaire:
                     c.Nom = "Filet budgétaire"; c.Effet = "L'UE absorbe les déficits : un mois dans le rouge est ramené à zéro."; break;
                 case TypeCarte.FondsDeCohesion:
-                    c.Nom = "Fonds de cohésion"; c.Effet = "L'UE verse " + Texte.Nombre(Equilibrage.VersementFondsDeCohesion) + " par mois."; break;
+                    c.Nom = "Fonds de cohésion"; c.Effet = "L'UE verse " + Texte.Euros(Equilibrage.VersementFondsDeCohesion) + " par mois."; break;
                 case TypeCarte.RessourcesGaranties:
                     c.Nom = "Ressources garanties"; c.Effet = "Eau, nourriture et électricité sont fournies : plus aucune pénurie."; break;
                 case TypeCarte.PlanMobilite:
@@ -359,13 +359,15 @@ namespace ProjectRoquesAndBuiBui
                     if (culture < 60f) { c.Urgence = (60f - culture) / 60f; c.Pourquoi = "culture à " + Texte.Pourcent(culture); }
                     break;
                 case TypeCarte.FiletBudgetaire:
-                    if (revenu < 0f) { c.Urgence = 1f + Math.Min(1f, -revenu / 500000f); c.Pourquoi = "budget en déficit de " + Texte.Nombre(-revenu) + " par mois"; }
+                    if (revenu < 0f) { c.Urgence = 1f + Math.Min(1f, -revenu / 500000f); c.Pourquoi = "budget en déficit de " + Texte.Euros(-revenu) + " par mois"; }
                     break;
                 case TypeCarte.FondsDeCohesion:
-                    if (argent < 0f || (argent < Equilibrage.CaissePourLeFondsDeCohesion && revenu < Equilibrage.RevenuPourLeFondsDeCohesion))
+                    // Jamais à un mandat florissant (sauf caisse dans le rouge) : l'aide va aux villes en difficulté.
+                    bool florissant = bilans.Count > 0 && bilans[bilans.Count - 1].Tampon == TamponDeTrimestre.Florissant;
+                    if (argent < 0f || (!florissant && argent < Equilibrage.CaissePourLeFondsDeCohesion && revenu < Equilibrage.RevenuPourLeFondsDeCohesion))
                     {
                         c.Urgence = 0.6f + (argent < 0f ? 0.6f : 0f);
-                        c.Pourquoi = "caisse à " + Texte.Nombre(argent) + ", budget de " + Texte.NombreSigne(revenu) + " par mois";
+                        c.Pourquoi = "caisse à " + Texte.Euros(argent) + ", budget de " + Texte.EurosSigne(revenu) + " par mois";
                     }
                     break;
                 case TypeCarte.RessourcesGaranties:

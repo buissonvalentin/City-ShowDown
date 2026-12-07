@@ -252,7 +252,7 @@ namespace ProjectRoquesAndBuiBui
                 case TypeJalon.Gare: return "Premier à ouvrir une gare routière";
                 case TypeJalon.Hopital: return "Premier à ouvrir un hôpital";
                 case TypeJalon.TroisDefis: return "Premier à remporter trois défis";
-                default: return "Premier à dégager " + Texte.Nombre(Equilibrage.ExcedentDuJalon) + " par mois";
+                default: return "Premier à dégager " + Texte.Euros(Equilibrage.ExcedentDuJalon) + " par mois";
             }
         }
 

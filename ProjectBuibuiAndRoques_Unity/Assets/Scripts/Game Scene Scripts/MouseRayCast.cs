@@ -562,7 +562,7 @@ public class MouseRayCast : MonoBehaviour {
         if (!ville.Deplacer(a, x, y, orientation)) return false;
         Placement.Poser(lien.gameObject, a);
         if (Pietons.Instance != null) Pietons.Instance.BatimentDeplace(a, Placement.CentreEmprise(a, 0f) - avant);
-        gameManager.Notifier("« " + a.NomAffiche + " » déplacé pour " + Texte.Nombre(cout) + " : habitants, employés et stock ont suivi.");
+        gameManager.Notifier("« " + a.NomAffiche + " » déplacé pour " + Texte.Euros(cout) + " : habitants, employés et stock ont suivi.");
         Annuler();
         selection = lien;
         if (menu != null) menu.AfficheInfoAmenagement(lien.transform);
@@ -608,7 +608,7 @@ public class MouseRayCast : MonoBehaviour {
         {
             if (devis.Bloquees.Count > 0) gameManager.Notifier("Un bâtiment est sur le tracé.");
             else if (devis.Verrouille) gameManager.Notifier("« " + nomVoie + " » se débloque à " + Texte.Nombre(Catalogue.Creer(nomVoie).PopulationRequise) + " habitants.");
-            else if (!devis.Finance) gameManager.Notifier("Pas assez d'argent pour ce tracé (" + Texte.Nombre(devis.Cout) + ").");
+            else if (!devis.Finance) gameManager.Notifier("Pas assez d'argent pour ce tracé (" + Texte.Euros(devis.Cout) + ").");
             else if (devis.Constructible)
             {
                 List<Amenagement> retirees = new List<Amenagement>();
@@ -736,7 +736,7 @@ public class MouseRayCast : MonoBehaviour {
     {
         float reprise = ville.Demolir(a);
         Destroy(go);
-        if (reprise > 0f && !(a is Route)) gameManager.Notifier("« " + a.NomAffiche + " » démoli : " + Texte.Nombre(reprise) + " récupérés.");
+        if (reprise > 0f && !(a is Route)) gameManager.Notifier("« " + a.NomAffiche + " » démoli : " + Texte.Euros(reprise) + " récupérés.");
         dernierePose.Remove(a);
     }
 
@@ -776,7 +776,7 @@ public class MouseRayCast : MonoBehaviour {
         }
         dernierePose.Clear();
         if (selection != null && !ville.Amenagements.Contains(selection.Amenagement)) Deselectionner();
-        gameManager.Notifier("Pose annulée : " + Texte.Nombre(rendu) + " rendus.");
+        gameManager.Notifier("Pose annulée : " + Texte.Euros(rendu) + " rendus.");
     }
 
     #endregion
@@ -942,8 +942,8 @@ public class MouseRayCast : MonoBehaviour {
             if (route.EstSortie || route.Nom != "Route") return;
             DevisRoute devisCase = Reseau.Evaluer(ville, new List<Vector2Int> { new Vector2Int(route.PosX, route.PosY) }, "Avenue");
             InfoAmelioration = devisCase.Verrouille ? "Avenue : pas encore débloquée"
-                : !devisCase.Finance ? "Avenue : " + Texte.Nombre(devisCase.Cout) + ", trop cher"
-                : "Avenue  ·  " + Texte.Nombre(devisCase.Cout);
+                : !devisCase.Finance ? "Avenue : " + Texte.Euros(devisCase.Cout) + ", trop cher"
+                : "Avenue  ·  " + Texte.Euros(devisCase.Cout);
             if (clic && devisCase.Constructible && PeutAgir())
             {
                 BuildingInventory inventaire = FindObjectOfType<BuildingInventory>();
@@ -956,7 +956,7 @@ public class MouseRayCast : MonoBehaviour {
         Amenagement suivant = ville.AmeliorationPossible(a);
         if (suivant == null) return;
         string refus = ville.RaisonDuRefusDAmelioration(a);
-        InfoAmelioration = refus ?? suivant.NomAffiche + "  ·  " + Texte.Nombre(ville.CoutAmelioration(a));
+        InfoAmelioration = refus ?? suivant.NomAffiche + "  ·  " + Texte.Euros(ville.CoutAmelioration(a));
         if (clic && refus == null && PeutAgir())
         {
             AmenagementPrefab nouveau = AmeliorerBatiment(vise);
