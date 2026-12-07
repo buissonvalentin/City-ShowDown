@@ -312,6 +312,7 @@ public class EssaisAuto : MonoBehaviour
         // « -sansgroupes » coupe le regroupement des pièces de bâtiments, pour mesurer ce qu'il apporte.
         if (System.Array.IndexOf(arguments, "-sansgroupes") >= 0) PiecesGroupees.Actif = false;
         if (System.Array.IndexOf(arguments, "-sanslots") >= 0) Lots.Actif = false;
+        if (System.Array.IndexOf(arguments, "-sansscenes") >= 0) Scenes.Actif = false;
         bool duel = System.Array.IndexOf(arguments, "-duel") >= 0 && System.Array.IndexOf(arguments, "-duel") + 1 < arguments.Length;
         // « -mode sprint|austerite|marathon|bacasable » joue un autre mode ; « -mois N » borne la partie (le bac à sable n'a pas de chrono).
         ModeDeJeu mode = ModeDeJeu.ContreLaMontre;
@@ -353,6 +354,8 @@ public class EssaisAuto : MonoBehaviour
         };
         string prochaineCapture = null;
         float attente = 0f;
+        int capturesDeParc = 0;
+        float prochainParc = 0f;
 
         int imagesNormales = 0;
         float tempsNormal = 0f;
@@ -424,6 +427,18 @@ public class EssaisAuto : MonoBehaviour
                     attente = 0f;
                 }
             }
+            // Une voiture entre au parking d'un bâtiment, ou en sort : on va la voir (trois fois par partie au plus).
+            if (capturesDeParc < 3 && prochaineCapture == null && Circulation.Instance != null && Time.unscaledTime > prochainParc)
+            {
+                Transform manoeuvre = Circulation.Instance.UneManoeuvreAuParc();
+                if (manoeuvre != null)
+                {
+                    capturesDeParc++;
+                    prochainParc = Time.unscaledTime + 6f;
+                    Viser(manoeuvre.position + new Vector3(16f, 26f, -24f), manoeuvre.position);
+                    yield return Capturer("-parc-" + capturesDeParc);
+                }
+            }
             yield return null;
         }
 
@@ -460,6 +475,9 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("Voitures garées le long des rues à la fois, au plus : " + rapport.maxGarees);
         sb.AppendLine("Piétons et véhicules : sur " + rapport.secondesDeMarche.ToString("0") + " s de marche, " + rapport.secondesDePietonDansUnVehicule.ToString("0.0") + " s dans la carrosserie d'un véhicule ("
             + (100f * rapport.secondesDePietonDansUnVehicule / Mathf.Max(1f, rapport.secondesDeMarche)).ToString("0.000") + " %) ; " + rapport.pietonsQuiOntAttendu + " attentes au bord de la chaussée, dont " + rapport.pietonsPasses + " à bout de patience");
+        if (Scenes.Instance != null) sb.AppendLine("Scènes des bâtiments : " + Scenes.Instance.Bilan());
+        if (Circulation.Instance != null) sb.AppendLine("Parkings des bâtiments : " + Circulation.Instance.NombreDeParcs + " en service ; " + Circulation.Instance.EntreesAuParc + " voitures y sont entrées se garer, "
+            + Circulation.Instance.SortiesDuParc + " en sont ressorties ; " + Circulation.Instance.MaxAuParc + " garées à la fois au plus");
         int rues = 0, saturees = 0, chargees = 0, vides = 0;
         foreach (Amenagement a in ville.Amenagements)
         {

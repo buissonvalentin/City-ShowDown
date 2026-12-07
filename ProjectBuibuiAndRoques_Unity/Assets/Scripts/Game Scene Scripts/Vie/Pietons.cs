@@ -1272,6 +1272,32 @@ public class Pietons : MonoBehaviour
         }
     }
 
+    /// <summary>À l'intérieur d'un bâtiment, hors de vue et libre de son temps : chez elle, ou en sortie dans un lieu fermé.</summary>
+    static bool Dedans(Personne p)
+    {
+        return p.t == null && !p.partie && p.dans != null && (p.etat == Etat.ALaMaison || (p.etat == Etat.EnPromenade && p.pause > 0f));
+    }
+
+    /// <summary>Vrai tant que cette personne se trouve dans ce bâtiment, hors de vue (voir <see cref="Scenes"/>).</summary>
+    public bool EstDedans(Habitant h, Amenagement a)
+    {
+        Personne p;
+        return h != null && a != null && personnes.TryGetValue(h.Cle, out p) && p.dans == a && Dedans(p);
+    }
+
+    /// <summary>Les personnes qui se trouvent dans chaque bâtiment, hors de vue : ce sont elles que l'on verra dans sa cour ou sa piscine.</summary>
+    public void Interieurs(Dictionary<Amenagement, List<Habitant>> sortie)
+    {
+        foreach (List<Habitant> l in sortie.Values) l.Clear();
+        foreach (Personne p in liste)
+        {
+            if (!Dedans(p) || !Scenes.AUnPlan(p.dans)) continue;
+            List<Habitant> l;
+            if (!sortie.TryGetValue(p.dans, out l)) sortie[p.dans] = l = new List<Habitant>();
+            l.Add(p.h);
+        }
+    }
+
     /// <summary>Ce que les personnes suivies attendent en ce moment pour pouvoir partir, par motif.</summary>
     public void CompterLesAttentes(Dictionary<string, int> compte)
     {
@@ -1786,6 +1812,8 @@ public class Pietons : MonoBehaviour
     string EnCeMoment(Personne p)
     {
         string presse = evenement == TypeEvenement.Incendie && p.t != null && !p.surPlace ? " en pressant le pas : il y a le feu en ville" : "";
+        string enScene = Scenes.Instance != null ? Scenes.Instance.Occupation(p.h) : null;
+        if (enScene != null && p.dans != null) return (p.dans == p.h.Logement ? "chez elle, " : "à « " + p.dans.NomAffiche + " », ") + enScene;
         if (p.attend != null && p.t == null && p.dans != null) return "à « " + p.dans.NomAffiche + " », " + p.attend;
         switch (p.etat)
         {
@@ -1828,11 +1856,13 @@ public class Pietons : MonoBehaviour
             + "Moral de sa classe : <color=" + UiRuntime.Hex(teinte) + ">" + Texte.Pourcent(bonheur) + "</color>   ·   son quartier : " + (agrement >= 0 ? "+" : "") + agrement.ToString("0") + " (" + Fiche.NomAgrement(agrement) + ")";
         panneau.gameObject.SetActive(true);
 
-        bool visible = suivie.t != null;
+        // Dans la rue, ou en scène dans la cour ou la piscine d'un bâtiment.
+        Transform vue = suivie.t != null ? suivie.t : Scenes.Instance != null ? Scenes.Instance.Figure(h) : null;
+        bool visible = vue != null;
         repere.gameObject.SetActive(visible);
         if (visible)
         {
-            repere.position = suivie.t.position + Vector3.up * (4.4f + 0.3f * Mathf.Sin(Time.unscaledTime * 3f));
+            repere.position = vue.position + Vector3.up * (4.4f + 0.3f * Mathf.Sin(Time.unscaledTime * 3f));
             repere.rotation = Quaternion.Euler(45f, Time.unscaledTime * 90f, 45f);
         }
     }

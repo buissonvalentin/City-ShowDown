@@ -20,6 +20,8 @@ public class CapturesAuto : MonoBehaviour
     bool catalogue;
     bool portes;
     bool entrees;
+    bool plans;
+    bool scenes;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Demarrer()
@@ -34,6 +36,10 @@ public class CapturesAuto : MonoBehaviour
         c.catalogue = Array.IndexOf(args, "-catalogue") >= 0;
         c.portes = Array.IndexOf(args, "-portes") >= 0;
         c.entrees = Array.IndexOf(args, "-entrees") >= 0;
+        c.plans = Array.IndexOf(args, "-plans") >= 0;
+        if (c.plans) c.catalogue = true;
+        c.scenes = Array.IndexOf(args, "-scenes") >= 0;
+        if (c.scenes) c.catalogue = true;
     }
 
     IEnumerator Capturer(string nom)
@@ -1131,6 +1137,158 @@ public class CapturesAuto : MonoBehaviour
         File.WriteAllText(Path.Combine(dossier, "portes.txt"), liste.ToString());
     }
 
+    /// <summary>
+    /// Les scènes jouées à l'intérieur des parcelles (piscines, cours, stade), chacune vue d'ensemble puis de près.
+    /// Elles sont jouées par des figurants : le catalogue posé ici n'a ni rue ni habitant.
+    /// </summary>
+    IEnumerator ScenesDesBatiments(System.Collections.Generic.List<Amenagement> poses)
+    {
+        Scenes.Demonstration = true;
+        Ambiance.AllerA(0.42f);
+        InterfaceJeu.Instance.Racine.gameObject.SetActive(false);
+        yield return new WaitForSecondsRealtime(14f);
+        System.Text.StringBuilder liste = new System.Text.StringBuilder();
+        int numero = 0;
+        foreach (Amenagement a in poses)
+        {
+            Vector3 point;
+            if (Scenes.Instance == null || !Scenes.Instance.PointDInteret(a, out point)) continue;
+            numero++;
+            float t = a.Taille * 10f;
+            Vector3 centre = Placement.CentreEmprise(a, 0f);
+            Regarder(centre + new Vector3(-t * 0.25f, t * 0.75f + 12f, -t * 0.8f - 10f), centre);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capturer("scene-" + numero.ToString("00") + "-a");
+            Regarder(point + new Vector3(-9f, 22f, -24f), point);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capturer("scene-" + numero.ToString("00") + "-b");
+            Regarder(point + new Vector3(7f, 9f, -11f), point + Vector3.up);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capturer("scene-" + numero.ToString("00") + "-c");
+            liste.AppendLine("scene-" + numero.ToString("00") + " : " + a.Nom);
+        }
+        liste.AppendLine(Scenes.Instance != null ? Scenes.Instance.Bilan() : "pas de scènes");
+        File.WriteAllText(Path.Combine(dossier, "scenes.txt"), liste.ToString());
+    }
+
+    static readonly string[] chiffres = { "111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001001001001", "111101111101111", "111101111001111" };
+
+    static void Ecrire(Color32[] px, int cote, int x, int y, int valeur, Color32 couleur)
+    {
+        string texte = valeur.ToString();
+        foreach (char c in texte)
+        {
+            if (c == '-')
+            {
+                for (int i = 0; i < 6; i++) for (int j = 0; j < 2; j++) Point(px, cote, x + i, y + 4 + j, couleur);
+            }
+            else
+            {
+                string motif = chiffres[c - '0'];
+                for (int l = 0; l < 5; l++)
+                    for (int k = 0; k < 3; k++)
+                        if (motif[l * 3 + k] == '1')
+                            for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) Point(px, cote, x + k * 2 + i, y + (4 - l) * 2 + j, couleur);
+            }
+            x += 8;
+        }
+    }
+
+    static void Point(Color32[] px, int cote, int x, int y, Color32 couleur)
+    {
+        if (x >= 0 && y >= 0 && x < cote && y < cote) px[y * cote + x] = couleur;
+    }
+
+    /// <summary>
+    /// Plans de repérage : chaque bâtiment vu d'en haut, la façade de sa première entrée en bas, sous un quadrillage
+    /// gradué dans le repère des portes (décalage le long de la façade, profondeur depuis le bord de la parcelle).
+    /// Ils servent à relever où se trouvent un bassin, des places de parking, une cour. « pieces.txt » donne la
+    /// position, dans ce même repère, des pièces remarquables de chaque modèle.
+    /// </summary>
+    IEnumerator Plans(System.Collections.Generic.List<Amenagement> poses)
+    {
+        const int Cote = 1000;
+        InterfaceJeu.Instance.Racine.gameObject.SetActive(false);
+        yield return new WaitForSecondsRealtime(6f);
+        GameObject go = new GameObject("StudioPlans");
+        Camera cam = go.AddComponent<Camera>();
+        cam.enabled = false;
+        cam.orthographic = true;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.gray;
+        cam.cullingMask = ~(1 << 5);
+        RenderTexture cible = new RenderTexture(Cote, Cote, 24);
+        cam.targetTexture = cible;
+        Texture2D image = new Texture2D(Cote, Cote, TextureFormat.RGB24, false);
+        System.Text.StringBuilder pieces = new System.Text.StringBuilder();
+        string[] motsCles = { "Vehicle", "Water", "Bench", "Fountain", "Park", "Barrier", "Pool", "Gate", "Table", "Chair", "Goal", "Field", "Pump", "Car " };
+        int numero = 0;
+        foreach (Amenagement a in poses)
+        {
+            numero++;
+            float px, pz, ax, az;
+            a.PointDeLaPorte(0, out px, out pz, out ax, out az);
+            Vector3 axe = new Vector3(ax, 0f, az), droite = new Vector3(az, 0f, -ax);
+            Vector3 porte = new Vector3(px, 0f, pz);
+            float lateralPorte = a.LateralDeLaPorte(0);
+            float t = a.Taille * 10f;
+            Vector3 centre = Placement.CentreEmprise(a, 0f);
+            cam.orthographicSize = t * 0.55f;
+            cam.transform.position = centre + Vector3.up * 400f;
+            cam.transform.rotation = Quaternion.LookRotation(Vector3.down, axe);
+            cam.nearClipPlane = 1f;
+            cam.farClipPlane = 800f;
+            cam.Render();
+            RenderTexture avant = RenderTexture.active;
+            RenderTexture.active = cible;
+            image.ReadPixels(new Rect(0, 0, Cote, Cote), 0, 0);
+            RenderTexture.active = avant;
+            Color32[] px32 = image.GetPixels32();
+            float parUnite = Cote / (t * 1.1f);
+            int pas = t >= 80f ? 10 : 5;
+            // Lignes de décalage (verticales) et de profondeur (horizontales).
+            for (int u = -(int)(t / 2f); u <= (int)(t / 2f); u++)
+            {
+                if (u % pas != 0) continue;
+                int x = Mathf.RoundToInt(Cote / 2f + u * parUnite);
+                Color32 c = u == 0 ? new Color32(255, 0, 0, 255) : u % 10 == 0 ? new Color32(255, 255, 255, 255) : new Color32(40, 40, 40, 255);
+                for (int y = 0; y < Cote; y += (u % 10 == 0 ? 1 : 3)) Point(px32, Cote, x, y, c);
+                if (u % 10 == 0) Ecrire(px32, Cote, x + 3, 4, u, new Color32(255, 255, 0, 255));
+            }
+            for (int w = 0; w <= (int)t; w++)
+            {
+                if (w % pas != 0) continue;
+                int y = Mathf.RoundToInt(Cote / 2f + (w - t / 2f) * parUnite);
+                Color32 c = w == 0 ? new Color32(0, 80, 255, 255) : w % 10 == 0 ? new Color32(255, 255, 255, 255) : new Color32(40, 40, 40, 255);
+                for (int x = 0; x < Cote; x += (w % 10 == 0 ? 1 : 3)) Point(px32, Cote, x, y, c);
+                if (w % 10 == 0) Ecrire(px32, Cote, 4, y + 3, w, new Color32(255, 255, 0, 255));
+            }
+            image.SetPixels32(px32);
+            image.Apply();
+            string nom = "plan-" + numero.ToString("00");
+            File.WriteAllBytes(Path.Combine(dossier, nom + ".png"), image.EncodeToPNG());
+
+            pieces.AppendLine(nom + " : " + a.Nom + " (taille " + a.Taille + ", porte décalée de " + lateralPorte.ToString("0.0") + ")");
+            AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
+            if (lien != null)
+                foreach (Transform piece in lien.GetComponentsInChildren<Transform>(true))
+                {
+                    bool retenue = false;
+                    foreach (string mot in motsCles) if (piece.name.Contains(mot)) retenue = true;
+                    if (!retenue) continue;
+                    Renderer r = piece.GetComponentInChildren<Renderer>();
+                    Vector3 p = r != null ? r.bounds.center : piece.position;
+                    Vector3 e = p - porte;
+                    Vector3 nez = piece.forward;
+                    pieces.AppendLine("   " + piece.name + " : décalage " + (Vector3.Dot(e, droite) + lateralPorte).ToString("0.0") + ", profondeur " + Vector3.Dot(e, axe).ToString("0.0")
+                        + ", haut " + p.y.ToString("0.00") + (r != null ? ", taille " + r.bounds.size.x.ToString("0.0") + " x " + r.bounds.size.z.ToString("0.0") + " (h " + r.bounds.size.y.ToString("0.0") + ")" : "")
+                        + ", nez " + Vector3.Dot(nez, droite).ToString("0.0") + "/" + Vector3.Dot(nez, axe).ToString("0.0") + (piece.gameObject.activeInHierarchy ? "" : " (inactif)"));
+                }
+            yield return null;
+        }
+        File.WriteAllText(Path.Combine(dossier, "pieces.txt"), pieces.ToString());
+    }
+
     /// <summary>Pose un exemplaire de chaque bâtiment du catalogue, par rangées, et photographie le résultat.</summary>
     IEnumerator Catalogue3D()
     {
@@ -1175,6 +1333,8 @@ public class CapturesAuto : MonoBehaviour
         SavesManager.PopulateMap(v);
         yield return new WaitForSecondsRealtime(1f);
         File.WriteAllText(Path.Combine(dossier, "refus.txt"), refus.ToString());
+        if (plans) { yield return Plans(poses); yield break; }
+        if (scenes) { yield return ScenesDesBatiments(poses); yield break; }
 
         // Vue d'ensemble avec l'interface, puis vues rapprochées sans elle : quelques bâtiments voisins par image.
         Viser(new Vector3(230f, 420f, -120f), new Vector3(50f, 0f, 0f));

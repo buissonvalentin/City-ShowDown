@@ -60,6 +60,7 @@ public class GameManager : MonoBehaviour {
         hud = gameObject.AddComponent<InterfaceJeu>();
         gameObject.AddComponent<Circulation>();
         gameObject.AddComponent<Pietons>();
+        gameObject.AddComponent<Scenes>();
         gameObject.AddComponent<Ambiance>();
         gameObject.AddComponent<Relief3D>();
         gameObject.AddComponent<TraficDuDecor>();
