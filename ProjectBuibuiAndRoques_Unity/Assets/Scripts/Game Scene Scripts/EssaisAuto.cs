@@ -354,8 +354,9 @@ public class EssaisAuto : MonoBehaviour
         };
         string prochaineCapture = null;
         float attente = 0f;
-        int capturesDeParc = 0;
-        float prochainParc = 0f;
+        int capturesDeParc = 0, capturesDeMatch = 0;
+        float prochainParc = 0f, prochainMatch = 0f;
+        HashSet<string> parcsVus = new HashSet<string>(), parcsRevus = new HashSet<string>();
 
         int imagesNormales = 0;
         float tempsNormal = 0f;
@@ -428,15 +429,30 @@ public class EssaisAuto : MonoBehaviour
                 }
             }
             // Une voiture entre au parking d'un bâtiment, ou en sort : on va la voir (trois fois par partie au plus).
-            if (capturesDeParc < 3 && prochaineCapture == null && Circulation.Instance != null && Time.unscaledTime > prochainParc)
+            if (prochaineCapture == null && Circulation.Instance != null && Time.unscaledTime > prochainParc)
             {
-                Transform manoeuvre = Circulation.Instance.UneManoeuvreAuParc();
+                string nomDuParc;
+                Transform manoeuvre = Circulation.Instance.UneManoeuvreAuParc(parcsVus, out nomDuParc);
                 if (manoeuvre != null)
                 {
                     capturesDeParc++;
-                    prochainParc = Time.unscaledTime + 6f;
+                    // Un parking déjà photographié le sera encore une fois, pas plus : place aux autres.
+                    if (!parcsRevus.Add(nomDuParc)) parcsVus.Add(nomDuParc);
+                    prochainParc = Time.unscaledTime + 3f;
                     Viser(manoeuvre.position + new Vector3(16f, 26f, -24f), manoeuvre.position);
-                    yield return Capturer("-parc-" + capturesDeParc);
+                    yield return Capturer("-parc-" + capturesDeParc + "-" + nomDuParc.Replace(' ', '-').Replace("é", "e").Replace("à", "a"));
+                }
+            }
+            // Le match du stade : une vue du terrain pendant qu'on y joue.
+            if (capturesDeMatch < 2 && prochaineCapture == null && Scenes.Instance != null && Time.unscaledTime > prochainMatch)
+            {
+                Transform joueurDeFoot = Scenes.Instance.UnFigurant(Scenes.Role.Arbitre);
+                if (joueurDeFoot != null)
+                {
+                    capturesDeMatch++;
+                    prochainMatch = Time.unscaledTime + 2.5f;
+                    Viser(joueurDeFoot.position + new Vector3(30f, 46f, -44f), joueurDeFoot.position);
+                    yield return Capturer("-match-" + capturesDeMatch);
                 }
             }
             yield return null;
@@ -478,6 +494,8 @@ public class EssaisAuto : MonoBehaviour
         if (Scenes.Instance != null) sb.AppendLine("Scènes des bâtiments : " + Scenes.Instance.Bilan());
         if (Circulation.Instance != null) sb.AppendLine("Parkings des bâtiments : " + Circulation.Instance.NombreDeParcs + " en service ; " + Circulation.Instance.EntreesAuParc + " voitures y sont entrées se garer, "
             + Circulation.Instance.SortiesDuParc + " en sont ressorties ; " + Circulation.Instance.MaxAuParc + " garées à la fois au plus");
+        if (Circulation.Instance != null) sb.Append(Circulation.Instance.BilanDesParcs(ville));
+        foreach (string ligne in joueur.JournalDesParkings) sb.AppendLine("  pose : " + ligne);
         int rues = 0, saturees = 0, chargees = 0, vides = 0;
         foreach (Amenagement a in ville.Amenagements)
         {
@@ -551,6 +569,12 @@ public class EssaisAuto : MonoBehaviour
         sb.AppendLine("ANOMALIES (" + rapport.anomalies.Count + " sortes)");
         foreach (KeyValuePair<string, int> a in rapport.anomalies)
             sb.AppendLine("  " + a.Value + " × " + a.Key + "   [ex. : " + rapport.exemples[a.Key] + "]");
+        if (rapport.traversees.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("PIÉTONS VUS DANS UN VÉHICULE (les " + rapport.traversees.Count + " premiers)");
+            foreach (string t in rapport.traversees) sb.AppendLine("  " + t);
+        }
         if (erreurs.Count > 0)
         {
             sb.AppendLine();
@@ -655,8 +679,44 @@ public class JoueurAutomatique
             + ", impôts " + (impots >= 0 ? "+" : "") + impots + (riche ? ", caisse de 60 millions" : "") + " ; à essayer : " + string.Join(", ", aEssayer.ToArray());
     }
 
+    /// <summary>« -parkings » : la partie pose aussi les six bâtiments qui ont un parking, une rue devant chaque portail.</summary>
+    static readonly bool Parkings = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-parkings") >= 0;
+    readonly List<string> parkingsAPoser = new List<string> { "SuperMarché", "Centre 2C Minaire", "Centrale à Charbon", "Poor Dream", "Usine A Monsieur Cocktail", "Groupe Hama Stade" };
+    public readonly List<string> JournalDesParkings = new List<string>();
+
+    void PoserUnBatimentAParking()
+    {
+        string nom = parkingsAPoser[0];
+        parkingsAPoser.RemoveAt(0);
+        Amenagement modele = Catalogue.Creer(nom);
+        v.PopulationMax = Mathf.Max(v.PopulationMax, modele.PopulationRequise);
+        v.Argent += modele.Prix + 600000f;
+        // Une case libre de chaque côté : c'est là que passera la rue d'un portail latéral.
+        foreach (Rangee r in rangees) { r.CurseurHaut++; r.CurseurBas++; }
+        int avant = v.Amenagements.Count;
+        bool pose = Construire(nom);
+        foreach (Rangee r in rangees) { r.CurseurHaut++; r.CurseurBas++; }
+        if (!pose) { v.Argent -= modele.Prix + 600000f; JournalDesParkings.Add(nom + " : pas posé"); return; }
+        Amenagement a = null;
+        for (int i = v.Amenagements.Count - 1; i >= 0 && a == null; i--) if (v.Amenagements[i].Nom == nom) a = v.Amenagements[i];
+        Vector2Int entree, sortie;
+        if (a == null || !Circulation.CasesDesPortails(a, out entree, out sortie)) return;
+        string suite = "";
+        foreach (Vector2Int portail in new[] { entree, sortie })
+        {
+            if (Reseau.EstRoute(v.Map, portail.x, portail.y)) continue;
+            // Le portail donne sur le côté : une rue descend de là jusqu'à la rue de la façade.
+            Rangee rue = null;
+            foreach (Rangee r in rangees) if (rue == null || Mathf.Abs(r.Y - portail.y) < Mathf.Abs(rue.Y - portail.y)) rue = r;
+            bool trace = rue != null && Tracer(new Vector2Int(portail.x, rue.Y), portail);
+            suite += ", rue tracée vers le portail " + portail + (trace ? "" : " (refusée)");
+        }
+        JournalDesParkings.Add(nom + " : posé en (" + a.PosX + ", " + a.PosY + "), portails " + entree + " et " + sortie + suite);
+    }
+
     public void JouerUnMois()
     {
+        if (Parkings && parkingsAPoser.Count > 0 && v.NumeroTour >= 10 && v.NumeroTour % 4 == 2) PoserUnBatimentAParking();
         // Le mandat : une carte dès qu'elles sont proposées, un décret si le bilan le permet, et toutes les promesses.
         if (v.CartesProposees.Count > 0) v.RetenirLaCarte(v.CartesProposees[0].Type);
         if (v.DecretDisponible) v.Decreter(v.Argent < 1000000f ? TypeDecret.EmpruntDUrgence : TypeDecret.TreveSociale);

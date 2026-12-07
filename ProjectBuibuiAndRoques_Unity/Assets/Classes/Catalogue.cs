@@ -191,7 +191,7 @@ namespace ProjectRoquesAndBuiBui
             Porte("The Hempire S'Tête Bulle Ding ", 3.5f, 24f);
             Porte("Le Roques", 0f, 10.5f);
             Porte("Le Buisson", 0f, 10.5f);
-            Porte("Groupe Hama Stade", 0f, 78f);
+            Porte("Groupe Hama Stade", 0f, 73f);
             Porte("Chat Haut", 4f, 20f);
             Porte("Merry Chrismas", 7f, 12f);
             Porte("Caserne de pompiers", 3f, 3f);

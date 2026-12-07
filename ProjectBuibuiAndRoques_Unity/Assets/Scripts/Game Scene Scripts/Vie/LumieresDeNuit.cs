@@ -111,10 +111,14 @@ public class LumieresDeNuit : MonoBehaviour
         FenetresAllumees = n;
     }
 
+    // Ce qui n'a pas d'intérieur n'a pas de fenêtres : le rocher d'escalade, les parcs, la forêt, les éoliennes, les panneaux solaires.
+    static readonly HashSet<string> SansFenetres = new HashSet<string> { "Le Roques", "Le Buisson", "Petit parc", "Foret", "Parc Eolienne", "Ferme solaire" };
+
     Facade Equiper(AmenagementPrefab lien)
     {
         Facade f = new Facade();
         Bounds volume;
+        if (SansFenetres.Contains(lien.Amenagement.Nom)) return f;
         if (!Placement.Volume(lien.gameObject, out volume) || volume.size.y < 4f) return f;
         f.racine = new GameObject("Fenetres");
         f.racine.transform.SetParent(lien.transform, true);

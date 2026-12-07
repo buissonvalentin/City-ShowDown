@@ -42,8 +42,12 @@ public class RapportEssai
     /// <summary>Véhicules sans habitant à bord retirés avant d'arriver, par cause.</summary>
     public readonly Dictionary<string, int> vehiculesPerdus = new Dictionary<string, int>();
 
+    /// <summary>Chaque piéton vu dans un véhicule (les soixante premiers), pour comprendre d'où ils viennent.</summary>
+    public readonly List<string> traversees = new List<string>();
+
     public void Noter(string libelle, string exemple)
     {
+        if (libelle.StartsWith("piéton qui traverse") && traversees.Count < 60) traversees.Add(exemple);
         int n;
         anomalies.TryGetValue(libelle, out n);
         anomalies[libelle] = n + 1;
@@ -1051,7 +1055,8 @@ public class Pietons : MonoBehaviour
             {
                 Vector3 deCote = ici + lelong * l;
                 Vector2Int c = Placement.Case(deCote);
-                if (ville != null && Reseau.EstRoute(ville.Map, c.x, c.y)
+                // De côté, on reste dans la rue — ou sur la case où l'on est déjà (la cour d'un bâtiment, son parking).
+                if (ville != null && (Reseau.EstRoute(ville.Map, c.x, c.y) || c == Placement.Case(ici))
                     && Circulation.Instance.PasDuPieton(ici, deCote, point, SurLeTrottoir(deCote), out autre) == Circulation.Pas.Libre)
                 {
                     ici = deCote;
@@ -1494,7 +1499,8 @@ public class Pietons : MonoBehaviour
                     {
                         p.signaleeDansUnVehicule = true;
                         r.Noter(vehicule == 2 ? "piéton qui traverse une voiture garée" : "piéton qui traverse un véhicule en route", Ou(p) + ", point " + p.prochain + "/" + p.points.Count + ", " + detail
-                            + ", patience " + p.patience.ToString("0.0") + ", glisse " + p.glisse + ", pas de " + (pos - p.dernierePosition).magnitude.ToString("0.00") + ", vers " + (p.prochain < p.points.Count ? (p.points[p.prochain] - pos).ToString() : "-"));
+                            + ", patience " + p.patience.ToString("0.0") + ", glisse " + p.glisse + ", pas de " + (pos - p.dernierePosition).magnitude.ToString("0.00") + ", vers " + (p.prochain < p.points.Count ? (p.points[p.prochain] - pos).ToString() : "-")
+                            + ", de « " + (p.de != null ? p.de.Nom : "-") + " » à « " + (p.vers != null ? p.vers.Nom : "-") + " », départ " + (p.points.Count > 0 ? p.points[0].ToString("0") : "-") + ", âge " + p.age.ToString("0.0"));
                     }
                 }
                 if (!p.surPlace)

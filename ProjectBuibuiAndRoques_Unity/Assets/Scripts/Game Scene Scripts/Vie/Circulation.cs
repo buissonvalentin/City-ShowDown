@@ -553,6 +553,7 @@ public class Circulation : MonoBehaviour
                     if (v.place.parc != null)
                     {
                         EntreesAuParc++;
+                        CompterAuParc(v.place.parc, 0);
                         MaxAuParc = Mathf.Max(MaxAuParc, NombreAuParc);
                     }
                     if (Pietons.Instance != null && Pietons.Instance.Rapport != null)
@@ -926,6 +927,7 @@ public class Circulation : MonoBehaviour
             for (int i = 1; i < points.Count; i++) sortie.Add(points[i]);
             points = sortie;
             SortiesDuParc++;
+            CompterAuParc(duParc, 1);
         }
         else if (garee)
         {
@@ -1189,9 +1191,9 @@ public class Circulation : MonoBehaviour
         // Le supermarché : l'entrée des voitures est sur le côté gauche du bâtiment, pas sur la rue de la porte.
         { "SuperMarché", new PlanDeParc { entree = new Vector2(-25f, 27f), sortie = new Vector2(-25f, 23f),
             allee = new[] { new Vector2(-19f, 25f), new Vector2(-3f, 25f), new Vector2(-3f, 8.5f) }, places = Rangee(5.8f, 8.7f, 0f, 4.62f, 5) } },
-        // Le stade : le portail de droite, l'allée entre la rangée du bord et la rangée du milieu.
+        // Le stade : le portail de droite, l'allée, et la rangée du bord. (La rangée du milieu reste au décor : c'est par là que passent les spectateurs.)
         { "Groupe Hama Stade", new PlanDeParc { entree = new Vector2(22.1f, 0f), sortie = new Vector2(13.6f, 0f),
-            allee = new[] { new Vector2(17.8f, 9f), new Vector2(17.8f, 51f) }, places = Ensemble(Rangee(30f, 10.98f, 0f, 4.38f, 9), Rangee(5.4f, 19.74f, 0f, 4.38f, 6)) } },
+            allee = new[] { new Vector2(17.8f, 9f), new Vector2(17.8f, 51f) }, places = Rangee(30f, 10.98f, 0f, 4.38f, 9) } },
         { "Centre 2C Minaire", new PlanDeParc { entree = new Vector2(2.3f, 0f), sortie = new Vector2(-2.3f, 0f),
             allee = new[] { new Vector2(0f, 7f), new Vector2(0f, 19f) }, places = new[] { new Vector2(-9f, 14.3f), new Vector2(-9f, 17.6f), new Vector2(9f, 17.6f), new Vector2(9f, 10.9f) } } },
         { "Centrale à Charbon", new PlanDeParc { entree = new Vector2(-5f, 0f), sortie = new Vector2(-5f, 0f),
@@ -1225,6 +1227,54 @@ public class Circulation : MonoBehaviour
     /// <summary>Voitures garées dans les parkings des bâtiments en ce moment.</summary>
     public int NombreAuParc { get { int n = 0; foreach (Garee g in garees) if (g.parc != null) n++; return n; } }
 
+    // Par modèle de bâtiment : voitures entrées, voitures sorties.
+    readonly Dictionary<string, int[]> comptesDesParcs = new Dictionary<string, int[]>();
+
+    void CompterAuParc(Parc p, int quoi)
+    {
+        int[] c;
+        if (!comptesDesParcs.TryGetValue(p.lieu.Nom, out c)) comptesDesParcs[p.lieu.Nom] = c = new int[2];
+        c[quoi]++;
+    }
+
+    /// <summary>Pour les rapports d'essai : modèle par modèle, combien sont posés, combien ont leur parking en service, et ce qui y est passé.</summary>
+    public string BilanDesParcs(Ville ville)
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        foreach (string nom in plansDeParc.Keys)
+        {
+            int poses = 0, enService = 0, garees = 0;
+            foreach (Amenagement a in ville.Amenagements)
+            {
+                if (a.Nom != nom) continue;
+                poses++;
+                Parc p;
+                if (!parcs.TryGetValue(a, out p)) continue;
+                enService++;
+                foreach (Garee g in p.occupants) if (g != null && g != Condamnee && g.t != null) garees++;
+            }
+            int[] c;
+            if (!comptesDesParcs.TryGetValue(nom, out c)) c = new int[2];
+            sb.AppendLine("  " + nom + " : " + (poses == 0 ? "pas construit" : poses + " posé(s), " + enService + " parking(s) en service, " + c[0] + " entrées, " + c[1] + " sorties, " + garees + " garées à la fin"));
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Les cases de rue où donnent les portails du parking de ce bâtiment ; faux s'il n'a pas de parking.</summary>
+    public static bool CasesDesPortails(Amenagement a, out Vector2Int entree, out Vector2Int sortie)
+    {
+        entree = sortie = Vector2Int.zero;
+        PlanDeParc plan;
+        if (!plansDeParc.TryGetValue(a.Nom, out plan)) return false;
+        float px, pz, ax, az;
+        a.PointDeLaPorte(0, out px, out pz, out ax, out az);
+        Vector3 porte = new Vector3(px, 0f, pz), axe = new Vector3(ax, 0f, az), droite = new Vector3(az, 0f, -ax);
+        float lateralPorte = a.LateralDeLaPorte(0);
+        entree = Placement.Case(porte + droite * (plan.entree.x - lateralPorte) + axe * plan.entree.y + Dehors(a, plan.entree, axe, droite) * 5f);
+        sortie = Placement.Case(porte + droite * (plan.sortie.x - lateralPorte) + axe * plan.sortie.y + Dehors(a, plan.sortie, axe, droite) * 5f);
+        return true;
+    }
+
     /// <summary>Position d'une voiture garée dans le parking d'un bâtiment, pour aller la regarder (captures).</summary>
     public bool UneGareeAuParc(out Vector3 position)
     {
@@ -1234,10 +1284,17 @@ public class Circulation : MonoBehaviour
     }
 
     /// <summary>Une voiture en train d'entrer dans un parking ou d'en sortir, pour aller la regarder (captures).</summary>
-    public Transform UneManoeuvreAuParc()
+    public Transform UneManoeuvreAuParc(HashSet<string> dejaVus, out string nom)
     {
+        nom = null;
         foreach (Voiture v in voitures)
-            if ((v.sortDuParc != null && v.prochain < v.decalage) || (v.arrivee && v.place != null && v.place.parc != null && v.place.etape > 0)) return v.t;
+        {
+            // Dans l'allée, pas encore au portail : c'est là qu'on voit le mieux la manœuvre.
+            Parc p = v.sortDuParc != null && v.prochain > 1 && v.prochain < v.decalage - 1 ? v.sortDuParc : v.arrivee && v.place != null && v.place.parc != null && v.place.etape > 1 ? v.place.parc : null;
+            if (p == null || v.t == null || dejaVus.Contains(p.lieu.Nom)) continue;
+            nom = p.lieu.Nom;
+            return v.t;
+        }
         return null;
     }
 
@@ -1283,6 +1340,7 @@ public class Circulation : MonoBehaviour
             if (!plansDeParc.TryGetValue(a.Nom, out plan) || parcs.ContainsKey(a) || !a.EstConnecte) continue;
             AmenagementPrefab lien = AmenagementPrefab.Trouver(a);
             if (lien == null || AmenagementSpawner.EnChantier(lien.transform)) continue;
+            DegagerLeChemin(ville, a, lien.transform);
             float px, pz, ax, az;
             a.PointDeLaPorte(0, out px, out pz, out ax, out az);
             Vector3 porte = new Vector3(px, 0f, pz), axe = new Vector3(ax, 0f, az), droite = new Vector3(az, 0f, -ax);
@@ -1388,6 +1446,32 @@ public class Circulation : MonoBehaviour
             }
     }
 
+    readonly HashSet<Transform> degages = new HashSet<Transform>();
+
+    static bool EstUnVehiculeDeDecor(Transform enfant)
+    {
+        return enfant.name.Contains("Vehicle") || enfant.name.Contains("Static_Car") || enfant.name.Contains("Static_Muscle") || enfant.name.Contains("Static_Pick Up") || enfant.name.StartsWith("Voiture ");
+    }
+
+    /// <summary>Un véhicule de décor du modèle posé en travers du chemin qui mène à la porte : il s'efface, on ne marche pas au travers.</summary>
+    void DegagerLeChemin(Ville ville, Amenagement a, Transform modele)
+    {
+        if (!degages.Add(modele)) return;
+        int[] porte = ville.PorteSurLaRue(a);
+        if (porte == null) { degages.Remove(modele); return; }
+        Vector3 bord, dedans, fond;
+        bool tourne = Pietons.Seuil(a, new Vector2Int(porte[0], porte[1]), out bord, out dedans, out fond);
+        foreach (Transform enfant in modele)
+        {
+            if (!enfant.gameObject.activeSelf || !EstUnVehiculeDeDecor(enfant)) continue;
+            Renderer r = enfant.GetComponentInChildren<Renderer>();
+            Vector3 ici = r != null ? r.bounds.center : enfant.position;
+            if (!PresDuTroncon(ici, bord, dedans, 2.6f) && !(tourne && PresDuTroncon(ici, dedans, fond, 2.6f))) continue;
+            PiecesGroupees.Reserver(enfant);
+            enfant.gameObject.SetActive(false);
+        }
+    }
+
     /// <summary>Marque une place où l'on ne se gare pas : les piétons y passent.</summary>
     static readonly Garee Condamnee = new Garee();
 
@@ -1420,7 +1504,7 @@ public class Circulation : MonoBehaviour
     }
 
     /// <summary>Vrai si un piéton se tient juste devant le capot (il passe sur le trottoir devant le portail).</summary>
-    bool PietonDevant(Voiture v, float portee)
+    bool PietonDevant(Voiture v, float portee, float cote = 0.8f)
     {
         if (Pietons.Instance == null) return false;
         foreach (Vector3 pieton in Pietons.Instance.PositionsVisibles)
@@ -1428,7 +1512,8 @@ public class Circulation : MonoBehaviour
             Vector3 e = pieton - v.t.position;
             e.y = 0f;
             float devant = Vector3.Dot(e, v.t.forward);
-            if (devant > 0f && devant < v.demi + portee && Mathf.Abs(Vector3.Dot(e, v.t.right)) < v.large + 0.8f) return true;
+            // Devant le pare-chocs seulement : qui longe le flanc attend, lui, que la voiture ait dégagé (sinon chacun attend l'autre).
+            if (devant > v.demi - 0.3f && devant < v.demi + portee && Mathf.Abs(Vector3.Dot(e, v.t.right)) < v.large + cote) return true;
         }
         return false;
     }
@@ -1500,7 +1585,7 @@ public class Circulation : MonoBehaviour
             if (parcouru < p.abscisses[place] - 0.3f) avant.Add(p.allee[k]);
         }
         for (int k = avant.Count - 1; k >= 0; k--) chemin.Add(avant[k]);
-        Vector3 dedans = p.sortie - p.dehorsSortie * 1.5f;
+        Vector3 dedans = p.sortie - p.dehorsSortie * 2.9f;
         dedans.y = p.allee[0].y;
         chemin.Add(dedans);
         chemin.Add(p.sortie + p.dehorsSortie * 0.8f);
@@ -1538,7 +1623,7 @@ public class Circulation : MonoBehaviour
             Vector3 vers = cible - v.t.position;
             float reste = vers.magnitude;
             vers.y = 0f;
-            if (v.dansLeParc < 25f && PietonDevant(v, 1.2f)) return;
+            if (v.dansLeParc < 32f && PietonDevant(v, 1.2f)) return;
             if (vers.sqrMagnitude > 0.01f)
             {
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, Quaternion.LookRotation(vers), 260f * dt);
@@ -1638,6 +1723,8 @@ public class Circulation : MonoBehaviour
                 Quaternion cap = resteAFaire > 1.3f ? Quaternion.LookRotation(versLaPlace) : v.place.orientation;
                 v.t.rotation = Quaternion.RotateTowards(v.t.rotation, cap, 200f * dt);
                 Vector3 avant = v.t.position;
+                // Quelqu'un passe juste devant le capot : elle le laisse passer (six secondes au plus) avant de se ranger.
+                if (v.attenteAuParc < 6f && PietonDevant(v, 0.9f, 0.35f)) { v.attenteAuParc += dt; return; }
                 v.t.position = Vector3.MoveTowards(v.t.position, v.place.position, 4f * dt);
                 // Contrôle : pendant la manœuvre, elle avance dans le sens où elle regarde (pas de glissade de côté).
                 Vector3 fait = v.t.position - avant;
@@ -1720,7 +1807,7 @@ public class Circulation : MonoBehaviour
         if ((v.car != null || v.sortDuParc != null) && !v.engage && v.prochain == v.decalage - 1)
         {
             v.auPortail += dt;
-            if (v.auPortail < 8f && (!RueLibre(v, v.points[v.decalage]) || (v.sortDuParc != null && PietonDevant(v, 2.2f))))
+            if (v.auPortail < 8f && (!RueLibre(v, v.points[v.decalage]) || (v.sortDuParc != null && PietonDevant(v, 4.2f, 1.6f))))
             {
                 v.vitesseActuelle = 0f;
                 v.arret = 0f;
@@ -1736,7 +1823,7 @@ public class Circulation : MonoBehaviour
         bool auDepot = (v.car != null && (v.prochain < v.decalage || v.prochain >= v.retour)) || (v.sortDuParc != null && v.prochain < v.decalage);
         if (auDepot) cible = Mathf.Min(cible, 5f);
         // Dans le parking, on ne regarde pas la circulation de la rue : on roule au pas jusqu'au portail.
-        if (v.sortDuParc != null && v.prochain < v.decalage - 1) cible = v.prochain > 1 && v.age < 25f && PietonDevant(v, 1.2f) ? 0f : 5f;
+        if (v.sortDuParc != null && v.prochain < v.decalage - 1) cible = v.prochain > 1 && v.age < 45f && PietonDevant(v, 1.2f) ? 0f : 5f;
         // On freine plus fort qu'on n'accélère.
         v.vitesseActuelle = Mathf.MoveTowards(v.vitesseActuelle, cible, (cible < v.vitesseActuelle ? 60f : 22f) * dt);
 
@@ -1997,6 +2084,7 @@ public class Circulation : MonoBehaviour
         public float elan;      // longueur de chaussée qu'il va couvrir devant lui dans la seconde
         public bool gare;
         public bool pivote;     // long véhicule qui tourne sur place : il balaie tout un cercle
+        public float marge;     // long véhicule : son arrière chasse dans les virages, on s'en tient plus loin
         public object source;   // le véhicule, pour les rapports d'essai
     }
 
@@ -2030,7 +2118,7 @@ public class Circulation : MonoBehaviour
                 route.y = 0f;
                 pivote = v.demiTour || (route.sqrMagnitude > 0.25f && Vector3.Angle(v.t.forward, route) > 15f);
             }
-            Ranger(new Obstacle { position = v.t.position, avant = v.t.forward, demi = v.demi, large = v.large, elan = elan, gare = false, pivote = pivote, source = v });
+            Ranger(new Obstacle { position = v.t.position, avant = v.t.forward, demi = v.demi, large = v.large, elan = elan, gare = false, pivote = pivote, marge = v.demi > 3.5f && !v.arrivee && v.pause <= 0f && v.vitesseActuelle > 0.3f ? 0.7f : 0f, source = v });
         }
         if (garees.Count == nombreDeGares && Time.unscaledTime < prochainRangementDesGares) return;
         nombreDeGares = garees.Count;
@@ -2087,7 +2175,7 @@ public class Circulation : MonoBehaviour
                 if (dIci >= cercle) return Pas.Attendre;
             }
             // Sur le trottoir, les voitures rangées le long ne gênent pas ; seul compte le véhicule qui déborde dessus.
-            float rayon = surLeTrottoir ? 0.05f : RayonDuPieton;
+            float rayon = surLeTrottoir ? 0.05f : RayonDuPieton + o.marge;
             Vector3 droite = Droite(o.avant), ecart = la - o.position;
             float longueur = o.demi + rayon, largeur = o.large + rayon;
             float fl = Vector3.Dot(ecart, o.avant), sl = Vector3.Dot(ecart, droite);
