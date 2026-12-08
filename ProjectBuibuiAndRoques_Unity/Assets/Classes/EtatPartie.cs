@@ -45,6 +45,9 @@ namespace ProjectRoquesAndBuiBui
         public int Version = 2;
         public ModeDeJeu Mode;
         public int TempsRestant;
+        /// <summary>Temps de jeu écoulé (-1 dans une ancienne sauvegarde : on le déduit du nombre de mois).</summary>
+        public float TempsEcoule = -1f;
+        public float TempsDansLeMois;
         public int NumeroTour;
         public int QuotaPointBonus;
         public float Argent;
@@ -84,6 +87,8 @@ namespace ProjectRoquesAndBuiBui
             EtatPartie e = new EtatPartie();
             e.Mode = v.Mode;
             e.TempsRestant = v.TempsRestant;
+            e.TempsEcoule = v.TempsEcoule;
+            e.TempsDansLeMois = v.TempsDansLeMois;
             e.NumeroTour = v.NumeroTour;
             e.QuotaPointBonus = v.QuotaPointBonus;
             e.Argent = v.Argent;
@@ -173,6 +178,8 @@ namespace ProjectRoquesAndBuiBui
             }
 
             v.TempsRestant = TempsRestant;
+            v.TempsEcoule = TempsEcoule >= 0f ? TempsEcoule : NumeroTour * Equilibrage.DureeTourSecondes;
+            v.TempsDansLeMois = Mathf.Clamp(TempsDansLeMois, 0f, Equilibrage.DureeTourSecondes - 0.01f);
             v.NumeroTour = NumeroTour;
             v.AppliquerOptions(new OptionsPartie { Relief = Relief, Evenements = Evenements, Objectifs = Objectifs, Paliers = Paliers, FinDeMandat = FinDeMandat, Societe = Societe, Jury = Jury, Trimestres = Trimestres, Graine = Graine, NombreDeTours = NombreDeTours });
             v.QuotaPointBonus = QuotaPointBonus;

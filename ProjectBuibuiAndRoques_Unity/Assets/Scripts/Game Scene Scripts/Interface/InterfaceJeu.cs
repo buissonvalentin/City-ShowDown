@@ -69,7 +69,9 @@ public partial class InterfaceJeu : MonoBehaviour
     readonly Queue<string> messagesEnAttente = new Queue<string>();
     float finMessage;
     RectTransform infobulle;
-    Text texteInfobulle;
+    Text texteInfobulle, piedInfobulle;
+    RectTransform chiffresInfobulle;
+    readonly List<RectTransform> pucesInfobulle = new List<RectTransform>();
     Infobulle infobulleActive;
     /// <summary>Position imposée à l'infobulle (captures automatiques, où la souris n'est pas pilotée).</summary>
     public Vector2? PositionInfobulleForcee;
@@ -181,22 +183,22 @@ public partial class InterfaceJeu : MonoBehaviour
     {
         Text inutile;
         RectTransform argent = CreerPastille(racine, "Argent", 14, 268, "Coin", UiRuntime.Or, out texteArgent, out texteRevenu);
-        Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nRevenu du mois : impôts, loyers et ventes, moins l'entretien des bâtiments et le coût des lois.\nLe score compte 1 point par " + Texte.Euros(Equilibrage.EurosParPointArgent) + " en caisse (jusqu'à " + Texte.Euros(Equilibrage.CagnotteToleree) + ", l'argent qui dort au-delà ne compte plus) et 1 point par " + Texte.Euros(Equilibrage.EurosParPointRevenu) + " de revenu mensuel.");
+        Infobulle.Ajouter(argent, () => "<b>Caisse de la ville</b>\nDessous, ce qu'elle gagne ou perd chaque mois.\nScore : 1 point par " + Texte.Euros(Equilibrage.EurosParPointArgent) + " en caisse (" + Texte.Euros(Equilibrage.CagnotteToleree) + " au plus) et par " + Texte.Euros(Equilibrage.EurosParPointRevenu) + " de revenu.");
 
         RectTransform pop = CreerPastille(racine, "Population", 290, 262, "MultiPlayer", UiRuntime.Bleu, out textePopulation, out texteLogements);
-        Infobulle.Ajouter(pop, () => "<b>Population</b>\nDe nouveaux habitants arrivent chaque mois s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %.\nEn dessous de " + Equilibrage.BonheurDepart + " %, ils repartent.\nChômage : " + DetailChomage(V, false) + "." + TexteFreins());
+        Infobulle.Ajouter(pop, () => "<b>Population</b>\nOn arrive s'il reste des logements et si le bonheur dépasse " + Equilibrage.BonheurMinPourArriver + " %. Sous " + Equilibrage.BonheurDepart + " %, on repart.\nChômage : " + DetailChomage(V, false) + "." + TexteFreins());
 
         RectTransform bonheur = CreerPastille(racine, "Bonheur", 560, 190, "SmileyHappy", UiRuntime.Vert, out texteBonheur, out inutile);
         jaugeBonheur = CreerJauge(bonheur, UiRuntime.Vert);
         Infobulle.Ajouter(bonheur, DetailBonheur);
 
-        RectTransform culture = CreerPastille(racine, "Culture", 758, 170, "Book", UiRuntime.AccentClair, out texteCulture, out inutile);
+        RectTransform culture = CreerPastille(racine, "Culture", 758, 170, "Culture", UiRuntime.AccentClair, out texteCulture, out inutile);
         jaugeCulture = CreerJauge(culture, UiRuntime.AccentClair);
-        Infobulle.Ajouter(culture, "<b>Culture</b>\nChaque point de culture couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants. Construisez écoles, cinémas et lieux de vie à mesure que la ville grandit.");
+        Infobulle.Ajouter(culture, "<b>Culture</b>\nUn point de culture couvre " + Equilibrage.HabitantsParPointDeCulture + " habitants.");
 
-        RectTransform attrait = CreerPastille(racine, "Attractivite", 936, 158, "Location", UiRuntime.Orange, out texteAttractivite, out inutile);
+        RectTransform attrait = CreerPastille(racine, "Attractivite", 936, 158, "Tourisme", UiRuntime.Orange, out texteAttractivite, out inutile);
         jaugeAttractivite = CreerJauge(attrait, UiRuntime.Orange);
-        Infobulle.Ajouter(attrait, "<b>Attractivité</b>\nChaque point de tourisme couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants et rapporte des recettes.");
+        Infobulle.Ajouter(attrait, "<b>Attractivité</b>\nUn point de tourisme couvre " + Equilibrage.HabitantsParPointDeTourisme + " habitants et rapporte des recettes.");
 
         // À droite : menu, défis, score, chrono
         RectTransform droite = UiRuntime.CreerVide(racine, "Droite");
@@ -242,9 +244,9 @@ public partial class InterfaceJeu : MonoBehaviour
         Button vitesse = UiRuntime.CreerBouton(chrono, "Vitesse", "x1", 18, () => gameManager.Vitesse = gameManager.Vitesse >= 3f ? 1f : gameManager.Vitesse + 1f, UiRuntime.FondSurvol);
         UiRuntime.Placer(vitesse.GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-10, 6), new Vector2(66, 32));
         texteVitesse = vitesse.GetComponentInChildren<Text>();
-        Infobulle.Ajouter(vitesse, "Vitesse du jeu : x1, x2, x3 (touches 1, 2, 3). Le chrono, les mois et la ville s'accélèrent ensemble.");
+        Infobulle.Ajouter(vitesse, "Vitesse du jeu : x1, x2, x3 (touches 1, 2, 3).");
         reperes["Vitesse"] = vitesse.GetComponent<RectTransform>();
-        Infobulle.Ajouter(chrono, "Un mois de simulation passe toutes les " + Equilibrage.DureeTourSecondes + " secondes : les habitants arrivent, les impôts tombent. La barre montre l'avancement du mois.");
+        Infobulle.Ajouter(chrono, "Un mois passe toutes les " + Equilibrage.DureeTourSecondes + " secondes. La barre montre où il en est.");
         reperes["Chrono"] = chrono;
 
         // Objectif intermédiaire en cours, sous le bandeau de droite
@@ -255,8 +257,12 @@ public partial class InterfaceJeu : MonoBehaviour
         texteObjectif = UiRuntime.CreerTexte(panneauObjectif, "Text", "", 17, TextAnchor.MiddleLeft, UiRuntime.Clair);
         UiRuntime.Etirer(texteObjectif.rectTransform, 48, 2);
         texteObjectif.rectTransform.offsetMax = new Vector2(-10, -2);
-        texteObjectif.horizontalOverflow = HorizontalWrapMode.Overflow;
-        Infobulle.Ajouter(panneauObjectif, "Objectif intermédiaire : atteignez la cible avant le mois indiqué pour toucher la prime. Manqué, il laisse place au suivant.");
+        // Un objectif long se resserre, puis passe sur deux lignes : il ne sort jamais de son cartouche.
+        texteObjectif.horizontalOverflow = HorizontalWrapMode.Wrap;
+        texteObjectif.resizeTextForBestFit = true;
+        texteObjectif.resizeTextMinSize = 12;
+        texteObjectif.resizeTextMaxSize = 17;
+        Infobulle.Ajouter(panneauObjectif, "Objectif : atteignez la cible avant le mois indiqué pour toucher la prime.");
         panneauObjectif.gameObject.SetActive(false);
         reperes["Objectif"] = panneauObjectif;
     }
@@ -1006,7 +1012,7 @@ public partial class InterfaceJeu : MonoBehaviour
         Button demolir = UiRuntime.CreerBoutonIcone(barre, "Demolir", Icone("Bulldozer"), () => { FermerPlateau(); souris.ToggleDestroyMode(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(demolir.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 22, 0), new Vector2(72, 72));
         fondDemolition = demolir.GetComponent<Image>();
-        Infobulle.Ajouter(demolir, "<b>Démolir</b> (touche de démolition, X par défaut)\nCliquez sur un bâtiment ou une route pour le supprimer. " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix d'achat sont rendus.");
+        Infobulle.Ajouter(demolir, "<b>Démolir</b>\nCliquez un bâtiment ou une route : " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix sont rendus.");
         reperes["Demolir"] = demolir.GetComponent<RectTransform>();
 
         Button ameliorer = UiRuntime.CreerBoutonIcone(barre, "Ameliorer", Icone("ArrowUp"), () => { FermerPlateau(); souris.ToggleUpgradeMode(); }, UiRuntime.FondLeger, 16);
@@ -1019,7 +1025,7 @@ public partial class InterfaceJeu : MonoBehaviour
 
         boutonAnnuler = UiRuntime.CreerBoutonIcone(barre, "Annuler", Icone("Return"), () => souris.AnnulerDernierePose(), UiRuntime.FondLeger, 16);
         UiRuntime.Placer(boutonAnnuler.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 106, 0), new Vector2(72, 72));
-        Infobulle.Ajouter(boutonAnnuler, "<b>Annuler la dernière pose</b> (Ctrl + Z)\nLe bâtiment ou le tracé de route disparaît et son prix est rendu en entier. Possible jusqu'à la fin du mois ; ensuite il reste la démolition, qui rend " + Mathf.Round(Equilibrage.RemboursementDemolition * 100f) + " % du prix.");
+        Infobulle.Ajouter(boutonAnnuler, "<b>Annuler la dernière pose</b> (Ctrl + Z)\nLe prix est rendu en entier, jusqu'à la fin du mois.");
         reperes["Annuler"] = boutonAnnuler.GetComponent<RectTransform>();
         // Rien à annuler : le bouton pâlit, sans virer au gris sombre.
         ColorBlock teintesAnnuler = boutonAnnuler.colors;
@@ -1029,13 +1035,13 @@ public partial class InterfaceJeu : MonoBehaviour
         Button tampon = UiRuntime.CreerBoutonIcone(barre, "Tampon", Icone("Warning"), () => { FermerPlateau(); souris.ToggleTampon(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(tampon.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 190, 0), new Vector2(72, 72));
         fondTampon = tampon.GetComponent<Image>();
-        Infobulle.Ajouter(tampon, "<b>Tampon « Interdit aux camions »</b>\nCliquez une rue : tout le tronçon, d'un carrefour au suivant, est interdit aux camions de livraison, qui feront le tour (voitures, cars et pompiers passent toujours). Un second clic lève l'interdiction. Gratuit.\nUtile devant les logements et les lieux de culture, le soir, quand les commerces se font livrer. Attention : un bâtiment que plus aucun camion ne peut atteindre finit à l'arrêt.");
+        Infobulle.Ajouter(tampon, "<b>Interdit aux camions</b>\nCliquez une rue : les camions de livraison font le tour. Un second clic la rouvre. Gratuit.");
         reperes["Tampon"] = tampon.GetComponent<RectTransform>();
 
         Button vues = UiRuntime.CreerBoutonIcone(barre, "Vues", Icone("Visible"), () => { FermerPanneaux(); Vues.Instance.Suivante(); }, UiRuntime.FondLeger, 16);
         UiRuntime.Placer(vues.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x + 274, 0), new Vector2(72, 72));
         fondVues = vues.GetComponent<Image>();
-        Infobulle.Ajouter(vues, () => "<b>Vues de la carte</b>  ·  en ce moment : " + Vues.Nom(Vues.Instance.Courante) + "\nChaque clic passe à la suivante : <b>Pollution</b> (ce qui salit, ce qui assainit), <b>Voisinage</b> (logements gênés ou valorisés, et pourquoi), <b>Bonheur</b> (logement par logement), puis retour à la carte normale.");
+        Infobulle.Ajouter(vues, () => "<b>Vues de la carte</b>  ·  en ce moment : " + Vues.Nom(Vues.Instance.Courante) + "\nChaque clic : pollution, voisinage, bonheur, puis carte normale.");
         reperes["Vues"] = vues.GetComponent<RectTransform>();
 
         // Plateaux de cartes, un par famille
@@ -1062,6 +1068,7 @@ public partial class InterfaceJeu : MonoBehaviour
         UiRuntime.Placer(bandeauAide, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(1180, 40));
         bandeauAide.GetComponent<Image>().raycastTarget = false;
         texteAide = UiRuntime.CreerTexte(bandeauAide, "Text", "", 18, TextAnchor.MiddleCenter, UiRuntime.Clair);
+        texteAide.horizontalOverflow = HorizontalWrapMode.Overflow;
         UiRuntime.Etirer(texteAide.rectTransform, 12, 2);
         bandeauAide.gameObject.SetActive(false);
 
@@ -1231,14 +1238,16 @@ public partial class InterfaceJeu : MonoBehaviour
             Ville v = V;
             string avant = "";
             if (!v.EstDebloque(modele))
-                avant = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>Verrouillé.</b> Se débloque quand la ville atteint " + Texte.Nombre(modele.PopulationRequise) + " habitants (elle en a " + Texte.Nombre(v.Population)
-                    + "). Pour grandir : des logements libres, des emplois, et un bonheur d'au moins " + Equilibrage.BonheurMinPourArriver + " %.</color>\n";
+                avant = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>Verrouillé</b> jusqu'à " + Texte.Nombre(modele.PopulationRequise) + " habitants (la ville en a " + Texte.Nombre(v.Population) + ").</color>\n";
             else if (v.DejaPose(modele))
                 avant = "<color=" + UiRuntime.Hex(UiRuntime.Orange) + "><b>Déjà construit</b> : un seul par ville.</color>\n";
             else if (v.Argent < modele.Prix)
-                avant = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>Trop cher pour l'instant</b> : il manque " + Texte.Euros(modele.Prix - v.Argent) + ".</color>\n";
+                avant = "<color=" + UiRuntime.Hex(UiRuntime.Rouge) + "><b>Trop cher</b> : il manque " + Texte.Euros(modele.Prix - v.Argent) + ".</color>\n";
             return avant + Fiche.Achat(modele);
         });
+        Infobulle ficheAchat = bouton.GetComponent<Infobulle>();
+        ficheAchat.chiffres = () => Fiche.Chiffres(modele);
+        ficheAchat.pied = () => Fiche.Note(modele);
         cartes.Add(new Carte { modele = modele, prefab = prefab, prix = prix, voile = voile.GetComponent<Image>(), verrou = verrou.gameObject });
         reperes["Carte:" + modele.Nom] = c;
     }
@@ -1305,33 +1314,34 @@ public partial class InterfaceJeu : MonoBehaviour
             case MouseRayCast.Outil.Batiment:
                 Amenagement a = souris.AmenagementEnMain;
                 if (a != null) aide = "<b>" + a.NomAffiche + "</b>  ·  " + Texte.Euros(a.Prix)
-                    + (a is Logement ? "  ·  voisinage ici : " + (souris.AgrementVise >= 0 ? "+" : "") + souris.AgrementVise.ToString("0") + " (" + Fiche.NomAgrement(souris.AgrementVise) + ")" : "")
-                    + "  ·  clic : poser   " + touche + " : tourner   clic droit : annuler   molette ou " + Touches.Nom(souris.TouchePipette) + " : pipette";
+                    + (a is Logement ? "  ·  voisinage " + (souris.AgrementVise >= 0 ? "+" : "") + souris.AgrementVise.ToString("0") + " (" + Fiche.NomAgrement(souris.AgrementVise) + ")" : "")
+                    + "  ·  clic : poser  ·  " + touche + " : tourner  ·  clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Route:
-                aide = "<b>" + souris.NomVoie + "</b>  ·  cliquez et glissez pour tracer, relâchez pour construire   ·   clic droit : annuler";
+                aide = "<b>" + souris.NomVoie + "</b>  ·  cliquez et glissez pour tracer  ·  clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Amelioration:
-                aide = "<b>Amélioration</b>  ·  cliquez un bâtiment surligné, ou glissez   ·   clic droit : quitter";
+                aide = "<b>Amélioration</b>  ·  cliquez un bâtiment surligné, ou glissez  ·  clic droit : quitter";
                 break;
             case MouseRayCast.Outil.Deplacement:
                 Amenagement deplace = souris.EnDeplacement;
                 if (deplace != null) aide = "<b>Déplacer " + deplace.NomAffiche + "</b>  ·  " + Texte.Euros(V.CoutDeDeplacement(deplace))
-                    + "  ·  clic : reposer ici   " + touche + " : tourner   clic droit : annuler";
+                    + "  ·  clic : reposer ici  ·  " + touche + " : tourner  ·  clic droit : annuler";
                 break;
             case MouseRayCast.Outil.Tampon:
                 aide = "<b>Tampon « Interdit aux camions »</b>  ·  " + (souris.TronconVise == null ? "cliquez une rue"
                     : souris.TamponPoserait ? "clic : interdire ce tronçon (" + souris.TronconVise.Count + " cases)" : "clic : rouvrir ce tronçon aux camions")
-                    + "   ·   clic droit : quitter";
+                    + "  ·  clic droit : quitter";
                 break;
             case MouseRayCast.Outil.Demolition:
-                aide = "<b>Démolition</b>  ·  cliquez sur un bâtiment ou une route   ·   clic droit : quitter";
+                aide = "<b>Démolition</b>  ·  cliquez un bâtiment ou une route  ·  clic droit : quitter";
                 break;
         }
         bandeauAide.gameObject.SetActive(aide != null);
         if (aide != null)
         {
             texteAide.text = aide;
+            bandeauAide.sizeDelta = new Vector2(Mathf.Clamp(texteAide.preferredWidth + 44f, 420f, 1500f), 40);
             bandeauAide.anchoredPosition = new Vector2(0, familleOuverte != null ? 330 : 128);
         }
 
@@ -1454,7 +1464,59 @@ public partial class InterfaceJeu : MonoBehaviour
         texteInfobulle = UiRuntime.CreerTexte(infobulle, "Text", "", 18, TextAnchor.UpperLeft, UiRuntime.Clair);
         UiRuntime.Etirer(texteInfobulle.rectTransform, 18, 14);
         texteInfobulle.lineSpacing = 1.1f;
+        chiffresInfobulle = UiRuntime.CreerVide(infobulle, "Chiffres");
+        UiRuntime.Placer(chiffresInfobulle, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -14), new Vector2(10, 10));
+        piedInfobulle = UiRuntime.CreerTexte(infobulle, "Pied", "", 16, TextAnchor.UpperLeft, UiRuntime.Gris);
+        piedInfobulle.lineSpacing = 1.1f;
         infobulle.gameObject.SetActive(false);
+    }
+
+    /// <summary>Range les chiffres à pictogramme en lignes dans l'infobulle ; rend la hauteur occupée.</summary>
+    float DisposerLesChiffres(List<Fiche.Picto> chiffres, float largeur)
+    {
+        const float pas = 32f;
+        float x = 0f, y = 0f;
+        int n = 0;
+        bool ligneVide = true;
+        if (chiffres != null)
+            foreach (Fiche.Picto p in chiffres)
+            {
+                if (p.icone == null)
+                {
+                    if (!ligneVide) { x = 0f; y += pas; ligneVide = true; }
+                    continue;
+                }
+                RectTransform puce;
+                if (n < pucesInfobulle.Count) puce = pucesInfobulle[n];
+                else
+                {
+                    puce = UiRuntime.CreerVide(chiffresInfobulle, "Chiffre");
+                    Image nouveau = UiRuntime.CreerIcone(puce, "Icone", null, Color.white);
+                    UiRuntime.Placer(nouveau.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(26, 26));
+                    Text valeur = UiRuntime.CreerTexte(puce, "Valeur", "", 18, TextAnchor.MiddleLeft, UiRuntime.Clair);
+                    valeur.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    valeur.raycastTarget = false;
+                    pucesInfobulle.Add(puce);
+                }
+                n++;
+                Image dessin = puce.GetChild(0).GetComponent<Image>();
+                dessin.sprite = Icone(p.icone);
+                dessin.color = Color.white;
+                dessin.enabled = dessin.sprite != null;
+                Text texte = puce.GetChild(1).GetComponent<Text>();
+                texte.text = p.texte ?? "";
+                texte.color = p.couleur;
+                float l = 26f + (string.IsNullOrEmpty(p.texte) ? 0f : 6f + texte.preferredWidth);
+                if (x > 0f && x + l > largeur) { x = 0f; y += pas; }
+                UiRuntime.Placer(texte.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(32, 0), new Vector2(Mathf.Max(1f, l - 32f), 28));
+                UiRuntime.Placer(puce, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y), new Vector2(l, 28));
+                puce.gameObject.SetActive(true);
+                // Le marteau, sans chiffre, annonce les emplois : ce qui suit se serre contre lui.
+                x += l + (string.IsNullOrEmpty(p.texte) ? 8f : 22f);
+                ligneVide = false;
+            }
+        for (int i = n; i < pucesInfobulle.Count; i++) pucesInfobulle[i].gameObject.SetActive(false);
+        return n == 0 ? 0f : y + (ligneVide ? 0f : pas);
     }
 
     public void MontrerInfobulle(Infobulle source)
@@ -1480,7 +1542,25 @@ public partial class InterfaceJeu : MonoBehaviour
         texteInfobulle.text = contenu;
         const float largeur = 520f;
         TextGenerationSettings reglages = texteInfobulle.GetGenerationSettings(new Vector2(largeur - 36f, 0f));
-        float hauteur = texteInfobulle.cachedTextGeneratorForLayout.GetPreferredHeight(contenu, reglages) / texteInfobulle.pixelsPerUnit + 32f;
+        float hauteur = texteInfobulle.cachedTextGeneratorForLayout.GetPreferredHeight(contenu, reglages) / texteInfobulle.pixelsPerUnit + 14f;
+        // Fiche d'achat : sous le titre, les chiffres à pictogramme, puis la note.
+        float hauteurChiffres = DisposerLesChiffres(infobulleActive.chiffres != null ? infobulleActive.chiffres() : null, largeur - 36f);
+        if (hauteurChiffres > 0f)
+        {
+            chiffresInfobulle.anchoredPosition = new Vector2(18, -(hauteur + 8f));
+            hauteur += 8f + hauteurChiffres;
+        }
+        string pied = infobulleActive.pied != null ? infobulleActive.pied() : null;
+        piedInfobulle.gameObject.SetActive(!string.IsNullOrEmpty(pied));
+        if (!string.IsNullOrEmpty(pied))
+        {
+            piedInfobulle.text = pied;
+            TextGenerationSettings reglagesPied = piedInfobulle.GetGenerationSettings(new Vector2(largeur - 36f, 0f));
+            float h = piedInfobulle.cachedTextGeneratorForLayout.GetPreferredHeight(pied, reglagesPied) / piedInfobulle.pixelsPerUnit;
+            UiRuntime.Placer(piedInfobulle.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -(hauteur + 4f)), new Vector2(largeur - 36f, h + 2f));
+            hauteur += 4f + h;
+        }
+        hauteur += 18f;
         infobulle.sizeDelta = new Vector2(largeur, hauteur);
 
         // À côté de la souris, sans sortir de l'écran.

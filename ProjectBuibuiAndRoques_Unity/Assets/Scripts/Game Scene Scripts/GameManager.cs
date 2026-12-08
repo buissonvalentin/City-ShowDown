@@ -67,6 +67,7 @@ public class GameManager : MonoBehaviour {
         gameObject.AddComponent<DecorAuSol>();
         gameObject.AddComponent<Desserte>();
         gameObject.AddComponent<LumieresDeNuit>();
+        gameObject.AddComponent<VehiculesDesModeles>();
         gameObject.AddComponent<Retrospective>();
         gameObject.AddComponent<Tutoriel>();
     }
@@ -94,8 +95,8 @@ public class GameManager : MonoBehaviour {
         ville.Actualite += Chroniquer;
         RelierLaRouteDeSortie();
         tempsRestant = ville.TempsRestant;
-        tempsEcoule = 0;
-        tempsDepuisDernierTour = 0;
+        tempsEcoule = ville.TempsEcoule;
+        tempsDepuisDernierTour = ville.TempsDansLeMois;
         PartieTerminee = false;
         ScoreFinal = null;
         NouveauRecord = false;
@@ -153,12 +154,14 @@ public class GameManager : MonoBehaviour {
         float dt = Time.deltaTime;
         tempsEcoule += dt;
         tempsDepuisDernierTour += dt;
+        ville.TempsEcoule = tempsEcoule;
         while (tempsDepuisDernierTour >= Equilibrage.DureeTourSecondes)
         {
             tempsDepuisDernierTour -= Equilibrage.DureeTourSecondes;
             ville.Tour();
             PartieDuel.ApresLeTour(ville);
         }
+        ville.TempsDansLeMois = tempsDepuisDernierTour;
 
         if (Config.AUneLimiteDeTemps)
         {

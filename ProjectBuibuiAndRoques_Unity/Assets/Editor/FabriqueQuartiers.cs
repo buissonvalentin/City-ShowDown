@@ -5,9 +5,10 @@ using static Atelier;
 
 /// <summary>
 /// Construit, par le code, les modèles 3D des grands ensembles (Poor Dream, Clos des Tilleuls, Pool Résidence)
-/// et de la desserte (gare ferroviaire, aéroport). Chacun devient un prefab ordinaire. Les dessins sont
-/// originaux : des boîtes, des toits et des cylindres de l'<see cref="Atelier"/>, plus quelques arbres et
-/// voitures du pack. Relancer l'outil réécrit maillages, matériaux et prefabs sans changer leurs identifiants.
+/// et de la desserte (gare ferroviaire, aéroport). Chacun devient un prefab ordinaire. Les bâtiments sont ceux
+/// des packs du projet (immeubles à balcons, aérogare, tour de contrôle, hangar, piste, avions, gare) ; l'atelier
+/// ne dessine que le terrain : parkings, pelouses, bassin, allées, mobilier. Relancer l'outil réécrit maillages,
+/// matériaux et prefabs sans changer leurs identifiants.
 /// </summary>
 public static class FabriqueQuartiers
 {
@@ -15,6 +16,11 @@ public static class FabriqueQuartiers
     const string Materiaux = "Assets/Modeles/Materiaux";
     const string Arbres = "Assets/SimplePoly World/Prefab/Natures/Tree/";
     const string Voitures = "Assets/Prefabs/Vehicules/Voitures/";
+    const string Immeubles = "Assets/SimplePoly World/Prefab/Urban/Buildings/";
+    const string Aerodrome = "Assets/SimplePoly World/Prefab/Urban/Airport/";
+    const string Avions = "Assets/SimplePoly World/Prefab/Urban/Vehicles/Air/";
+    const string GareDuPack = "Assets/SimplePoly World/Prefab/Urban/Train Station/";
+    const string Mobilier = "Assets/SimplePoly World/Prefab/Urban/Props/City Props/";
     const float sol = 0.3f;
 
     static readonly Dictionary<string, Color> couleurs = new Dictionary<string, Color>
@@ -55,41 +61,47 @@ public static class FabriqueQuartiers
     [MenuItem("City ShowDown/Construire les grands ensembles, la gare et l'aéroport")]
     public static void Construire()
     {
-        Fabriquer("PoorDream", "Assets/Prefabs/Logements/Ouvriere/PoorDream.prefab", "Poor Dream", 6, 3, Type.Logement, DessinerPoorDream, GarerAuPiedDesBarres);
+        Fabriquer("PoorDream", "Assets/Prefabs/Logements/Ouvriere/PoorDream.prefab", "Poor Dream", 6, 3, Type.Logement, DessinerPoorDream, InstallerPoorDream);
         Fabriquer("ClosDesTilleuls", "Assets/Prefabs/Logements/Moyenne/ClosDesTilleuls.prefab", "Clos des Tilleuls", 6, 3, Type.Logement, DessinerLeClos, PlanterLeClos);
         Fabriquer("PoolResidence", "Assets/Prefabs/Logements/Aisee/PoolResidence.prefab", "Pool Résidence", 9, 3, Type.Logement, DessinerPoolResidence, PlanterLaResidence);
-        Fabriquer("GareFerroviaire", "Assets/Prefabs/Tertiaire/Tourisme/GareFerroviaire.prefab", "Gare ferroviaire", 4, 2, Type.Tourisme, DessinerLaGare);
-        Fabriquer("Aeroport", "Assets/Prefabs/Tertiaire/Tourisme/Aeroport.prefab", "Aéroport", 10, 3, Type.Tourisme, DessinerLAeroport, GarerDevantLAerogare);
+        Fabriquer("GareFerroviaire", "Assets/Prefabs/Tertiaire/Tourisme/GareFerroviaire.prefab", "Gare ferroviaire", 4, 2, Type.Tourisme, DessinerLaGare, InstallerLaGare);
+        Fabriquer("Aeroport", "Assets/Prefabs/Tertiaire/Tourisme/Aeroport.prefab", "Aéroport", 10, 3, Type.Tourisme, DessinerLAeroport, InstallerLAeroport);
     }
 
-    /// <summary>Un immeuble à toit plat : le volume, l'acrotère, et à chaque étage un bandeau de fenêtres rythmé par des trumeaux.</summary>
-    static void Immeuble(string mur, float x, float z, float largeur, float profondeur, float hauteur, int etages)
+    /// <summary>Un lampadaire : un mât sombre et sa lanterne.</summary>
+    static void Lampadaire(float x, float z, float versX, float versZ)
     {
-        Pose(mur, x, sol, z, largeur, hauteur, profondeur);
-        Pose("Pierre", x, sol + hauteur, z, largeur + 0.4f, 0.4f, profondeur + 0.4f);
-        Pose("Toit", x, sol + hauteur + 0.4f, z, largeur - 1.2f, 0.08f, profondeur - 1.2f);
-        Pose("Beton", x + largeur * 0.2f, sol + hauteur + 0.4f, z, 2.2f, 1.4f, 2.2f);   // édicule d'ascenseur
-        float pas = hauteur / etages;
-        float h = pas * 0.42f;
-        for (int e = 0; e < etages; e++)
-        {
-            float y = sol + e * pas + pas * 0.36f;
-            Pose("Vitre", x, y, z - profondeur / 2f - 0.04f, largeur - 1.4f, h, 0.08f);
-            Pose("Vitre", x, y, z + profondeur / 2f + 0.04f, largeur - 1.4f, h, 0.08f);
-            Pose("Vitre", x - largeur / 2f - 0.04f, y, z, 0.08f, h, profondeur - 1.4f);
-            Pose("Vitre", x + largeur / 2f + 0.04f, y, z, 0.08f, h, profondeur - 1.4f);
-        }
-        // Trumeaux : des bandes de mur qui recoupent les bandeaux de fenêtres.
-        for (float dx = -largeur / 2f + 3f; dx < largeur / 2f - 1.5f; dx += 3f)
-        {
-            Pose(mur, x + dx, sol, z - profondeur / 2f - 0.07f, 0.7f, hauteur, 0.14f);
-            Pose(mur, x + dx, sol, z + profondeur / 2f + 0.07f, 0.7f, hauteur, 0.14f);
-        }
-        for (float dz = -profondeur / 2f + 3f; dz < profondeur / 2f - 1.5f; dz += 3f)
-        {
-            Pose(mur, x - largeur / 2f - 0.07f, sol, z + dz, 0.14f, hauteur, 0.7f);
-            Pose(mur, x + largeur / 2f + 0.07f, sol, z + dz, 0.14f, hauteur, 0.7f);
-        }
+        Cylindre("Sombre", x, sol, z, 0.1f, 5.5f, 6);
+        Pose("Sombre", x + versX * 0.6f, sol + 5.4f, z + versZ * 0.6f, 0.2f + Mathf.Abs(versX) * 1.2f, 0.12f, 0.2f + Mathf.Abs(versZ) * 1.2f);
+        Pose("Jaune", x + versX * 1.1f, sol + 5.28f, z + versZ * 1.1f, 0.4f, 0.12f, 0.4f);
+    }
+
+    /// <summary>Un banc de bois sur deux pieds de fonte (l'assise est à 0,45 m).</summary>
+    static void Banc(float x, float z, bool leLongDeX)
+    {
+        float l = leLongDeX ? 2.2f : 0.6f, p = leLongDeX ? 0.6f : 2.2f;
+        Pose("Sombre", x - (leLongDeX ? 0.8f : 0f), sol, z - (leLongDeX ? 0f : 0.8f), 0.14f, 0.4f, 0.14f);
+        Pose("Sombre", x + (leLongDeX ? 0.8f : 0f), sol, z + (leLongDeX ? 0f : 0.8f), 0.14f, 0.4f, 0.14f);
+        Pose("BrunNoir", x, sol + 0.38f, z, l, 0.1f, p);
+    }
+
+    /// <summary>Un massif : une bordure de pierre, de la terre, des fleurs.</summary>
+    static void Massif(float x, float z, float largeur, float profondeur, string fleurs)
+    {
+        Pose("Pierre", x, sol, z, largeur, 0.3f, profondeur);
+        Pose("Haie", x, sol + 0.3f, z, largeur - 0.4f, 0.25f, profondeur - 0.4f);
+        for (float dx = -largeur / 2f + 0.7f; dx <= largeur / 2f - 0.6f; dx += 1.1f)
+            Pose(fleurs, x + dx, sol + 0.55f, z, 0.45f, 0.22f, Mathf.Min(0.45f, profondeur - 0.6f));
+    }
+
+    static void Immeuble(Transform racine, string modele, string nom, float longueur, float x, float z, float cap)
+    {
+        AjouterModele(racine, Immeubles + modele + ".prefab", nom, longueur, new Vector3(x, sol, z), cap, false);
+    }
+
+    static void Arbre(Transform racine, string essence, string nom, float taille, float x, float z, float cap)
+    {
+        AjouterModele(racine, Arbres + "SPW_Natures_" + essence + ".prefab", nom, taille, new Vector3(x, sol, z), cap);
     }
 
     #region Poor Dream (6 × 6 cases) : trois barres et un petit parking
@@ -101,35 +113,51 @@ public static class FabriqueQuartiers
         Pose("Bitume", 0f, sol, -21f, 52f, 0.05f, 12f);
         for (float x = -24f; x <= 24f; x += 4f)
             Pose("Blanc", x, sol + 0.05f, -21f, 0.16f, 0.03f, 5f);
-        // Trois barres : deux de brique rouge, et la tour sombre au milieu.
-        Immeuble("Brique", -19.5f, 8f, 13f, 36f, 30f, 10);
-        Immeuble("BrunNoir", 0f, 8f, 13f, 36f, 40f, 13);
-        Immeuble("Brique", 19.5f, 8f, 13f, 36f, 30f, 10);
-        foreach (float x in new[] { -19.5f, 0f, 19.5f })
-        {
-            Pose("Sombre", x, sol, 8f - 18.12f, 2.6f, 2.7f, 0.2f);          // hall d'entrée
-            Pose("Beton", x, sol + 2.7f, 8f - 18.8f, 4f, 0.2f, 1.6f);       // auvent
-        }
-        // Entre les barres : deux pelouses râpées et des bancs.
+        // Les allées qui mènent du parking aux halls, et le trottoir devant les tours.
+        Pose("Pave", 0f, sol, -11.6f, 56f, 0.05f, 6.2f);
+        foreach (float x in new[] { -20.2f, 0f, 20.2f })
+            Pose("Pave", x, sol, 7f, 3f, 0.05f, 9f);
+        // Entre les tours : deux pelouses et leurs bancs.
         foreach (float x in new[] { -9.75f, 9.75f })
         {
             Pose("Herbe", x, sol, 8f, 4.6f, 0.06f, 30f);
             Pose("Beton", x, sol + 0.06f, 2f, 2.2f, 0.45f, 0.6f);
             Pose("Beton", x, sol + 0.06f, 14f, 2.2f, 0.45f, 0.6f);
         }
-        // Lampadaires du parking.
-        foreach (float x in new[] { -18f, 0f, 18f })
-        {
-            Cylindre("Sombre", x, sol, -14.6f, 0.1f, 5.5f, 6);
-            Pose("Jaune", x, sol + 5.5f, -15.2f, 0.4f, 0.14f, 1.4f);
-        }
+        // Au fond : une bande de pelouse, l'aire de jeux et les bacs à ordures.
+        Pose("Herbe", 0f, sol, 25.6f, 56f, 0.06f, 5.6f);
+        Pose("Gravier", 0f, sol + 0.06f, 25.6f, 9f, 0.04f, 4.4f);
+        Pose("Rouge", -2.4f, sol + 0.1f, 25.6f, 0.2f, 2.1f, 0.2f);          // le portique de la balançoire
+        Pose("Rouge", 0.4f, sol + 0.1f, 25.6f, 0.2f, 2.1f, 0.2f);
+        Pose("Rouge", -1f, sol + 2.2f, 25.6f, 3.2f, 0.16f, 0.2f);
+        Pose("Jaune", -1.7f, sol + 0.6f, 25.6f, 0.5f, 0.08f, 0.3f);
+        Pose("Jaune", -0.3f, sol + 0.6f, 25.6f, 0.5f, 0.08f, 0.3f);
+        Incline("Bleu", "Metal", 3f, 25.6f, 1f, 3.2f, 1.9f, 0.2f);          // le toboggan
+        Lampadaire(-18f, -14.6f, 0f, -1f);
+        Lampadaire(0f, -14.6f, 0f, -1f);
+        Lampadaire(18f, -14.6f, 0f, -1f);
+        Lampadaire(-9.75f, 22f, 0f, -1f);
+        Lampadaire(9.75f, 22f, 0f, -1f);
     }
 
-    static void GarerAuPiedDesBarres(Transform racine)
+    /// <summary>Six tours à balcons, sur deux rangs ; les voitures au pied, les arbres au fond.</summary>
+    static void InstallerPoorDream(Transform racine)
     {
+        // Premier rang, face à la rue ; second rang derrière, un peu plus haut.
+        Immeuble(racine, "SPW_Urban_Bldg_06_Color01", "Tour 1", 15.4f, -20.2f, -3.6f, 180f);
+        Immeuble(racine, "SPW_Urban_Bldg_06_Color02", "Tour 2", 14.4f, 0f, -3.6f, 180f);
+        Immeuble(racine, "SPW_Urban_Bldg_06_Color01", "Tour 3", 15.4f, 20.2f, -3.6f, 180f);
+        Immeuble(racine, "SPW_Urban_Bldg_06_Color02", "Tour 4", 16.1f, -20.2f, 16.6f, 180f);
+        Immeuble(racine, "SPW_Urban_Bldg_06_Color01", "Tour 5", 16.1f, 0f, 16.6f, 180f);
+        Immeuble(racine, "SPW_Urban_Bldg_06_Color02", "Tour 6", 16.1f, 20.2f, 16.6f, 180f);
         AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 1", 4.3f, new Vector3(-18f, sol, -21f), 0f);
-        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 2", 4.3f, new Vector3(-2f, sol, -21f), 180f);
-        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 3", 4.3f, new Vector3(14f, sol, -21f), 0f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color02.prefab", "Voiture 2", 4.3f, new Vector3(-2f, sol, -21f), 180f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Pick Up Truck_Color02.prefab", "Voiture 3", 4.6f, new Vector3(14f, sol, -21f), 0f);
+        int n = 0;
+        foreach (float x in new[] { -24f, -14f, 14f, 24f })
+            Arbre(racine, n % 2 == 0 ? "Tree_01" : "Tree_02", "Arbre " + (++n), 3.2f, x, 25.8f, n * 53f);
+        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Dumpster_01.prefab", "Benne 1", 2.2f, new Vector3(-26.6f, sol, -12.4f), 90f);
+        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Dumpster_02.prefab", "Benne 2", 2.2f, new Vector3(26.6f, sol, -12.4f), 90f);
     }
 
     #endregion
@@ -143,31 +171,36 @@ public static class FabriqueQuartiers
         Pose("Gravier", 0f, sol, 1f, 18f, 0.05f, 18f);
         Pose("Pierre", 0f, sol + 0.05f, 1f, 3f, 0.6f, 3f);       // la fontaine du square
         Pose("Bassin", 0f, sol + 0.65f, 1f, 2.4f, 0.05f, 2.4f);
-        foreach (float x in new[] { -18.5f, 18.5f })
-            foreach (float z in new[] { -12f, 14f })
-            {
-                Pose("Enduit", x, sol, z, 17f, 10.5f, 13f);
-                ToitDeuxPans("Tuile", "Enduit", x, sol + 10.5f, z, 17.8f, 13.8f, 4.2f);
-                for (int e = 0; e < 3; e++)
-                    foreach (float dx in new[] { -5.4f, -1.8f, 1.8f, 5.4f })
-                    {
-                        Pose("Vitre", x + dx, sol + 1.1f + e * 3.4f, z - 6.55f, 1.7f, 1.7f, 0.1f);
-                        Pose("Vitre", x + dx, sol + 1.1f + e * 3.4f, z + 6.55f, 1.7f, 1.7f, 0.1f);
-                    }
-                // La porte regarde le square.
-                float versLeSquare = x < 0f ? 8.55f : -8.55f;
-                Pose("Sombre", x + versLeSquare, sol, z, 0.12f, 2.5f, 1.5f);
-                Pose("Bleu", x + versLeSquare * 1.04f, sol + 2.5f, z, 0.9f, 0.15f, 2.4f);
-            }
+        // Quatre bancs autour de la fontaine, deux massifs à l'entrée, des lanternes aux coins du square.
+        Banc(0f, -5.4f, true);
+        Banc(0f, 7.4f, true);
+        Banc(-6.2f, 1f, false);
+        Banc(6.2f, 1f, false);
+        Massif(-5.4f, -24f, 5f, 1.6f, "Rouge");
+        Massif(5.4f, -24f, 5f, 1.6f, "Jaune");
+        Lampadaire(-8.4f, -7.4f, 1f, 0f);
+        Lampadaire(8.4f, 9.4f, -1f, 0f);
+        // Le pas de porte de chaque immeuble, côté square, et les pelouses bordées de haies basses.
+        foreach (float x in new[] { -9.6f, 9.6f })
+            foreach (float z in new[] { -12.5f, 14f })
+                Pose("Pave", x, sol, z, 1.6f, 0.05f, 3.4f);
+        Pose("Haie", 0f, sol, 26.6f, 16f, 0.9f, 0.9f);
         // Haies sur la rue, de part et d'autre de l'allée.
         Pose("Haie", -15.5f, sol, -27.6f, 24f, 1f, 1f);
         Pose("Haie", 15.5f, sol, -27.6f, 24f, 1f, 1f);
+        Pose("Pierre", -3.2f, sol, -27.6f, 0.7f, 1.7f, 1.1f);          // les piliers du portillon
+        Pose("Pierre", 3.2f, sol, -27.6f, 0.7f, 1.7f, 1.1f);
     }
 
+    /// <summary>Quatre petits immeubles à bow-windows tournés vers le square, et les tilleuls.</summary>
     static void PlanterLeClos(Transform racine)
     {
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_02_Color01", "Immeuble 1", 19.1f, -18.6f, -12.5f, 90f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_02_Color02", "Immeuble 2", 19.1f, 18.6f, -12.5f, 270f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_02_Color02", "Immeuble 3", 19.1f, -18.6f, 14f, 90f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_02_Color01", "Immeuble 4", 19.1f, 18.6f, 14f, 270f);
         int n = 0;
-        foreach (Vector2 p in new[] { new Vector2(-7f, -6f), new Vector2(7f, -6f), new Vector2(-7f, 8f), new Vector2(7f, 8f), new Vector2(0f, 24f), new Vector2(-24f, 1f), new Vector2(24f, 1f) })
+        foreach (Vector2 p in new[] { new Vector2(-7f, -6f), new Vector2(7f, -6f), new Vector2(-7f, 8f), new Vector2(7f, 8f), new Vector2(-9f, 26f), new Vector2(9f, 26f), new Vector2(-26.4f, 1f), new Vector2(26.4f, 1f) })
             AjouterModele(racine, Arbres + (n % 2 == 0 ? "SPW_Natures_Tree_01.prefab" : "SPW_Natures_Tree_02.prefab"), "Tilleul " + (++n), 3.6f, new Vector3(p.x, sol, p.y), n * 47f);
     }
 
@@ -198,33 +231,43 @@ public static class FabriqueQuartiers
             Cylindre("Metal", p.x, sol + 0.1f, p.y, 0.07f, 2.6f, 6);
             Cone(couleur++ % 2 == 0 ? "Rouge" : "Jaune", p.x, sol + 2.3f, p.y, 2f, 0.9f, 8);
         }
-        // Les trois immeubles : deux ailes blanches, et le plus haut au fond.
-        Immeuble("Blanc", -33f, 2f, 15f, 46f, 20f, 6);
-        Immeuble("Blanc", 33f, 2f, 15f, 46f, 20f, 6);
-        Immeuble("Creme", 0f, 33.5f, 46f, 15f, 26f, 8);
-        // Balcons filants côté piscine.
-        for (int e = 1; e < 6; e++)
-        {
-            Pose("Pierre", -24.9f, sol + e * 3.33f, 2f, 1.3f, 0.18f, 44f);
-            Pose("Pierre", 24.9f, sol + e * 3.33f, 2f, 1.3f, 0.18f, 44f);
-        }
-        for (int e = 1; e < 8; e++)
-            Pose("Pierre", 0f, sol + e * 3.25f, 25.4f, 44f, 0.18f, 1.3f);
-        // Halls d'entrée.
-        Pose("Sombre", -25.4f, sol, -12f, 0.14f, 2.7f, 3f);
-        Pose("Sombre", 25.4f, sol, -12f, 0.14f, 2.7f, 3f);
-        Pose("Sombre", 0f, sol, 25.92f, 4f, 2.7f, 0.14f);
+        // Le plongeoir, la douche et le local de la piscine.
+        Pose("Blanc", 0f, sol + 0.1f, 6.2f, 1.2f, 0.9f, 2.4f);
+        Pose("Bleu", 0f, sol + 1f, 5f, 0.8f, 0.1f, 3.6f);
+        Cylindre("Metal", 19f, sol + 0.1f, 9f, 0.06f, 2.3f, 6);
+        Pose("Metal", 18.7f, sol + 2.3f, 9f, 0.7f, 0.08f, 0.12f);
+        // Les allées dallées qui font le tour, jusqu'aux portes.
+        Pose("Pave", -23.9f, sol, 2f, 3.8f, 0.05f, 44f);
+        Pose("Pave", 23.9f, sol, 2f, 3.8f, 0.05f, 44f);
+        Pose("Pave", 0f, sol, 18.6f, 44f, 0.05f, 15.2f);
+        // Massifs fleuris le long de la plage, côté rue, et lanternes aux quatre coins.
+        Massif(-13f, -20.4f, 14f, 1.8f, "Rouge");
+        Massif(13f, -20.4f, 14f, 1.8f, "Jaune");
+        Lampadaire(-22.6f, -19.6f, 1f, 0f);
+        Lampadaire(22.6f, -19.6f, -1f, 0f);
+        Lampadaire(-22.6f, 12f, 1f, 0f);
+        Lampadaire(22.6f, 12f, -1f, 0f);
         // La haie sur la rue et le portail.
         Pose("Haie", -23.5f, sol, -42.8f, 39f, 1.4f, 1.2f);
         Pose("Haie", 23.5f, sol, -42.8f, 39f, 1.4f, 1.2f);
         Pose("Pierre", -3.6f, sol, -42.8f, 1f, 2.4f, 1.4f);
         Pose("Pierre", 3.6f, sol, -42.8f, 1f, 2.4f, 1.4f);
+        Pose("Sombre", 0f, sol + 2.2f, -42.8f, 8.2f, 0.16f, 0.3f);          // la traverse du portail
     }
 
+    /// <summary>Six immeubles à terrasses autour de la piscine : deux ailes de chaque côté et le fond ; palmiers et arbres.</summary>
     static void PlanterLaResidence(Transform racine)
     {
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_01_Color02", "Aile ouest 1", 22.7f, -34.5f, -10f, 90f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_01_Color02", "Aile ouest 2", 22.7f, -34.5f, 14f, 90f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_01_Color02", "Aile est 1", 22.7f, 34.5f, -10f, 270f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_01_Color02", "Aile est 2", 22.7f, 34.5f, 14f, 270f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_01_Color03", "Fond 1", 22.7f, -11.9f, 34.8f, 180f);
+        Immeuble(racine, "SPW_Urban_Bldg_Apartment_01_Color03", "Fond 2", 22.7f, 11.9f, 34.8f, 180f);
         int n = 0;
-        foreach (Vector2 p in new[] { new Vector2(-12f, -30f), new Vector2(12f, -30f), new Vector2(-20f, 17f), new Vector2(20f, 17f), new Vector2(-38f, -34f), new Vector2(38f, -34f), new Vector2(-36f, 36f), new Vector2(36f, 36f) })
+        foreach (Vector2 p in new[] { new Vector2(-19f, -24f), new Vector2(19f, -24f), new Vector2(-21.5f, 16.5f), new Vector2(21.5f, 16.5f) })
+            Arbre(racine, n % 2 == 0 ? "Tree_Palm_01" : "Tree_Palm_02", "Palmier " + (++n), 2.8f, p.x, p.y, n * 71f);
+        foreach (Vector2 p in new[] { new Vector2(-12f, -32f), new Vector2(12f, -32f), new Vector2(-38f, -34f), new Vector2(38f, -34f), new Vector2(-37f, 37f), new Vector2(37f, 37f), new Vector2(-26f, -34f), new Vector2(26f, -34f) })
             AjouterModele(racine, Arbres + (n % 2 == 0 ? "SPW_Natures_Tree_02.prefab" : "SPW_Natures_Tree_01.prefab"), "Arbre " + (++n), 3.4f, new Vector3(p.x, sol, p.y), n * 61f);
     }
 
@@ -235,25 +278,41 @@ public static class FabriqueQuartiers
     static void DessinerLaGare()
     {
         Pose("Pave", 0f, 0f, 0f, 37.6f, sol, 37.6f);
-        // Le bâtiment voyageurs : une halle de pierre à grande verrière.
-        Pose("Pierre", 2f, sol, 1f, 24f, 9f, 12f);
-        ToitDeuxPans("Toit", "Pierre", 2f, sol + 9f, 1f, 24.8f, 12.8f, 3.6f);
-        Pose("Vitre", 2f, sol + 3.2f, -5.06f, 15f, 4.8f, 0.12f);
-        foreach (float x in new[] { -3f, 2f, 7f })
-            Pose("Pierre", x - 2.5f, sol + 3.2f, -5.1f, 0.4f, 4.8f, 0.16f);        // meneaux de la verrière
-        foreach (float x in new[] { -2f, 2f, 6f })
-            Pose("Sombre", x, sol, -5.06f, 2.2f, 2.8f, 0.12f);                      // les portes
-        Pose("Bleu", 2f, sol + 8.1f, -5.08f, 9f, 0.8f, 0.1f);                       // l'enseigne
-        Pose("Metal", 2f, sol + 3f, -6.6f, 17f, 0.16f, 3f);                         // la marquise
-        // La tour de l'horloge.
-        Pose("Pierre", -13.5f, sol, 1f, 5.2f, 15f, 5.2f);
-        Pyramide("Toit", -13.5f, sol + 15f, 1f, 5.8f, 3.2f);
-        Pose("Blanc", -13.5f, sol + 11.4f, -1.66f, 2.4f, 2.4f, 0.1f);
-        Pose("Sombre", -13.5f, sol + 12.5f, -1.72f, 0.14f, 1f, 0.06f);
-        Pose("Sombre", -13.1f, sol + 12.5f, -1.72f, 0.8f, 0.14f, 0.06f);
-        // Un banc et un plan de la ville sur le parvis.
-        Pose("BrunNoir", 11f, sol, -10f, 2.4f, 0.5f, 0.6f);
-        Pose("Bleu", -8f, sol, -11f, 1.6f, 2.2f, 0.2f);
+        // Le parvis : une chaussée pour les taxis, deux massifs, l'horloge sur son mât, des bancs.
+        Pose("Bitume", 0f, sol, -15.4f, 36f, 0.05f, 5.6f);
+        for (float x = -15f; x <= 15f; x += 5f)
+            Pose("Blanc", x, sol + 0.05f, -15.4f, 2.4f, 0.03f, 0.18f);
+        Massif(-11f, -10.6f, 7f, 1.6f, "Rouge");
+        Massif(11f, -10.6f, 7f, 1.6f, "Jaune");
+        Cylindre("Sombre", 0f, sol, -10.8f, 0.14f, 4.6f, 6);
+        Pose("Sombre", 0f, sol + 4.6f, -10.8f, 1.5f, 1.5f, 0.5f);
+        Pose("Blanc", 0f, sol + 4.75f, -11.07f, 1.2f, 1.2f, 0.06f);
+        Pose("Blanc", 0f, sol + 4.75f, -10.53f, 1.2f, 1.2f, 0.06f);
+        Pose("Sombre", 0f, sol + 5.3f, -11.11f, 0.08f, 0.5f, 0.04f);
+        Pose("Sombre", 0.18f, sol + 5.3f, -11.11f, 0.4f, 0.08f, 0.04f);
+        Banc(-5.2f, -11.4f, true);
+        Banc(5.2f, -11.4f, true);
+        Lampadaire(-17f, -11.6f, 1f, 0f);
+        Lampadaire(17f, -11.6f, -1f, 0f);
+        // Derrière la gare : le passage vers les quais, sous un auvent, et un plan de la ville.
+        Pose("Beton", 0f, sol, 15.6f, 36f, 0.12f, 5.2f);
+        Pose("Jaune", 0f, sol + 0.12f, 17.7f, 36f, 0.03f, 0.3f);
+        Pose("Bleu", -15.4f, sol, -9f, 1.6f, 2.2f, 0.2f);
+        Pose("Blanc", -15.4f, sol + 0.5f, -9.12f, 1.3f, 1.4f, 0.04f);
+    }
+
+    /// <summary>La gare du pack, ses panneaux de quai, un taxi qui attend et deux arbres sur le parvis.</summary>
+    static void InstallerLaGare(Transform racine)
+    {
+        AjouterModele(racine, GareDuPack + "SPW_Urban_Train Station.prefab", "Batiment", 29f, new Vector3(0f, sol, 3f), 180f, false);
+        AjouterModele(racine, GareDuPack + "SPW_Urban_Train Station_Platform Sign_02.prefab", "Panneau 1", 2.7f, new Vector3(-10f, sol + 0.12f, 16.2f), 90f, false);
+        AjouterModele(racine, GareDuPack + "SPW_Urban_Train Station_Platform Sign_01.prefab", "Panneau 2", 1.4f, new Vector3(10f, sol + 0.12f, 16.2f), 90f, false);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Taxi.prefab", "Voiture 1", 4.3f, new Vector3(-7f, sol, -15.4f), 90f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Taxi.prefab", "Voiture 2", 4.3f, new Vector3(-1f, sol, -15.4f), 90f);
+        Arbre(racine, "Tree_01", "Arbre 1", 3f, -16.4f, -6f, 0f);
+        Arbre(racine, "Tree_02", "Arbre 2", 3f, 16.4f, -6f, 70f);
+        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Bench_01.prefab", "Banc 1", 2f, new Vector3(-12f, sol + 0.12f, 14.2f), 0f, false);
+        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Bench_01.prefab", "Banc 2", 2f, new Vector3(12f, sol + 0.12f, 14.2f), 0f, false);
     }
 
     #endregion
@@ -263,67 +322,57 @@ public static class FabriqueQuartiers
     static void DessinerLAeroport()
     {
         Pose("Herbe", 0f, 0f, 0f, 97.6f, sol, 97.6f);
-        // La piste, au fond, et son balisage.
-        Pose("Bitume", 0f, sol, 34f, 96f, 0.06f, 18f);
-        for (float x = -42f; x <= 42f; x += 8f)
-            Pose("Blanc", x, sol + 0.06f, 34f, 4f, 0.03f, 0.5f);
-        foreach (float x in new[] { -46f, 46f })
-            for (float z = 28f; z <= 40f; z += 3f)
-                Pose("Blanc", x, sol + 0.06f, z, 3f, 0.03f, 1.2f);
-        // Le tarmac et la bretelle vers la piste.
-        Pose("Bitume", -8f, sol, 4f, 62f, 0.05f, 30f);
-        Pose("Bitume", 20f, sol, 22f, 8f, 0.05f, 8f);
-        Pose("Jaune", -8f, sol + 0.05f, 12f, 58f, 0.03f, 0.25f);
-        // L'aérogare : une longue halle vitrée sous un auvent de métal.
-        Pose("Blanc", -8f, sol, -24f, 58f, 9f, 16f);
-        Pose("Vitre", -8f, sol + 1.2f, -32.06f, 54f, 6f, 0.12f);
-        Pose("Vitre", -8f, sol + 1.2f, -15.94f, 54f, 6f, 0.12f);
-        for (float x = -32f; x <= 16f; x += 6f)
-            Pose("Blanc", x, sol + 1.2f, -32.1f, 0.5f, 6f, 0.2f);
-        Pose("Metal", -8f, sol + 9f, -25f, 61f, 0.5f, 21f);
-        Pose("Bleu", -8f, sol + 9.5f, -33f, 16f, 1.6f, 0.3f);
-        foreach (float x in new[] { -20f, -8f, 4f })
-            Pose("Sombre", x, sol, -32.08f, 3f, 2.8f, 0.14f);
-        // La passerelle d'embarquement.
-        Pose("Metal", -18f, sol + 3f, -11f, 2.6f, 2.4f, 10f);
-        Cylindre("Metal", -18f, sol, -7f, 0.3f, 3f, 6);
-        // La tour de contrôle.
-        Cylindre("Beton", 34f, sol, -24f, 2.3f, 23f, 8);
-        Cylindre("Vitre", 34f, sol + 23f, -24f, 4.2f, 3f, 8);
-        Cylindre("Toit", 34f, sol + 26f, -24f, 4.6f, 0.5f, 8);
-        Cylindre("Rouge", 34f, sol + 26.5f, -24f, 0.12f, 3f, 6);
-        // Le hangar.
-        Pose("Metal", 36f, sol, 4f, 20f, 9f, 18f);
-        ToitDeuxPans("Toit", "Metal", 36f, sol + 9f, 4f, 20.6f, 18.6f, 3f);
-        Pose("Sombre", 25.94f, sol, 4f, 0.12f, 7f, 13f);
-        // Un avion au parking : fuselage, ailes, dérive, réacteurs.
-        const float ax = -18f, az = 2f;
-        Pose("Blanc", ax, sol + 2.4f, az, 3.2f, 3.2f, 26f);
-        Pose("Blanc", ax, sol + 2.7f, az - 14.2f, 2.4f, 2.4f, 2.6f);
-        Pose("Vitre", ax, sol + 4.2f, az - 14.4f, 2.2f, 0.7f, 1.4f);
-        Pose("Blanc", ax, sol + 2.9f, az + 0.5f, 28f, 0.4f, 5f);
-        Pose("Blanc", ax, sol + 4.6f, az + 11.5f, 10f, 0.3f, 3f);
-        Pose("Bleu", ax, sol + 5.6f, az + 11f, 0.4f, 4.6f, 4f);
-        Pose("Vitre", ax - 1.62f, sol + 4.2f, az - 1f, 0.06f, 0.5f, 18f);
-        Pose("Vitre", ax + 1.62f, sol + 4.2f, az - 1f, 0.06f, 0.5f, 18f);
-        foreach (float dx in new[] { -7f, 7f })
-            Pose("Metal", ax + dx, sol + 1.7f, az - 0.5f, 1.5f, 1.5f, 3.4f);
-        foreach (float dz in new[] { -10f, 2f })
-            Pose("Sombre", ax, sol, az + dz, 1.6f, 2.4f, 0.8f);
-        // Le dépose-minute, côté rue.
-        Pose("Bitume", -8f, sol, -41f, 70f, 0.05f, 9f);
-        for (float x = -38f; x <= 22f; x += 4f)
-            Pose("Blanc", x, sol + 0.05f, -41f, 0.16f, 0.03f, 5f);
-        // La manche à air.
-        Cylindre("Metal", 44f, sol, 20f, 0.1f, 5f, 6);
-        Pose("Rouge", 45.2f, sol + 4.4f, 20f, 2.4f, 0.6f, 0.6f);
+        // Le dépose-minute, côté rue, et les deux parkings de part et d'autre du hall.
+        Pose("Bitume", 0f, sol, -45.6f, 96f, 0.05f, 6f);
+        for (float x = -44f; x <= 44f; x += 6f)
+            Pose("Blanc", x, sol + 0.05f, -45.6f, 3f, 0.03f, 0.18f);
+        Pose("Pave", 0f, sol, -41.6f, 30f, 0.07f, 2.2f);
+        foreach (float cote in new[] { -1f, 1f })
+        {
+            Pose("Bitume", cote * 26.5f, sol, -35.4f, 21f, 0.05f, 13.6f);
+            for (float x = 17.5f; x <= 35.5f; x += 3f)
+                Pose("Blanc", cote * x, sol + 0.05f, -32.2f, 0.16f, 0.03f, 5f);
+            Pose("Haie", cote * 26.5f, sol, -27.6f, 21f, 0.9f, 1f);
+            Lampadaire(cote * 16.6f, -36f, cote, 0f);
+            Lampadaire(cote * 36.4f, -36f, -cote, 0f);
+        }
+        // Le pied de la tour de contrôle et le grillage qui ferme les pistes.
+        Pose("Beton", 43f, sol, -34f, 9f, 0.12f, 9f);
+        for (float x = -47f; x <= 47f; x += 6f)
+        {
+            if (Mathf.Abs(x) < 27f) continue;
+            Cylindre("Metal", x, sol, -26.6f, 0.06f, 2.2f, 6);
+        }
+        Pose("Metal", -37.5f, sol + 2.1f, -26.6f, 21f, 0.06f, 0.06f);
+        Pose("Metal", 37.5f, sol + 2.1f, -26.6f, 21f, 0.06f, 0.06f);
+        // La manche à air, au bord de la piste.
+        Cylindre("Metal", 45f, sol + 0.1f, 30f, 0.1f, 5f, 6);
+        Pose("Rouge", 46.2f, sol + 4.5f, 30f, 2.4f, 0.6f, 0.6f);
+        Pose("Blanc", 46.2f, sol + 4.5f, 30f, 0.8f, 0.62f, 0.62f);
     }
 
-    static void GarerDevantLAerogare(Transform racine)
+    /// <summary>
+    /// L'aéroport du pack, à l'échelle de la parcelle : la piste et son tarmac au fond, l'aérogare et ses passerelles
+    /// face à la rue, deux avions à leur porte, la tour de contrôle, le hangar et un hélicoptère.
+    /// </summary>
+    static void InstallerLAeroport(Transform racine)
     {
-        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 1", 4.3f, new Vector3(-28f, sol, -41f), 0f);
-        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 2", 4.3f, new Vector3(-4f, sol, -41f), 180f);
-        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 3", 4.3f, new Vector3(12f, sol, -41f), 0f);
+        // La piste du pack est modelée dans la longueur de z, sa bande à l'ouest : tournée d'un quart, la bande passe au fond.
+        AjouterModele(racine, Aerodrome + "SPW_Urban_Airport_Runway.prefab", "Piste", 97.4f, new Vector3(0f, sol, 12.2f), 90f, false);
+        AjouterModele(racine, Aerodrome + "SPW_Urban_Airport_Terminal.prefab", "Aerogare", 50f, new Vector3(0f, sol + 0.1f, -25.2f), 0f, false);
+        AjouterModele(racine, Aerodrome + "SPW_Urban_Airport_Tower.prefab", "Tour", 7.4f, new Vector3(43f, sol + 0.12f, -34f), 0f, false);
+        AjouterModele(racine, Aerodrome + "SPW_Urban_Airport_Hangar.prefab", "Hangar", 22f, new Vector3(38.6f, sol + 0.1f, -9f), 0f, false);
+        AjouterModele(racine, Avions + "SPW_Vehicle_Air_Airplane_01.prefab", "Avion 1", 21f, new Vector3(-16.4f, sol + 0.1f, 2.6f), 180f, false);
+        AjouterModele(racine, Avions + "SPW_Vehicle_Air_Airplane_03.prefab", "Avion 2", 21f, new Vector3(6.4f, sol + 0.1f, 2.6f), 180f, false);
+        AjouterModele(racine, Avions + "SPW_Vehicle_Air_Helicopter_01.prefab", "Helicoptere", 8.4f, new Vector3(-39f, sol + 0.1f, -10f), 40f, false);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Taxi.prefab", "Voiture 1", 4.3f, new Vector3(-8f, sol, -44.4f), 90f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Bus_Color01.prefab", "Voiture 2", 9.4f, new Vector3(8f, sol, -44.4f), 90f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture 3", 4.3f, new Vector3(-28f, sol, -32.2f), 0f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color02.prefab", "Voiture 4", 4.3f, new Vector3(-22f, sol, -32.2f), 180f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color03.prefab", "Voiture 5", 4.3f, new Vector3(25f, sol, -32.2f), 0f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Muscle Car_Color02.prefab", "Voiture 6", 4.3f, new Vector3(34f, sol, -32.2f), 180f);
+        Arbre(racine, "Tree_02", "Arbre 1", 3f, -45.5f, -40f, 0f);
+        Arbre(racine, "Tree_01", "Arbre 2", 3f, 37f, -41.4f, 80f);
     }
 
     #endregion

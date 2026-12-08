@@ -20,6 +20,53 @@ namespace CityShowdown.Tests
             }
         }
 
+        /// <summary>Ce qu'un bâtiment apporte, pour le comparer à ceux de sa famille : places, culture, attrait, emplois.</summary>
+        static bool Apport(Amenagement a, out string famille, out int apport)
+        {
+            famille = null; apport = 0;
+            foreach (string propriete in new[] { "NiveauCulture", "ImpactTourisme", "CapaciteMax" })
+            {
+                if (a.GetType().Name != "Culture" && a.GetType().Name != "Tourisme" && !(a is Logement)) continue;
+                System.Reflection.PropertyInfo p = a.GetType().GetProperty(propriete, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                if (p == null) continue;
+                famille = a.GetType().Name + (a is Logement ? " " + ((Logement)a).Classe : "");
+                apport = (int)p.GetValue(a, null);
+                return true;
+            }
+            if (a.GetType().Name == "Commercant")
+            {
+                famille = "Commercant";
+                foreach (string propriete in new[] { "NbrEmployeMaxOuvriere", "NbrEmployeMaxMoyenne", "NbrEmployeMaxAise" })
+                    apport += (int)a.GetType().GetProperty(propriete).GetValue(a, null);
+                return true;
+            }
+            return false;
+        }
+
+        [Test]
+        public void AucunBatimentNEstInutile()
+        {
+            // Un bâtiment est inutile si un autre de sa famille apporte au moins autant en étant
+            // au plus aussi cher, aussi coûteux, aussi grand, aussi sale et aussi tardif — et mieux sur un point.
+            foreach (string nomA in Catalogue.Noms)
+            {
+                Amenagement a = Catalogue.Creer(nomA);
+                string familleA; int apportA;
+                if (!Apport(a, out familleA, out apportA)) continue;
+                Assert.Greater(apportA, 0, nomA + " n'apporte rien");
+                foreach (string nomB in Catalogue.Noms)
+                {
+                    Amenagement b = Catalogue.Creer(nomB);
+                    string familleB; int apportB;
+                    if (nomA == nomB || !Apport(b, out familleB, out apportB) || familleA != familleB) continue;
+                    int coutA = ((Batiment)a).CoutMensuel, coutB = ((Batiment)b).CoutMensuel;
+                    bool auMoinsAussiBien = apportB >= apportA && b.Prix <= a.Prix && coutB <= coutA && b.Taille <= a.Taille && b.Pollution <= a.Pollution && b.Niveau <= a.Niveau;
+                    bool mieux = apportB > apportA || b.Prix < a.Prix || coutB < coutA || b.Taille < a.Taille || b.Pollution < a.Pollution || b.Niveau < a.Niveau;
+                    Assert.IsFalse(auMoinsAussiBien && mieux, nomA + " ne sert à rien : " + nomB + " fait au moins aussi bien partout");
+                }
+            }
+        }
+
         [Test]
         public void ChaqueAppelCreeUnNouvelExemplaire()
         {

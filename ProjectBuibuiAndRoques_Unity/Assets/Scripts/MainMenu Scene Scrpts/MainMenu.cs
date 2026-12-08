@@ -51,8 +51,7 @@ public class MainMenu : MonoBehaviour {
 
         charger.onClick.AddListener(() =>
         {
-            boxLoadSaves.gameObject.SetActive(true);
-            boxMainMenu.gameObject.SetActive(false);
+            SauvegardesBox.Ouvrir(transform, boxMainMenu.gameObject);
         });
 
         parametres.onClick.AddListener(() =>
@@ -91,11 +90,20 @@ public class MainMenu : MonoBehaviour {
             UiRuntime.Placer(rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f),
                 new Vector2(hauteur * dessin.width / dessin.height, hauteur));
             t.gameObject.SetActive(false);
+            logo = rt.gameObject;
         }
         // Le mot « MENU » au-dessus des boutons ne dit rien de plus que le logo : il lui laisse la place.
         if (boxMainMenu != null)
             foreach (Text t in boxMainMenu.GetComponentsInChildren<Text>(true))
                 if (t.text == "MENU") t.gameObject.SetActive(false);
+    }
+
+    GameObject logo;
+
+    void Update()
+    {
+        // Le logo n'est chez lui que sur la page d'accueil : il laisse la place aux autres fenêtres.
+        if (logo != null && boxMainMenu != null && logo.activeSelf != boxMainMenu.gameObject.activeSelf) logo.SetActive(boxMainMenu.gameObject.activeSelf);
     }
 
     void LeaveGame()

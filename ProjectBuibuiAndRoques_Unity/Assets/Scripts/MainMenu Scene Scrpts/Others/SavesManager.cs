@@ -107,6 +107,29 @@ namespace Assets.Scripts.Others
             return saves;
         }
 
+        class ApercuDePartie
+        {
+            public ModeDeJeu Mode = ModeDeJeu.BacASable;
+            public int NumeroTour = 0, PopulationAisee = 0, PopulationMoyenne = 0, PopulationOuvriere = 0;
+            public float Argent = 0f;
+        }
+
+        /// <summary>Une ligne qui résume une partie enregistrée (mode, mois, habitants, caisse) ; vide si elle est illisible.</summary>
+        public static string Apercu(string saveKey)
+        {
+            try
+            {
+                ApercuDePartie a = JsonConvert.DeserializeObject<ApercuDePartie>(File.ReadAllText(CheminSave(saveKey)));
+                if (a == null) return "";
+                return ConfigPartie.Pour(a.Mode).Nom + "  ·  mois " + (a.NumeroTour + 1) + "  ·  "
+                    + Texte.Nombre(a.PopulationAisee + a.PopulationMoyenne + a.PopulationOuvriere) + " hab.  ·  " + Texte.Euros(a.Argent);
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
         public static void LoadGame(string saveKey)
         {
             Ville v;

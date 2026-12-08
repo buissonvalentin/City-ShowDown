@@ -46,8 +46,66 @@ public class CapturesAuto : MonoBehaviour
     {
         yield return new WaitForEndOfFrame();
         ScreenCapture.CaptureScreenshot(Path.Combine(dossier, nom + ".png"));
+        RelverLesTextesQuiDebordent(nom);
         yield return null;
         yield return null;
+    }
+
+    readonly HashSet<string> debordementsVus = new HashSet<string>();
+
+    /// <summary>
+    /// Note dans textes.txt chaque texte affiché qui dépasse de sa case : la case est le premier parent qui a un fond
+    /// (ou un masque) ; le texte dépasse si, une fois mis en page, il est plus large ou plus haut qu'elle.
+    /// </summary>
+    void RelverLesTextesQuiDebordent(string capture)
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        Vector3[] coins = new Vector3[4];
+        foreach (UnityEngine.UI.Text t in FindObjectsOfType<UnityEngine.UI.Text>())
+        {
+            if (!t.isActiveAndEnabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.05f) continue;
+            Canvas canvas = t.canvas;
+            if (canvas == null || !canvas.isActiveAndEnabled) continue;
+            CanvasGroup groupe = t.GetComponentInParent<CanvasGroup>();
+            if (groupe != null && groupe.alpha < 0.05f) continue;
+            RectTransform caseDuTexte = null;
+            for (Transform p = t.transform.parent; p != null && caseDuTexte == null; p = p.parent)
+            {
+                UnityEngine.UI.Image fond = p.GetComponent<UnityEngine.UI.Image>();
+                if ((fond != null && fond.enabled && fond.color.a > 0.05f) || p.GetComponent<UnityEngine.UI.RectMask2D>() != null) caseDuTexte = p as RectTransform;
+            }
+            if (caseDuTexte == null || t.GetComponentInParent<UnityEngine.UI.ScrollRect>() != null) continue;
+            Rect propre = t.rectTransform.rect;
+            if (propre.width < 1f || propre.height < 1f) continue;
+            float echelle = t.rectTransform.lossyScale.x;
+            bool plie = t.horizontalOverflow == HorizontalWrapMode.Wrap;
+            TextGenerationSettings reglages = t.GetGenerationSettings(new Vector2(plie ? propre.width : 0f, 0f));
+            reglages.resizeTextForBestFit = false;
+            int taille = t.fontSize;
+            if (t.resizeTextForBestFit) { taille = Mathf.Max(1, t.resizeTextMinSize); reglages.fontSize = taille; }
+            TextGenerator generateur = new TextGenerator();
+            float largeur = generateur.GetPreferredWidth(t.text, reglages) / t.pixelsPerUnit;
+            float hauteur = generateur.GetPreferredHeight(t.text, reglages) / t.pixelsPerUnit;
+            if (plie) largeur = Mathf.Min(largeur, propre.width);
+            // Où tombe le texte : dans son propre cadre, calé selon son alignement.
+            t.rectTransform.GetWorldCorners(coins);
+            float gauche = coins[0].x, bas = coins[0].y, droite = coins[2].x, haut = coins[2].y;
+            int colonne = (int)t.alignment % 3, rangee = (int)t.alignment / 3;
+            float l = largeur * echelle, h = hauteur * echelle;
+            float x0 = colonne == 0 ? gauche : colonne == 1 ? (gauche + droite - l) / 2f : droite - l;
+            float y1 = rangee == 0 ? haut : rangee == 1 ? (haut + bas + h) / 2f : bas + h;
+            caseDuTexte.GetWorldCorners(coins);
+            float marge = 3f * echelle;
+            float depasseX = Mathf.Max(coins[0].x - x0, x0 + l - coins[2].x), depasseY = Mathf.Max(coins[0].y - (y1 - h), y1 - coins[2].y);
+            if (depasseX <= marge && depasseY <= marge) continue;
+            string chemin = t.name;
+            for (Transform p = t.transform.parent; p != null && chemin.Length < 110; p = p.parent) chemin = p.name + "/" + chemin;
+            string extrait = t.text.Replace("\n", " / ");
+            if (extrait.Length > 70) extrait = extrait.Substring(0, 70) + "…";
+            string ligne = chemin + " | « " + extrait + " » | dépasse de " + Mathf.RoundToInt(Mathf.Max(0f, depasseX) / echelle) + " en large, " + Mathf.RoundToInt(Mathf.Max(0f, depasseY) / echelle) + " en haut";
+            if (debordementsVus.Add(chemin + extrait)) sb.AppendLine(capture + " | " + ligne);
+        }
+        if (sb.Length > 0) File.AppendAllText(Path.Combine(dossier, "textes.txt"), sb.ToString());
     }
 
     static void Viser(Vector3 position, Vector3 angles)
@@ -289,6 +347,14 @@ public class CapturesAuto : MonoBehaviour
         // La page d'accueil est animée : une seconde vue un peu plus tard, puis les paramètres (aller et retour).
         yield return new WaitForSecondsRealtime(6f);
         yield return Capturer("01a-menu-plus-tard");
+        menu.charger.onClick.Invoke();
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("01d-sauvegardes");
+        UnityEngine.UI.Button retourDesParties = null;
+        SauvegardesBox parties = FindObjectOfType<SauvegardesBox>();
+        if (parties != null) foreach (UnityEngine.UI.Button b in parties.GetComponentsInChildren<UnityEngine.UI.Button>()) if (b.name == "Retour") retourDesParties = b;
+        if (retourDesParties != null) retourDesParties.onClick.Invoke();
+        yield return new WaitForSecondsRealtime(0.3f);
         menu.parametres.onClick.Invoke();
         yield return new WaitForSecondsRealtime(0.5f);
         yield return Capturer("01b-parametres");
@@ -720,6 +786,15 @@ public class CapturesAuto : MonoBehaviour
         }
         yield return new WaitForSecondsRealtime(0.5f);
         yield return Capturer("11d-riviere");
+        // Le bout de la rivière : elle doit quitter la carte et gagner la mer du décor.
+        Relief3D leRelief = FindObjectOfType<Relief3D>();
+        float xAuBord = leRelief != null && !float.IsNaN(leRelief.MilieuDuLit(0f)) ? leRelief.MilieuDuLit(0f) : 500f;
+        Viser(new Vector3(xAuBord + 25f, 80f, 110f), new Vector3(33f, 184f, 0f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("11d2-vers-la-mer");
+        Viser(new Vector3(560f, 120f, -70f), new Vector3(42f, 195f, 0f));
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return Capturer("11d3-embouchure");
         souris.enabled = true;
         ui.CacherFiche();
 
@@ -1333,6 +1408,11 @@ public class CapturesAuto : MonoBehaviour
         SavesManager.PopulateMap(v);
         yield return new WaitForSecondsRealtime(1f);
         File.WriteAllText(Path.Combine(dossier, "refus.txt"), refus.ToString());
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-nuit") >= 0)
+        {
+            Ambiance.AllerA(0.86f);
+            yield return new WaitForSecondsRealtime(6f);
+        }
         if (plans) { yield return Plans(poses); yield break; }
         if (scenes) { yield return ScenesDesBatiments(poses); yield break; }
 

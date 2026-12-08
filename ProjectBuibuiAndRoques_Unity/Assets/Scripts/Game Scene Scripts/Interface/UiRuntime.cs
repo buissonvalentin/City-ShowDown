@@ -415,6 +415,9 @@ public class Infobulle : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     public string texte;
     /// <summary>Si renseignée, calcule le texte au moment de l'affichage (valeurs à jour).</summary>
     public System.Func<string> source;
+    /// <summary>Sous le texte, des chiffres à pictogramme (fiche d'achat d'un bâtiment), puis une note d'une ligne.</summary>
+    public System.Func<System.Collections.Generic.List<Fiche.Picto>> chiffres;
+    public System.Func<string> pied;
 
     public static Infobulle Ajouter(Component cible, string texte)
     {

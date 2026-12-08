@@ -29,6 +29,8 @@ public class Relief3D : MonoBehaviour
     /// <summary>Demi-largeur de la tranchée ouverte dans le sol, de part et d'autre du milieu de la rivière.</summary>
     const float DemiLit = 11.5f;
     const float NiveauDeLEau = -0.75f;
+    // Au sud de la carte, la rivière gagne la mer du décor par le vallon qui s'ouvre entre deux collines.
+    const float XDuVallon = 520f, ZDuCoude = -120f, ZDeLaMer = -218f, ZDeLEmbouchure = -226f, NiveauDeLaMer = 0.1f;
     /// <summary>Une section du lit tous les cinq mètres : la courbe reste douce.</summary>
     const float PasDuLit = 5f;
     // Profil en travers du lit : écart au milieu de la rivière, et profondeur à cet endroit.
@@ -176,6 +178,18 @@ public class Relief3D : MonoBehaviour
             xDuLit.Add(Mathf.Lerp(lisses[i], lisses[i + 1], rang - i));
         }
 
+        // Au-delà du bord sud : une courbe douce jusqu'au vallon, puis tout droit jusqu'à la mer.
+        float xAuBord = xDuLit[0];
+        List<float> zAval = new List<float>(), xAval = new List<float>();
+        for (float z = ZDeLEmbouchure; z < -0.01f; z += PasDuLit)
+        {
+            float t = Mathf.InverseLerp(ZDuCoude, 0f, z);
+            zAval.Add(z);
+            xAval.Add(Mathf.Lerp(XDuVallon, xAuBord, t * t * (3f - 2f * t)));
+        }
+        zDuLit.InsertRange(0, zAval);
+        xDuLit.InsertRange(0, xAval);
+
         // Le sol du jeu et le grand sol du décor (posé juste dessous) sont ouverts le long du lit.
         Transform parent = transform.parent;
         if (terrain == null && parent != null)
@@ -213,7 +227,6 @@ public class Relief3D : MonoBehaviour
         LitCreuse = true;
         ConstruireLeLit();
         Ruban("Riviere", 10.3f, NiveauDeLEau, MateriauDeLEau());
-        FermerLeBout(0, -1f);
         FermerLeBout(zDuLit.Count - 1, 1f);
         Debug.Log("Relief : lit de la rivière creusé sur " + zDuLit.Count + " sections, " + casesDEau.Count + " cases d'eau.");
     }
@@ -268,11 +281,15 @@ public class Relief3D : MonoBehaviour
             triangles.AddRange(new[] { i, i + 2, i + 3, i, i + 3, i + 1 });
         };
 
-        int n = zDuLit.Count;
-        float zDebut = zDuLit[0], zFin = zDuLit[n - 1];
+        // Seules les sections qui tombent sur ce sol le concernent (la carte s'arrête à son bord, le décor va jusqu'à la mer).
+        int premiere = 0, n = zDuLit.Count;
+        while (premiere < n - 1 && zDuLit[premiere] < z0 - 0.01f) premiere++;
+        while (n > premiere + 1 && zDuLit[n - 1] > z1 + 0.01f) n--;
+        if (n - premiere < 2) return null;
+        float zDebut = zDuLit[premiere], zFin = zDuLit[n - 1];
         if (z0 < zDebut - 0.01f) { point(x0, z0); point(x1, z0); relier(true); point(x0, zDebut); point(x1, zDebut); relier(false); }
-        for (int j = 0; j < n; j++) { point(x0, zDuLit[j]); point(Mathf.Max(x0, xDuLit[j] - DemiLit), zDuLit[j]); relier(j == 0); }
-        for (int j = 0; j < n; j++) { point(Mathf.Min(x1, xDuLit[j] + DemiLit), zDuLit[j]); point(x1, zDuLit[j]); relier(j == 0); }
+        for (int j = premiere; j < n; j++) { point(x0, zDuLit[j]); point(Mathf.Max(x0, xDuLit[j] - DemiLit), zDuLit[j]); relier(j == premiere); }
+        for (int j = premiere; j < n; j++) { point(Mathf.Min(x1, xDuLit[j] + DemiLit), zDuLit[j]); point(x1, zDuLit[j]); relier(j == premiere); }
         if (z1 > zFin + 0.01f) { point(x0, zFin); point(x1, zFin); relier(true); point(x0, z1); point(x1, z1); relier(false); }
 
         Mesh perce = new Mesh();
@@ -340,8 +357,10 @@ public class Relief3D : MonoBehaviour
         List<int> triangles = new List<int>();
         for (int j = 0; j < zDuLit.Count; j++)
         {
-            sommets.Add(new Vector3(xDuLit[j] - demiLargeur, 0f, zDuLit[j]));
-            sommets.Add(new Vector3(xDuLit[j] + demiLargeur, 0f, zDuLit[j]));
+            // À l'approche de la mer, l'eau remonte jusqu'à son niveau : la rivière s'y jette sans marche.
+            float remontee = hauteur < 0f ? Mathf.SmoothStep(0f, NiveauDeLaMer + 0.03f - hauteur, Mathf.InverseLerp(-140f, ZDeLaMer + 6f, zDuLit[j])) : 0f;
+            sommets.Add(new Vector3(xDuLit[j] - demiLargeur, remontee, zDuLit[j]));
+            sommets.Add(new Vector3(xDuLit[j] + demiLargeur, remontee, zDuLit[j]));
             textures.Add(new Vector2(0f, zDuLit[j] / 40f));
             textures.Add(new Vector2(1f, zDuLit[j] / 40f));
             if (j == 0) continue;

@@ -49,14 +49,14 @@ namespace ProjectRoquesAndBuiBui
             Ajouter("Maison Aisée", () => new Logement(3, ClasseSocial.aisee, 0, 400, "Maison Aisée", 200000, 3, 1));
             Ajouter("Immeuble de Luxe", () => new Logement(27, ClasseSocial.aisee, 0, 3500, "Immeuble de Luxe", 1600000, 4, 3));
             // Grands ensembles, débloqués en cours de partie : beaucoup de places d'un coup, sur une grande parcelle.
-            Ajouter("Poor Dream", () => new Logement(330, ClasseSocial.ouvriere, 0, 8000, "Poor Dream", 2800000, 6, 3));
-            Ajouter("Clos des Tilleuls", () => new Logement(170, ClasseSocial.moyenne, 0, 7500, "Clos des Tilleuls", 3400000, 6, 3));
-            Ajouter("Pool Résidence", () => new Logement(110, ClasseSocial.aisee, 0, 12000, "Pool Résidence", 5500000, 9, 3));
+            Ajouter("Poor Dream", () => new Logement(420, ClasseSocial.ouvriere, 0, 7000, "Poor Dream", 2600000, 6, 3));
+            Ajouter("Clos des Tilleuls", () => new Logement(200, ClasseSocial.moyenne, 0, 7000, "Clos des Tilleuls", 3200000, 6, 3));
+            Ajouter("Pool Résidence", () => new Logement(130, ClasseSocial.aisee, 0, 11000, "Pool Résidence", 5200000, 9, 3));
 
             // ----- Fermes : ouvriers, classe moyenne, aisés, production max, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Ferme Bio", () => new Primaire(6, 4, 1, 1000, 1000, "Ferme Bio", 400000, 4, 1));
-            Ajouter("Ferme t'a Bouc Heu", () => new Primaire(25, 20, 5, 2300, 2500, "Ferme t'a Bouc Heu", 1100000, 6, 2));
-            Ajouter("Ferme Eau Jé Aime", () => new Primaire(170, 100, 25, 5100, 6000, "Ferme Eau Jé Aime", 3100000, 10, 3));
+            Ajouter("Ferme t'a Bouc Heu", () => new Primaire(25, 20, 5, 3000, 2500, "Ferme t'a Bouc Heu", 1100000, 6, 2));
+            Ajouter("Ferme Eau Jé Aime", () => new Primaire(170, 100, 25, 9000, 6000, "Ferme Eau Jé Aime", 3100000, 10, 3));
 
             // ----- Eau : production max, aisés, classe moyenne, ouvriers, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Tous Allo", () => new CompagnieEau(7000, 4, 12, 20, 1000, "Tous Allo", 1200000, 4, 2));
@@ -77,7 +77,9 @@ namespace ProjectRoquesAndBuiBui
 
             // ----- Commerces : aisés, classe moyenne, ouvriers, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Caffe", () => new Commercant(4, 10, 6, 1500, "Caffe", 500000, 1, 1));
-            Ajouter("Draugueux", () => new Commercant(4, 10, 6, 1500, "Draugueux", 500000, 2, 1));
+            Ajouter("Draugueux", () => new Commercant(6, 16, 12, 2200, "Draugueux", 650000, 2, 1));
+            // La station-service : un petit commerce bon marché, qui salit un peu son coin.
+            Ajouter("Station Essence", () => new Commercant(2, 6, 8, 1000, "Station Essence", 350000, 2, 2));
             Ajouter("SuperMarché", () => new Commercant(15, 60, 45, 5000, "SuperMarché", 1700000, 5, 2));
 
             // ----- Bureaux : places, loyer (inutilisé), coût mensuel, nom, prix, taille, niveau -----
@@ -87,17 +89,16 @@ namespace ProjectRoquesAndBuiBui
 
             // ----- Culture : niveau de culture, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Gym", () => new Culture(1, 1000, "Gym", 400000, 1, 1));
-            Ajouter("Peau R Noeud", () => new Culture(1, 1000, "Peau R Noeud", 400000, 2, 1));
-            Ajouter("Station Essence", () => new Culture(1, 1000, "Station Essence", 350000, 2, 2));
-            Ajouter("Cinéma", () => new Culture(3, 2500, "Cinéma", 1100000, 3, 2));
-            Ajouter("Ecole", () => new Culture(2, 2500, "Ecole", 700000, 4, 3));
+            Ajouter("Peau R Noeud", () => new Culture(2, 1400, "Peau R Noeud", 650000, 2, 1));
+            Ajouter("Cinéma", () => new Culture(4, 2500, "Cinéma", 1100000, 3, 2));
+            Ajouter("Ecole", () => new Culture(4, 2500, "Ecole", 900000, 4, 3));
             Ajouter("Eglise", () => new Culture(3, 1500, "Eglise", 750000, 4, 3));
 
             // ----- Tourisme : impact, coût mensuel, nom, prix, taille, niveau -----
             Ajouter("Petit parc", () => new Tourisme(1, 1000, "Petit parc", 300000, 1, 1));
-            Ajouter("Maison Rhum Haine", () => new Tourisme(2, 2000, "Maison Rhum Haine", 550000, 2, 1));
+            Ajouter("Maison Rhum Haine", () => new Tourisme(3, 2000, "Maison Rhum Haine", 550000, 2, 1));
             Ajouter("Foret", () => new Tourisme(2, 2000, "Foret", 550000, 2, 2));
-            Ajouter("Centre 2C Minaire", () => new Tourisme(4, 4000, "Centre 2C Minaire", 1100000, 4, 2));
+            Ajouter("Centre 2C Minaire", () => new Tourisme(5, 3500, "Centre 2C Minaire", 1100000, 4, 2));
             Ajouter("Le Buisson", () => new Tourisme(8, 5000, "Le Buisson", 2200000, 4, 3));
             Ajouter("Le Roques", () => new Tourisme(8, 5000, "Le Roques", 2200000, 4, 3));
             Ajouter("The Hempire S'Tête Bulle Ding ", () => new Tourisme(14, 10000, "The Hempire S'Tête Bulle Ding ", 4000000, 4, 3));
@@ -133,7 +134,8 @@ namespace ProjectRoquesAndBuiBui
             Pollution("Ferme t'a Bouc Heu", 3);
             Pollution("Ferme Eau Jé Aime", 6);
             Pollution("Parking", 3);
-            Pollution("Station Essence", 4);
+            Pollution("Station Essence", 2);
+            Pollution("Clos des Tilleuls", -2);
             Pollution("Petit parc", -2);
             Pollution("Foret", -6);
             Pollution("Station d'épuration", -15);

@@ -27,13 +27,13 @@ public static class Fiche
     {
         switch (famille)
         {
-            case "Routes": return "<b>Routes</b>\nCliquez puis glissez pour tracer. Un bâtiment ne fonctionne que si une route reliée à la sortie de la ville passe devant son entrée.";
-            case "Logements": return "<b>Logements</b>\nLes habitants s'installent s'il y a de la place et si la ville est heureuse. Trois classes : ouvrière, moyenne, aisée.";
-            case "Ressources": return "<b>Ressources</b>\nEau, électricité et nourriture, pour les habitants mais aussi pour les fermes, les usines et les bureaux. Une pénurie fait chuter le bonheur ; ce qui produit beaucoup pour pas cher pollue.";
-            case "Emplois": return "<b>Emplois</b>\nUsines, commerces et bureaux donnent du travail et rapportent des impôts. Ils consomment de l'électricité ; les usines consomment aussi de l'eau et polluent.";
-            case "Culture": return "<b>Culture</b>\nÉcoles, cinémas, lieux de vie : la culture pèse autant que la nourriture dans le bonheur.";
-            case "Tourisme": return "<b>Tourisme</b>\nParcs et monuments rendent la ville attractive et rapportent des recettes. Parcs et forêts absorbent la pollution.";
-            default: return "<b>Services</b>\nLa mairie lève le plafond de " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Les transports ajoutent un peu de bonheur. La caserne contient les incendies, l'hôpital tient les canicules, la gare routière allège les routes, la banque fait travailler la caisse.";
+            case "Routes": return "<b>Routes</b>\nCliquez et glissez pour tracer. Chaque bâtiment veut une route devant son entrée.";
+            case "Logements": return "<b>Logements</b>\nTrois classes : ouvrière, moyenne, aisée. On s'y installe si la ville est heureuse.";
+            case "Ressources": return "<b>Ressources</b>\nEau, électricité, nourriture. Une pénurie fait chuter le bonheur.";
+            case "Emplois": return "<b>Emplois</b>\nDu travail et des impôts. Ils consomment de l'électricité ; les usines polluent.";
+            case "Culture": return "<b>Culture</b>\nÉcoles, cinémas, lieux de vie : elle pèse autant que la nourriture dans le bonheur.";
+            case "Tourisme": return "<b>Tourisme</b>\nParcs et monuments attirent du monde et rapportent. Parcs et forêts absorbent la pollution.";
+            default: return "<b>Services</b>\nMairie, secours, santé, transports, banque : chacun lève un frein de la ville.";
         }
     }
 
@@ -72,7 +72,7 @@ public static class Fiche
         if (a is Culture) return "Culture";
         if (a is GareFerroviaire) return "Train";
         if (a is Aeroport) return "Avion";
-        if (a is Tourisme) return "Camera";
+        if (a is Tourisme) return "Tourisme";
         if (a is Caserne) return "Fire";
         if (a is Hopital) return "Heart";
         if (a is Banque) return "Coin";
@@ -126,9 +126,9 @@ public static class Fiche
         CompagnieElectricite elec = a as CompagnieElectricite;
         if (elec != null) liste.Add(new Picto("Energy", "+" + Court(elec.ProductionMax), UiRuntime.Orange));
         Culture culture = a as Culture;
-        if (culture != null) liste.Add(new Picto("Book", "+" + culture.NiveauCulture, UiRuntime.Bleu));
+        if (culture != null) liste.Add(new Picto("Culture", "+" + culture.NiveauCulture, UiRuntime.Bleu));
         Tourisme tourisme = a as Tourisme;
-        if (tourisme != null) liste.Add(new Picto("Location", "+" + tourisme.ImpactTourisme, UiRuntime.Orange));
+        if (tourisme != null) liste.Add(new Picto("Tourisme", "+" + tourisme.ImpactTourisme, UiRuntime.Orange));
 
         int emplois = 0;
         Entreprise e = a as Entreprise;
@@ -214,7 +214,7 @@ public static class Fiche
         float energie = Ville.EnergieConsommeePar(a);
         if (energie > 0) parts.Add(Texte.Nombre(energie) + " d'électricité");
         string texte = parts.Count > 0 ? "Consomme " + string.Join(" et ", parts.ToArray()) + " par mois." : "";
-        if (a.Pollution > 0) texte += (texte == "" ? "" : "\n") + "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Pollution +" + a.Pollution + "</color> : pèse sur le bonheur et l'attractivité de toute la ville, surtout si elle est petite.";
+        if (a.Pollution > 0) texte += (texte == "" ? "" : "\n") + "<color=" + UiRuntime.Hex(UiRuntime.Orange) + ">Pollution +" + a.Pollution + "</color>";
         if (a.Pollution < 0) texte += (texte == "" ? "" : "\n") + "<color=" + UiRuntime.Hex(UiRuntime.Vert) + ">Absorbe " + (-a.Pollution) + " points de pollution.</color>";
         return texte;
     }
@@ -238,25 +238,111 @@ public static class Fiche
         return agrement >= 25f ? "très recherché" : agrement >= 5f ? "agréable" : agrement > -5f ? "neutre" : agrement > -25f ? "gêné" : "invivable";
     }
 
-    /// <summary>Texte de l'infobulle d'une carte du menu de construction.</summary>
+    /// <summary>Dans une suite de chiffres, marque le retour à la ligne.</summary>
+    static readonly Picto Ligne = new Picto(null, null, Color.clear);
+
+    public static string IconeDeClasse(ClasseSocial c)
+    {
+        return c == ClasseSocial.aisee ? "ResidenceAise" : c == ClasseSocial.moyenne ? "Home" : "ResidenceOuvriere";
+    }
+
+    /// <summary>Emplois offerts à plein effectif, par classe : ouvriers, classe moyenne, aisés.</summary>
+    public static void EmploisParClasse(Amenagement a, out int ouvriers, out int moyens, out int aises)
+    {
+        ouvriers = moyens = aises = 0;
+        IEmployable e = a as IEmployable;
+        if (e != null) { ouvriers = e.NbrEmployeMaxOuvriere; moyens = e.NbrEmployeMaxMoyenne; aises = e.NbrEmployeMaxAise; }
+        Bureau bureau = a as Bureau;
+        if (bureau != null) { moyens = bureau.MaxPlacesDisponible * Equilibrage.EmploisMoyensParPlace; aises = bureau.MaxPlacesDisponible * Equilibrage.EmploisAisesParPlace; }
+    }
+
+    /// <summary>
+    /// Tout ce qu'il faut savoir avant d'acheter, en chiffres à pictogramme : le prix, l'emprise et l'entretien ;
+    /// ce que le bâtiment apporte ; ses emplois par classe ; ce qu'il consomme, salit ou change au voisinage.
+    /// </summary>
+    public static List<Picto> Chiffres(Amenagement a)
+    {
+        List<Picto> l = new List<Picto>();
+        Color encre = UiRuntime.Clair;
+        l.Add(new Picto("Coin", Texte.Euros(a.Prix) + (a is Route ? " la case" : ""), UiRuntime.Or));
+        if (!(a is Route)) l.Add(new Picto("Map", a.Taille + " × " + a.Taille, encre));
+        Batiment bat = a as Batiment;
+        if (bat != null) l.Add(new Picto("Wrench", Texte.Euros(bat.CoutMensuel) + " / mois", encre));
+        l.Add(Ligne);
+
+        // Ce qu'il apporte.
+        Logement logement = a as Logement;
+        if (logement != null) l.Add(new Picto(IconeDeClasse(logement.Classe), logement.CapaciteMax + " habitants, classe " + NomClasse(logement.Classe), encre));
+        Primaire ferme = a as Primaire;
+        if (ferme != null) l.Add(new Picto("Leaf", "+" + Texte.Nombre(ferme.ProductionMax), UiRuntime.Vert));
+        CompagnieEau eau = a as CompagnieEau;
+        if (eau != null) l.Add(new Picto("Water", "+" + Texte.Nombre(eau.ProductionMax), UiRuntime.Vert));
+        CompagnieElectricite elec = a as CompagnieElectricite;
+        if (elec != null) l.Add(new Picto("Energy", "+" + Texte.Nombre(elec.ProductionMax), UiRuntime.Vert));
+        Culture culture = a as Culture;
+        if (culture != null) l.Add(new Picto("Culture", "+" + culture.NiveauCulture, UiRuntime.Vert));
+        Tourisme tourisme = a as Tourisme;
+        if (tourisme != null) l.Add(new Picto("Tourisme", "+" + tourisme.ImpactTourisme, UiRuntime.Vert));
+        int agrement = Ville.RayonDAgrement(a);
+        if (agrement > 0) l.Add(new Picto("SmileyHappy", agrement + " cases", UiRuntime.Vert));
+        if (a.Pollution < 0) l.Add(new Picto("Cloud", "−" + (-a.Pollution), UiRuntime.Vert));
+        Route route = a as Route;
+        if (route != null) l.Add(new Picto("Transport", Texte.Nombre(route.Capacite) + " véhicules / mois", encre));
+        l.Add(Ligne);
+
+        // Ses emplois, classe par classe.
+        int ouvriers, moyens, aises;
+        EmploisParClasse(a, out ouvriers, out moyens, out aises);
+        if (ouvriers + moyens + aises > 0)
+        {
+            l.Add(new Picto("Hammer", "", encre));
+            if (ouvriers > 0) l.Add(new Picto("ResidenceOuvriere", ouvriers.ToString(), encre));
+            if (moyens > 0) l.Add(new Picto("Home", moyens.ToString(), encre));
+            if (aises > 0) l.Add(new Picto("ResidenceAise", aises.ToString(), encre));
+            l.Add(Ligne);
+        }
+
+        // Ce qu'il coûte à la ville.
+        float soif = Ville.EauConsommeePar(a);
+        if (ferme != null) soif = ferme.ProductionMax * Equilibrage.EauParNourriture;
+        if (elec != null && elec.Pollution > 0) soif = elec.ProductionMax / 1000f * Equilibrage.EauParMillierEnergie;
+        float courant = Ville.EnergieConsommeePar(a);
+        if (courant > 0) l.Add(new Picto("Energy", "−" + Texte.Nombre(courant), UiRuntime.Rouge));
+        if (soif > 0) l.Add(new Picto("Water", "−" + Texte.Nombre(soif), UiRuntime.Rouge));
+        if (a.Pollution > 0) l.Add(new Picto("Cloud", "+" + a.Pollution, UiRuntime.Rouge));
+        int nuisance = Ville.RayonDeNuisance(a);
+        if (nuisance > 0) l.Add(new Picto("SmileyUnhappy", nuisance + " cases", UiRuntime.Rouge));
+        return l;
+    }
+
+    /// <summary>Ce qu'un bâtiment a de particulier, en une ligne ; chaîne vide pour un bâtiment ordinaire.</summary>
+    public static string Note(Amenagement a)
+    {
+        string note = "";
+        if (a is Bureau) note = "Se remplit si la ville est heureuse et peu taxée.";
+        else if (a is MarcheCouvert) note = "La nourriture de la ville se vend " + System.Math.Round(Equilibrage.PrimeDuMarcheSurLaNourriture * 100f) + " % plus cher. Un seul marché compte.";
+        else if (a is Mediatheque) note = "Classe moyenne : +" + Equilibrage.BonheurMediatheque + " de bonheur. Une seule compte.";
+        else if (a is GareFerroviaire) note = "+" + Equilibrage.ArriveesMaxParGare + " arrivées possibles par mois. Se pose contre la voie ferrée, à l'est.";
+        else if (a is Aeroport) note = "+" + Equilibrage.ArriveesMaxAvecAeroport + " arrivées possibles par mois. Un seul par ville.";
+        else if (a is Hotel) note = "Festivals et visites officielles rapportent davantage.";
+        else if (a is BatimentAdministratif) note = "Sans elle, la ville plafonne à " + Texte.Nombre(Equilibrage.PopulationMaxSansMairie) + " habitants. Une seule par ville.";
+        else if (a is Caserne) note = "Incendies : " + System.Math.Round((1f - Equilibrage.DegatsIncendieAvecCaserne) * 100f) + " % de dégâts en moins. Une seule par ville.";
+        else if (a is Hopital) note = "+" + Equilibrage.BonheurHopital + " de bonheur pour tous ; protège des canicules. Un seul par ville.";
+        else if (a is GareRoutiere) note = System.Math.Round(Equilibrage.TraficRetireParLaGare * 100f) + " % de véhicules en moins sur les routes. Une seule par ville.";
+        else if (a is Banque) note = "Verse chaque mois " + (Equilibrage.TauxInteretBancaire * 100f).ToString("0.##") + " % de la caisse (" + Texte.Euros(Equilibrage.InteretsBancairesMax) + " au plus). Une seule par ville.";
+        else if (a is StationEpuration) note = "Rend à la ville " + System.Math.Round(Equilibrage.PartDEauRecyclee * 100f) + " % de l'eau consommée.";
+        else if (a is CompagnieTransport) note = "Jusqu'à +" + Equilibrage.BonheurTransportMax + " de bonheur, et des recettes de billets.";
+        else if (a is FermeSolaire) note = "Production constante, par tous les temps.";
+        else if (a is CompagnieElectricite && a.Pollution <= 0) note = "Production variable selon le vent.";
+        else if (a is Route) note = "Sur l'eau, c'est un pont : " + Equilibrage.MultiplicateurPont + " fois le prix.";
+        if (a.Entrees.Length > 1) note += (note == "" ? "" : "\n") + a.Entrees.Length + " entrées : une route devant chacune.";
+        return note;
+    }
+
+    /// <summary>Titre de l'infobulle d'une carte du menu de construction ; les chiffres suivent, en pictogrammes.</summary>
     public static string Achat(Amenagement a)
     {
-        StringBuilder sb = new StringBuilder();
-        sb.Append("<b><size=22>").Append(a.NomAffiche).Append("</size></b>\n");
-        sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Or)).Append(">").Append(Texte.Euros(a.Prix)).Append("</color>");
-        sb.Append("   ·   emprise ").Append(a.Taille).Append(" × ").Append(a.Taille);
-        Batiment b = a as Batiment;
-        if (b != null) sb.Append("   ·   entretien ").Append(Texte.Euros(b.CoutMensuel)).Append(" / mois");
-        sb.Append("\n").Append(Apport(a));
-        string contreparties = Contreparties(a);
-        if (contreparties != "") sb.Append("\n").Append(contreparties);
-        if (a is BatimentAdministratif) sb.Append("\nUne seule mairie par ville.");
-        else if (a is Caserne) sb.Append("\nUne seule caserne par ville. Elle doit toucher une route.");
-        else if (Ville.EstUnique(a)) sb.Append("\nUn seul par ville. Sans route, il ne sert à rien.");
-        string zone = Zone(a);
-        if (zone != "") sb.Append("\n").Append(zone);
-        if (!(a is Route)) sb.Append(a.Entrees.Length > 1 ? "\n" + a.Entrees.Length + " entrées : une route doit passer devant chacune." : "\nIl se tourne vers la route à la pose ; la route doit passer devant son entrée.");
-        return sb.ToString();
+        return "<b><size=22>" + a.NomAffiche + "</size></b>";
     }
 
     /// <summary>État d'un bâtiment posé : ce qu'il fait en ce moment.</summary>
@@ -265,14 +351,14 @@ public static class Fiche
         StringBuilder sb = new StringBuilder();
         Batiment bat = a as Batiment;
         if (!a.EstConnecte)
-            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>Non relié.</b> Une route qui mène à la sortie doit passer devant ").Append(a.Entrees.Length > 1 ? "chacune de ses " + a.Entrees.Length + " entrées" : "son entrée").Append(" (cases marquées au sol).</color>\n");
+            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>Non relié.</b> Une route doit passer devant ").Append(a.Entrees.Length > 1 ? "chacune de ses " + a.Entrees.Length + " entrées" : "son entrée").Append(".</color>\n");
 
         Ville laVille = GameManager.VilleActive;
         if (laVille != null && laVille.LivraisonsParLaRue && a.EstConnecte && Ville.TientUnStock(a))
         {
             string quoi = a is Commercant ? "Stock en rayon" : "Place à l'entrepôt";
             if (laVille.ALArret(a))
-                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>À l'arrêt :</b> son camion n'arrive pas. Il ne rapporte plus rien tant que la route n'est pas dégagée.</color>\n");
+                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Rouge)).Append("><b>À l'arrêt :</b> son camion de livraison n'arrive pas.</color>\n");
             else if (laVille.AttendUnCamion(a))
                 sb.Append(quoi).Append(" : ").Append(a.Autonomie.ToString("0")).Append(" mois <color=").Append(UiRuntime.Hex(UiRuntime.Orange)).Append(">(camion commandé)</color>\n");
             else
@@ -307,18 +393,17 @@ public static class Fiche
             if (laVille != null)
             {
                 float ici = laVille.BonheurDuLogement(l);
-                sb.Append("Bonheur ici : ").Append(Texte.Pourcent(ici)).Append(ici >= Facades.SeuilFleuri ? " — façade fleurie" : ici < Facades.SeuilDegrade ? " — façade dégradée, affiches de protestation" : "").Append('\n');
+                sb.Append("Bonheur ici : ").Append(Texte.Pourcent(ici)).Append('\n');
             }
             if (l.Gentrifie)
-                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Ancien immeuble ouvrier, embourgeoisé : moins de places, une autre classe.</color>").Append('\n');
+                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Ancien immeuble ouvrier, embourgeoisé.</color>").Append('\n');
             else if (l.Embourgeoisement > 0 && l.Classe == ClasseSocial.ouvriere)
-                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Orange)).Append(">Quartier recherché : attire la classe aisée depuis ").Append(l.Embourgeoisement).Append(" mois sur ").Append(Equilibrage.MoisPourEmbourgeoiser).Append(" avant de changer de mains.</color>").Append('\n');
+                sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Orange)).Append(">Quartier recherché : s'embourgeoise (").Append(l.Embourgeoisement).Append(" mois sur ").Append(Equilibrage.MoisPourEmbourgeoiser).Append(").</color>").Append('\n');
         }
         if (p != null)
         {
             Ville ville = GameManager.VilleActive;
             sb.Append("Récolte : ").Append(Texte.Nombre(ville.ProductionReelle(p))).Append(" (réglage ").Append(Texte.Nombre(p.NourritureProduite)).Append(", rendement ").Append(Texte.Pourcent(100f * ville.Rendement(p))).Append(")\n");
-            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">Le rendement suit le personnel présent et l'eau de la ville.</color>\n");
             sb.Append("Employés : ").Append(p.NbrEmployeActuelAise + p.NbrEmployeActuelMoyenne + p.NbrEmployeActuelOuvriere).Append(" / ").Append(p.NbrEmployeMaxAise + p.NbrEmployeMaxMoyenne + p.NbrEmployeMaxOuvriere).Append("\n");
         }
         if (eau != null) sb.Append("Eau produite : ").Append(Texte.Nombre(eau.EauProduite)).Append(" / ").Append(Texte.Nombre(eau.ProductionMax)).Append("\n");
@@ -326,7 +411,6 @@ public static class Fiche
         {
             Ville ville = GameManager.VilleActive;
             sb.Append("Électricité : ").Append(Texte.Nombre(ville.ProductionReelle(elec))).Append(" sur ").Append(Texte.Nombre(elec.ProductionMax)).Append(" (rendement ").Append(Texte.Pourcent(100f * ville.Rendement(elec))).Append(")\n");
-            sb.Append("<color=").Append(UiRuntime.Hex(UiRuntime.Gris)).Append(">").Append(elec is FermeSolaire ? "Le soleil ne fait pas défaut : rendement constant." : elec.Pollution > 0 ? "Le rendement suit le personnel présent." : "Le rendement suit le vent, qui change chaque mois.").Append("</color>\n");
         }
         if (com != null)
         {
@@ -343,8 +427,8 @@ public static class Fiche
         if (GameManager.VilleActive != null && a.EstConnecte)
         {
             Ville v = GameManager.VilleActive;
-            if (a is Hopital) sb.Append("Santé : +").Append(Equilibrage.BonheurHopital).Append(" de bonheur pour tous. Une canicule ne touchera pas au moral.\n");
-            if (a is Hotel) sb.Append("Les visiteurs ont où dormir : festivals et visites officielles rapportent davantage.\n");
+            if (a is Hopital) sb.Append("Santé : +").Append(Equilibrage.BonheurHopital).Append(" de bonheur pour tous.\n");
+            if (a is Hotel) sb.Append("Festivals et visites officielles rapportent davantage.\n");
             if (a is StationEpuration) sb.Append("Eau rendue à la ville ce mois-ci : ").Append(Texte.Nombre(v.EauRecyclee)).Append(" (toutes stations confondues).\n");
             if (a is MarcheCouvert) sb.Append("La nourriture de la ville se vend ").Append(Texte.Euros(v.PrixDeLaNourriture)).Append(" au lieu de ").Append(Texte.Euros(Equilibrage.PrixNourriture)).Append(".\n");
             if (a is GareRoutiere) sb.Append("Les cars retirent ").Append(System.Math.Round(Equilibrage.TraficRetireParLaGare * 100f)).Append(" % des véhicules des routes.\n");

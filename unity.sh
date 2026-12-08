@@ -1,12 +1,13 @@
 #!/bin/bash
 # Lance une méthode d'éditeur en ligne de commande : ./unity.sh Classe.Methode [fichier-attendu]
+# GRAPHIQUE=1 garde la carte graphique (pour les outils qui photographient des modèles).
 # Unity reste parfois bloqué à la fermeture : on attend la fin (ou le fichier attendu) puis on arrête ce processus-là.
 cd "$(dirname "$0")"
 U="/c/Program Files/Unity/Hub/Editor/6000.6.11f1/Editor/Unity.exe"
 LOG="unity-$(echo "$1" | tr '.' '-').log"
 rm -f "$LOG"
 [ -n "$2" ] && rm -f "$2"
-"$U" -batchmode -nographics -quit -projectPath "$(pwd -W)\ProjectBuibuiAndRoques_Unity" -executeMethod "$1" -logFile "$(pwd -W)\\$LOG" >/dev/null 2>&1 &
+"$U" -batchmode ${GRAPHIQUE:+-force-d3d11} $([ -z "$GRAPHIQUE" ] && echo -nographics) -quit -projectPath "$(pwd -W)\ProjectBuibuiAndRoques_Unity" -executeMethod "$1" -logFile "$(pwd -W)\\$LOG" >/dev/null 2>&1 &
 PID=$!
 for i in $(seq 1 ${3:-150}); do
   sleep 4

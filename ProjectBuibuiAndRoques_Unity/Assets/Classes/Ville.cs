@@ -1347,6 +1347,9 @@ namespace ProjectRoquesAndBuiBui
         public int QuotaPointBonus { get { return quotaPointBonus; } set { quotaPointBonus = value; } }
         public int NumeroTour { get { return numeroTour; } set { numeroTour = value; } }
         public int TempsRestant { get { return tempsRestant; } set { tempsRestant = value; } }
+        /// <summary>Secondes de jeu écoulées depuis le début de la partie, et depuis le début du mois en cours.</summary>
+        public float TempsEcoule { get; set; }
+        public float TempsDansLeMois { get; set; }
 
         #endregion
     }

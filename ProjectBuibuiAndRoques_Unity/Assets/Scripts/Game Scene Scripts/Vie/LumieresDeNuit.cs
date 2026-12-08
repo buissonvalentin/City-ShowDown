@@ -3,27 +3,33 @@ using UnityEngine;
 using ProjectRoquesAndBuiBui;
 
 /// <summary>
-/// La nuit, des fenêtres s'allument au hasard sur les façades, et changent de temps en temps. Chaque bâtiment
-/// reçoit quelques petits rectangles lumineux, posés sur ses murs : on les cherche en lançant des rayons vers
-/// le bâtiment depuis ses quatre côtés, pour qu'ils collent à la façade quelle que soit sa forme.
+/// La nuit, les fenêtres des bâtiments s'allument : les vraies, celles que le modèle dessine. Elles ont été
+/// relevées une fois pour toutes (<see cref="FenetresDeNuit"/>, outil « Relever les fenêtres ») : un maillage
+/// recouvre chaque vitre, et la matière « FenetreDeNuit » en éclaire une partie, qui change de temps en temps.
+/// Un bâtiment sans fenêtre relevée (un parc, un rocher, une éolienne) reste dans le noir.
 /// </summary>
 public class LumieresDeNuit : MonoBehaviour
 {
     public static LumieresDeNuit Instance { get; private set; }
 
     const float DebutDeLaNuit = 0.72f, FinDeLaNuit = 0.97f;
+    /// <summary>Part des fenêtres allumées à un instant donné (la même que dans la matière).</summary>
+    const float PartAllumee = 0.55f;
 
     class Facade
     {
         public GameObject racine;
-        public List<Renderer> fenetres = new List<Renderer>();
+        public Renderer rendu;
+        public int fenetres;
     }
 
     readonly Dictionary<AmenagementPrefab, Facade> facades = new Dictionary<AmenagementPrefab, Facade>();
-    Material lumiere;
-    Mesh carre;
+    readonly Dictionary<string, FenetresDeNuit> releves = new Dictionary<string, FenetresDeNuit>();
+    readonly Dictionary<Texture, Material> matieres = new Dictionary<Texture, Material>();
+    Shader lumiere;
+    MaterialPropertyBlock reglage;
     bool nuit;
-    float prochainExamen, prochainClignement;
+    float prochainExamen;
     System.Random hasard = new System.Random(11);
 
     public int FenetresAllumees { get; private set; }
@@ -32,16 +38,15 @@ public class LumieresDeNuit : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        lumiere = new Material(Shader.Find("Sprites/Default"));
-        lumiere.color = new Color(1f, 0.86f, 0.48f, 1f);
-        GameObject modele = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        carre = modele.GetComponent<MeshFilter>().sharedMesh;
-        Destroy(modele);
+        lumiere = Resources.Load<Shader>("FenetreDeNuit");
+        if (lumiere == null) Debug.LogWarning("Lumières de nuit : matière FenetreDeNuit introuvable, les fenêtres resteront éteintes.");
+        reglage = new MaterialPropertyBlock();
     }
 
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        foreach (Material m in matieres.Values) if (m != null) Destroy(m);
     }
 
     void Update()
@@ -57,129 +62,78 @@ public class LumieresDeNuit : MonoBehaviour
         if (maintenant != nuit)
         {
             nuit = maintenant;
-            foreach (Facade f in facades.Values) Allumer(f, nuit);
+            foreach (Facade f in facades.Values) if (f.rendu != null) f.rendu.enabled = nuit;
             Compter();
         }
-        if (!nuit) return;
+        if (!nuit || Time.unscaledTime < prochainExamen) return;
 
         // Les bâtiments posés depuis le dernier passage reçoivent leurs fenêtres, quelques-uns à la fois.
-        if (Time.unscaledTime >= prochainExamen)
+        prochainExamen = Time.unscaledTime + 0.4f;
+        int faits = 0;
+        foreach (AmenagementPrefab lien in FindObjectsOfType<AmenagementPrefab>())
         {
-            prochainExamen = Time.unscaledTime + 0.4f;
-            int faits = 0;
-            foreach (AmenagementPrefab lien in FindObjectsOfType<AmenagementPrefab>())
-            {
-                if (lien == null || lien.Amenagement == null || lien.Amenagement is Route || facades.ContainsKey(lien)) continue;
-                Facade f = Equiper(lien);
-                facades[lien] = f;
-                Allumer(f, true);
-                if (++faits >= 6) break;
-            }
-            // Ceux qui ont été démolis emportent leurs lumières.
-            List<AmenagementPrefab> partis = null;
-            foreach (KeyValuePair<AmenagementPrefab, Facade> paire in facades)
-                if (paire.Key == null) { if (partis == null) partis = new List<AmenagementPrefab>(); partis.Add(paire.Key); if (paire.Value.racine != null) Destroy(paire.Value.racine); }
-            if (partis != null) foreach (AmenagementPrefab p in partis) facades.Remove(p);
-            if (faits > 0) Compter();
+            if (lien == null || lien.Amenagement == null || lien.Amenagement is Route || facades.ContainsKey(lien)) continue;
+            facades[lien] = Equiper(lien);
+            if (++faits >= 12) break;
         }
-
-        // De temps en temps, une fenêtre s'éteint, une autre s'allume.
-        if (Time.unscaledTime >= prochainClignement)
-        {
-            prochainClignement = Time.unscaledTime + 0.35f;
-            foreach (Facade f in facades.Values)
-            {
-                if (f.fenetres.Count == 0 || hasard.Next(6) != 0) continue;
-                Renderer r = f.fenetres[hasard.Next(f.fenetres.Count)];
-                if (r != null) r.enabled = !r.enabled;
-            }
-            Compter();
-        }
-    }
-
-    void Allumer(Facade f, bool oui)
-    {
-        foreach (Renderer r in f.fenetres)
-            if (r != null) r.enabled = oui && hasard.Next(100) < 62;
+        // Ceux qui ont été démolis emportent leurs lumières.
+        List<AmenagementPrefab> partis = null;
+        foreach (KeyValuePair<AmenagementPrefab, Facade> paire in facades)
+            if (paire.Key == null) { if (partis == null) partis = new List<AmenagementPrefab>(); partis.Add(paire.Key); if (paire.Value.racine != null) Destroy(paire.Value.racine); }
+        if (partis != null) foreach (AmenagementPrefab p in partis) facades.Remove(p);
+        if (faits > 0 || partis != null) Compter();
     }
 
     void Compter()
     {
         int n = 0;
-        foreach (Facade f in facades.Values)
-            foreach (Renderer r in f.fenetres) if (r != null && r.enabled) n++;
-        FenetresAllumees = n;
+        if (nuit) foreach (Facade f in facades.Values) n += f.fenetres;
+        FenetresAllumees = Mathf.RoundToInt(n * PartAllumee);
     }
 
-    // Ce qui n'a pas d'intérieur n'a pas de fenêtres : le rocher d'escalade, les parcs, la forêt, les éoliennes, les panneaux solaires.
-    static readonly HashSet<string> SansFenetres = new HashSet<string> { "Le Roques", "Le Buisson", "Petit parc", "Foret", "Parc Eolienne", "Ferme solaire" };
+    FenetresDeNuit Releve(string nom)
+    {
+        FenetresDeNuit f;
+        if (releves.TryGetValue(nom, out f)) return f;
+        f = Resources.Load<FenetresDeNuit>("Fenetres/" + FenetresDeNuit.Cle(nom));
+        releves[nom] = f;
+        return f;
+    }
+
+    Material Matiere(Texture texture)
+    {
+        Texture cle = texture != null ? texture : Texture2D.whiteTexture;
+        Material m;
+        if (matieres.TryGetValue(cle, out m)) return m;
+        m = new Material(lumiere) { name = "FenetreDeNuit", mainTexture = cle };
+        matieres[cle] = m;
+        return m;
+    }
 
     Facade Equiper(AmenagementPrefab lien)
     {
         Facade f = new Facade();
-        Bounds volume;
-        if (SansFenetres.Contains(lien.Amenagement.Nom)) return f;
-        if (!Placement.Volume(lien.gameObject, out volume) || volume.size.y < 4f) return f;
+        FenetresDeNuit releve = lumiere != null ? Releve(lien.Amenagement.Nom) : null;
+        if (releve == null || releve.maillage == null) return f;
         f.racine = new GameObject("Fenetres");
-        f.racine.transform.SetParent(lien.transform, true);
+        f.racine.layer = 2;
+        // Le relevé est fait dans le repère du modèle : posé tel quel sous lui, il suit sa place, son orientation, son échelle.
+        f.racine.transform.SetParent(lien.transform, false);
         f.racine.AddComponent<HorsVolume>();
-
-        // Des collisions le temps de la mesure, pour les modèles qui n'en ont pas.
-        List<Collider> murs = new List<Collider>();
-        List<Collider> provisoires = new List<Collider>();
-        foreach (MeshFilter filtre in lien.GetComponentsInChildren<MeshFilter>())
-        {
-            if (filtre.sharedMesh == null || filtre.GetComponent<HorsVolume>() != null || PiecesGroupees.EstUnGroupe(filtre)) continue;
-            Collider c = filtre.GetComponent<Collider>();
-            if (c == null)
-            {
-                if (!filtre.sharedMesh.isReadable) continue;
-                MeshCollider ajoute = filtre.gameObject.AddComponent<MeshCollider>();
-                ajoute.sharedMesh = filtre.sharedMesh;
-                provisoires.Add(ajoute);
-                c = ajoute;
-            }
-            murs.Add(c);
-        }
-        Physics.SyncTransforms();
-
-        int voulues = Mathf.Clamp(Mathf.RoundToInt(volume.size.y * (volume.size.x + volume.size.z) / 28f), 4, 70);
-        Vector3[] normales = { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
-        for (int essai = 0; essai < voulues * 6 && f.fenetres.Count < voulues; essai++)
-        {
-            Vector3 n = normales[hasard.Next(4)];
-            Vector3 travers = Vector3.Cross(Vector3.up, n);
-            float demiTravers = Mathf.Abs(Vector3.Dot(travers, volume.extents)) * 0.9f;
-            float demiProfondeur = Mathf.Abs(Vector3.Dot(n, volume.extents));
-            float y = volume.min.y + 2.2f + (float)hasard.NextDouble() * Mathf.Max(0.5f, volume.size.y - 4.5f);
-            Vector3 depart = volume.center + n * (demiProfondeur + 3f) + travers * (((float)hasard.NextDouble() * 2f - 1f) * demiTravers);
-            depart.y = y;
-            Ray rayon = new Ray(depart, -n);
-            RaycastHit plusProche = new RaycastHit();
-            float distance = float.PositiveInfinity;
-            foreach (Collider mur in murs)
-            {
-                RaycastHit touche;
-                if (mur.Raycast(rayon, out touche, demiProfondeur * 2f + 3f) && touche.distance < distance) { distance = touche.distance; plusProche = touche; }
-            }
-            // Il faut un mur bien droit, face au rayon.
-            if (float.IsPositiveInfinity(distance) || Vector3.Dot(plusProche.normal, n) < 0.9f) continue;
-
-            GameObject go = new GameObject("Fenetre");
-            go.layer = 2;
-            go.AddComponent<HorsVolume>();
-            go.transform.SetParent(f.racine.transform, true);
-            go.transform.position = plusProche.point + n * 0.07f;
-            go.transform.rotation = Quaternion.LookRotation(-n);
-            go.transform.localScale = new Vector3(1.1f, 1.3f, 1f);
-            go.AddComponent<MeshFilter>().sharedMesh = carre;
-            MeshRenderer rendu = go.AddComponent<MeshRenderer>();
-            rendu.sharedMaterial = lumiere;
-            rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            rendu.receiveShadows = false;
-            f.fenetres.Add(rendu);
-        }
-        foreach (Collider c in provisoires) Destroy(c);
+        f.racine.AddComponent<MeshFilter>().sharedMesh = releve.maillage;
+        MeshRenderer rendu = f.racine.AddComponent<MeshRenderer>();
+        Material[] liste = new Material[releve.maillage.subMeshCount];
+        for (int i = 0; i < liste.Length; i++) liste[i] = Matiere(releve.textures != null && i < releve.textures.Length ? releve.textures[i] : null);
+        rendu.sharedMaterials = liste;
+        rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        rendu.receiveShadows = false;
+        rendu.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+        // Deux immeubles du même modèle n'allument pas les mêmes fenêtres.
+        reglage.SetFloat("_Decalage", hasard.Next(1, 5000));
+        rendu.SetPropertyBlock(reglage);
+        rendu.enabled = nuit;
+        f.rendu = rendu;
+        f.fenetres = releve.fenetres;
         return f;
     }
 }
