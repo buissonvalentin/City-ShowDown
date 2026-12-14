@@ -121,7 +121,7 @@ public class VitrineAccueil : MonoBehaviour
         Bloc("Traverse", Monde(TraverseX + 0.5f, RueY + 0.5f, 0.03f), new Vector3(Placement.TailleCase, 0.12f, 60 * Placement.TailleCase), bitume);
 
         // Côté nord de la grand-rue : les façades donnent sur elle.
-        Rangee(banque, RueY + 1, false, new[] { "Médiathèque", "Marché couvert", "Hôtel", "Banque", "Merry Chrismas", null, "Hôpital", "Caserne de pompiers", "Gare routière", "Cinéma", "Immeuble Moyenne" });
+        Rangee(banque, RueY + 1, false, new[] { "Médiathèque", "Marché couvert", "Palace Hôtel", "Banque", "Merry Chrismas", null, "Hôpital", "Caserne de pompiers", "Gare routière", "Cinéma", "Immeuble Moyenne" });
         // Côté sud : logements et commerces, retournés vers la rue.
         Rangee(banque, RueY, true, new[] { "Maison Moyenne 2", "Résidence Moyenne", "Caffe", "Draugueux", "Résidence Ouvrière", "Petit parc", "Eglise", null, "Ecole", "Petit Bureau", "Immeuble d'Ouvriers", "Gym", "Maison Aisée", "Petit parc", "Maison Moyenne 3" });
         // Derrière la rue arrière : ce qui prend de la place.

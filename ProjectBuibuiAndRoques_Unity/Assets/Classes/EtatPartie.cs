@@ -160,10 +160,12 @@ namespace ProjectRoquesAndBuiBui
             foreach (EtatAmenagement ea in Amenagements)
             {
                 Amenagement a;
+                // Les sauvegardes d'avant les deux hôtels ne connaissent que « Hôtel » : c'est le palace.
+                string nomLu = ea.Nom == "Hôtel" ? "Palace Hôtel" : ea.Nom;
                 if (ea.EstSortie)
                     a = new Route("Route", 0, 1, ea.X, ea.Y, true);
-                else if (Catalogue.Contient(ea.Nom))
-                    a = Catalogue.Creer(ea.Nom, ea.X, ea.Y);
+                else if (Catalogue.Contient(nomLu))
+                    a = Catalogue.Creer(nomLu, ea.X, ea.Y);
                 else
                     continue;
                 if (!v.Map.VerifierPlace(a)) continue;

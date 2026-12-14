@@ -5,8 +5,8 @@ using static Atelier;
 
 /// <summary>
 /// Construit les modèles 3D des bâtiments de services : station d'épuration, marché couvert, gare routière,
-/// ferme solaire et médiathèque sont dessinés par le code (formes de l'atelier, arbres et véhicules du pack) ; hôpital, hôtel et banque reprennent un bâtiment
-/// du pack SimplePoly, posé sur une parcelle aménagée par le code. Chaque modèle devient un prefab ordinaire.
+/// ferme solaire, médiathèque, hôpital, banque et les deux hôtels, tous dessinés par le code (formes de l'atelier,
+/// arbres et véhicules du pack). Chaque modèle devient un prefab ordinaire.
 /// Relancer l'outil réécrit maillages, matériaux et prefabs sans changer leurs identifiants.
 /// </summary>
 public static class FabriqueServices
@@ -57,6 +57,15 @@ public static class FabriqueServices
         { "Terre", new Color(0.62f, 0.48f, 0.33f) },
         { "Compost", new Color(0.45f, 0.30f, 0.20f) },
         { "Ardoise", new Color(0.36f, 0.42f, 0.50f) },
+        { "PierreChaude", new Color(0.80f, 0.72f, 0.60f) },
+        { "Or", new Color(0.80f, 0.62f, 0.22f) },
+        { "VertSombre", new Color(0.13f, 0.27f, 0.22f) },
+        { "Garde", new Color(0.72f, 0.87f, 0.87f) },
+        { "BrunNoir", new Color(0.24f, 0.19f, 0.17f) },
+        { "BetonSale", new Color(0.56f, 0.54f, 0.50f) },
+        { "Neon", new Color(0.95f, 0.32f, 0.18f) },
+        { "Paille", new Color(0.74f, 0.62f, 0.36f) },
+        { "Rouille", new Color(0.72f, 0.36f, 0.16f) },
     };
 
     /// <summary>Dessine un modèle, y ajoute ses éléments du pack, et l'enregistre comme prefab.</summary>
@@ -78,9 +87,10 @@ public static class FabriqueServices
         Fabriquer("GareRoutiere", "Assets/Prefabs/Tertiaire/Administratif/GareRoutiere.prefab", "Gare routière", 3, 2, Type.BatimentAdministartif, DessinerLaGare, GarerLesCars);
         Fabriquer("FermeSolaire", "Assets/Prefabs/Secondaire/CompagnieElectricite/FermeSolaire.prefab", "Ferme solaire", 4, 1, Type.CompagnieElectricite, DessinerLaFermeSolaire, PlanterAutourDesPanneaux);
         Fabriquer("Mediatheque", "Assets/Prefabs/Tertiaire/Culture/Mediatheque.prefab", "Médiathèque", 2, 2, Type.Culture, DessinerLaMediatheque, PlanterDevantLaMediatheque);
-        Fabriquer("Hopital", "Assets/Prefabs/Tertiaire/Administratif/Hopital.prefab", "Hôpital", 3, 2, Type.BatimentAdministartif, DessinerLaCourDeLHopital, InstallerLHopital);
-        Fabriquer("Hotel", "Assets/Prefabs/Tertiaire/Tourisme/Hotel.prefab", "Hôtel", 3, 2, Type.Tourisme, DessinerLeJardinDeLHotel, InstallerLHotel);
-        Fabriquer("Banque", "Assets/Prefabs/Tertiaire/Administratif/Banque.prefab", "Banque", 2, 2, Type.BatimentAdministartif, DessinerLeParvisDeLaBanque, InstallerLaBanque);
+        Fabriquer("Hopital", "Assets/Prefabs/Tertiaire/Administratif/Hopital.prefab", "Hôpital", 3, 2, Type.BatimentAdministartif, DessinerLHopital, InstallerLHopital);
+        Fabriquer("Hotel", "Assets/Prefabs/Tertiaire/Tourisme/Hotel.prefab", "Palace Hôtel", 3, 2, Type.Tourisme, DessinerLePalace, PlanterLePalace);
+        Fabriquer("TapageHotel", "Assets/Prefabs/Tertiaire/Tourisme/TapageHotel.prefab", "Tapage Hôtel", 2, 1, Type.Tourisme, DessinerLeTapage, InstallerLeTapage);
+        Fabriquer("Banque", "Assets/Prefabs/Tertiaire/Administratif/Banque.prefab", "Banque", 2, 2, Type.BatimentAdministartif, DessinerLaBanque);
     }
 
     /// <summary>Tout ce que le code dessine : la caserne, puis les services.</summary>
@@ -706,89 +716,522 @@ public static class FabriqueServices
 
     #endregion
 
-    #region Hôpital (3 × 3 cases, bâtiment du pack)
+    static readonly float[] QuatreCaps = { 0f, 180f, -90f, 90f };
 
-    static void DessinerLaCourDeLHopital()
+    /// <summary>Une grille : des poteaux et deux lisses, d'un point à l'autre.</summary>
+    static void Grille(string materiau, float x0, float z0, float x1, float z1, float hauteur, float pas = 2.4f)
+    {
+        float l = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
+        int n = Mathf.Max(1, Mathf.RoundToInt(l / pas));
+        for (int i = 0; i <= n; i++)
+            Pose(materiau, Mathf.Lerp(x0, x1, i / (float)n), sol, Mathf.Lerp(z0, z1, i / (float)n), 0.1f, hauteur, 0.1f);
+        bool enX = Mathf.Abs(x1 - x0) > Mathf.Abs(z1 - z0);
+        foreach (float y in new[] { hauteur - 0.1f, hauteur * 0.4f })
+            Pose(materiau, (x0 + x1) / 2f, sol + y, (z0 + z1) / 2f, enX ? l : 0.05f, 0.05f, enX ? 0.05f : l);
+    }
+
+    #region Hôpital (3 × 3 cases)
+
+    /// <summary>Une ambulance garée : caisse blanche, bande rouge, rampe bleue.</summary>
+    static void Ambulance(float x, float z, float cap)
+    {
+        Repere(x, z, cap);
+        Pose("Blanc", 0f, sol + 0.4f, 0.6f, 2.0f, 1.9f, 3.3f);
+        Pose("Blanc", 0f, sol + 0.4f, -1.75f, 1.9f, 1.25f, 1.4f);
+        Pose("Sombre", 0f, sol + 1.0f, -2.46f, 1.6f, 0.55f, 0.03f);
+        Pose("Rouge", 0f, sol + 1.15f, 0.6f, 2.04f, 0.28f, 3.3f);
+        Pose("Bleu", 0f, sol + 1.65f, -1.6f, 1.1f, 0.14f, 0.3f);
+        foreach (float dx in new[] { -0.9f, 0.9f })
+            foreach (float dz in new[] { -1.6f, 1.5f })
+                Pose("Sombre", dx, sol, dz, 0.3f, 0.7f, 0.7f);
+        RepereNormal();
+    }
+
+    static void CroixRouge(float u, float y)
+    {
+        Plaque("Rouge", u, y, 0.5f, 1.7f, -0.04f);
+        Plaque("Rouge", u, y + 0.6f, 1.7f, 0.5f, -0.04f);
+    }
+
+    static void DessinerLHopital()
     {
         Pose("Beton", 0f, 0f, 0f, 25.8f, sol, 25.8f);
-        // Dépose-minute des ambulances, sur le côté.
-        Pose("Bitume", 9.0f, sol, 3.0f, 6.4f, 0.05f, 17f);
-        foreach (float z in new[] { -2.5f, 1.5f, 5.5f, 9.5f })
-            Pose("Blanc", 9.0f, sol + 0.05f, z, 5.2f, 0.03f, 0.16f);
-        // Totem à croix rouge.
-        Pose("Blanc", 10.4f, sol, -11.0f, 1.7f, 4.4f, 0.5f);
-        Pose("Rouge", 10.4f, sol + 2.7f, -11.29f, 0.42f, 1.3f, 0.08f);
-        Pose("Rouge", 10.4f, sol + 3.14f, -11.29f, 1.3f, 0.42f, 0.08f);
-        // Haies le long de la rue, de part et d'autre de l'allée d'entrée.
-        Pose("Haie", -8.6f, sol, -12.2f, 6.4f, 0.9f, 0.9f);
-        Pose("Haie", 1.8f, sol, -12.2f, 6.4f, 0.9f, 0.9f);
+        // La cour : la voie des ambulances, les places, le passage piéton vers l'entrée.
+        Pose("Bitume", 3.6f, sol, -9.3f, 18.4f, 0.05f, 7.2f);
+        for (float x = 6.4f; x <= 12.4f; x += 2.9f)
+            Pose("Blanc", x, sol + 0.05f, -10.4f, 0.12f, 0.02f, 4.4f);
+        for (float x = 2.6f; x <= 5.2f; x += 0.65f)
+            Pose("Blanc", x, sol + 0.05f, -6.9f, 0.34f, 0.02f, 2.0f);
+
+        // Le bloc des chambres, au fond : six niveaux de fenêtres régulières.
+        const float pas = 3.1f;
+        Batiment(1.5f, 7.6f);
+        Pose("Blanc", 0f, sol, 0f, 18f, 6f * pas, 8.4f);
+        Pose("Pierre", 0f, sol + 6f * pas, 0f, 18.4f, 0.3f, 8.8f);
+        Pose("Blanc", -3.4f, sol + 6f * pas + 0.3f, 0.4f, 6f, 2.0f, 5f);
+        Pose("Pierre", -3.4f, sol + 6f * pas + 2.3f, 0.4f, 6.3f, 0.2f, 5.3f);
+        Pose("Metal", 5.6f, sol + 6f * pas + 0.3f, 1f, 2.2f, 0.9f, 1.8f);
+        Pose("Metal", 2.2f, sol + 6f * pas + 0.3f, -2f, 1.2f, 0.6f, 1.2f);
+        Cylindre("Sombre", -3.4f, sol + 6f * pas + 2.5f, 0.4f, 0.05f, 2.4f, 5);
+        foreach (float c in QuatreCaps)
+        {
+            float w = FacadeDe(18f, 8.4f, c);
+            int n = c == 0f || c == 180f ? 7 : 2;
+            for (int f = c == 0f ? 2 : 0; f < 6; f++)
+                for (int i = 0; i < n; i++)
+                    Baie((i + 0.5f) / n * w - w / 2f, sol + 1.1f + f * pas, 1.4f, 1.6f, "Pierre");
+        }
+        // Le socle vitré, sur la rue : l'accueil au rez-de-chaussée, les consultations à l'étage.
+        Batiment(2.4f, 0.4f);
+        Pose("Blanc", 0f, sol, 0f, 19.4f, 6.6f, 6.2f);
+        Pose("Pierre", 0f, sol + 6.6f, 0f, 19.8f, 0.28f, 6.6f);
+        Pose("Metal", 6f, sol + 6.88f, 0.4f, 2.6f, 0.7f, 1.6f);
+        Facade(0f, -3.1f, 0f);
+        for (int f = 0; f < 2; f++)
+            for (int i = 0; i < 6; i++)
+                Baie(-7.75f + i * 3.1f, sol + 0.5f + f * 3.2f, 2.8f, 2.5f, "Pierre");
+        Facade(9.7f, 0f, -90f);
+        for (int f = 0; f < 2; f++)
+            foreach (float u in new[] { -1.5f, 1.5f })
+                Baie(u, sol + 0.5f + f * 3.2f, 2.6f, 2.5f, "Pierre");
+        Corps();
+        // L'auvent de l'entrée.
+        Pose("Blanc", 1.5f, sol + 3.0f, -4.5f, 6.4f, 0.3f, 2.8f);
+        Pose("Rouge", 1.5f, sol + 3.05f, -5.93f, 5.6f, 0.2f, 0.04f);
+        Pose("Metal", -1.4f, sol, -5.6f, 0.14f, 3.0f, 0.14f);
+        Pose("Metal", 4.4f, sol, -5.6f, 0.14f, 3.0f, 0.14f);
+
+        // L'aile des urgences, en avancée à gauche : deux croix rouges à l'angle.
+        Batiment(-9.0f, -2.4f);
+        Pose("Blanc", 0f, sol, 0f, 7f, 6.6f, 11.6f);
+        Pose("Pierre", 0f, sol + 6.6f, 0f, 7.4f, 0.28f, 12f);
+        Pose("Metal", -0.6f, sol + 6.88f, 1.6f, 2.4f, 0.6f, 2.0f);
+        Pose("Blanc", 0.4f, sol + 6.88f, -2.8f, 2.6f, 0.5f, 1.6f);
+        Facade(0f, -5.8f, 0f);
+        CroixRouge(2.2f, sol + 3.7f);
+        Baie(-1.2f, sol + 0.8f, 2.6f, 2.0f, "Pierre");
+        Baie(-1.2f, sol + 3.9f, 2.6f, 1.8f, "Pierre");
+        Facade(3.5f, -3.2f, -90f);
+        CroixRouge(-1.7f, sol + 3.7f);
+        Baie(0.9f, sol + 0.5f, 2.8f, 2.4f, "Pierre");
+        Baie(0.9f, sol + 3.7f, 2.8f, 2.2f, "Pierre");
+        Facade(-3.5f, 0f, 90f);
+        foreach (float u in new[] { -3.4f, 0f, 3.4f })
+        {
+            Baie(u, sol + 1.0f, 1.6f, 1.7f, "Pierre");
+            Baie(u, sol + 4.0f, 1.6f, 1.7f, "Pierre");
+        }
+        Corps();
+        Pose("Blanc", 4.9f, sol + 2.9f, -3.2f, 2.6f, 0.26f, 4.2f);
+        Pose("Rouge", 6.22f, sol + 2.95f, -3.2f, 0.04f, 0.18f, 3.8f);
+        Pose("Metal", 6.0f, sol, -5.1f, 0.12f, 2.9f, 0.12f);
+        Pose("Metal", 6.0f, sol, -1.3f, 0.12f, 2.9f, 0.12f);
+        RepereNormal();
+
+        Ambulance(1.2f, -9.6f, 90f);
+        Ambulance(-3.4f, -6.2f, 90f);
+        // Le jardinet à l'angle, un banc près de l'entrée, des lampadaires.
+        Pose("Herbe", -9.4f, sol, -10.8f, 6.6f, 0.06f, 3.8f);
+        Pyramide("Pierre", -11.4f, sol, -11.6f, 0.9f, 0.6f);
+        Pyramide("Pierre", -7.2f, sol, -9.9f, 0.7f, 0.5f);
+        Banc(7.6f, -3.6f, 0f);
+        Poubelle(9.4f, -3.6f);
+        Lampadaire(-5.2f, -12.2f, 1f, 0f);
+        Lampadaire(12.2f, -5.4f, -1f, 0f);
     }
 
     static void InstallerLHopital(Transform racine)
     {
-        // Le modèle du pack a son entrée sur le côté : on le tourne pour qu'elle donne sur la rue.
-        AjouterModele(racine, Pack + "SPB_Hospital.prefab", "Batiment", 20f, new Vector3(-3.4f, sol, 2.6f), 90f, false);
-        AjouterModele(racine, Arbres + "SPW_Natures_Tree_01.prefab", "Arbre 1", 3.0f, new Vector3(-9.6f, sol, -9.6f), 0f);
-        AjouterModele(racine, Arbres + "SPW_Natures_Tree_02.prefab", "Arbre 2", 3.0f, new Vector3(3.2f, sol, -9.6f), 40f);
-        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture", 4.3f, new Vector3(9.0f, sol, 3.5f), 90f);
+        Arbre(racine, "Tree_Fir_01", 1.7f, -11.2f, -10.2f);
+        Arbre(racine, "Tree_Fir_02", 1.5f, -9.6f, -11.4f, 40f);
+        Arbre(racine, "Tree_Fir_01", 1.4f, -8.0f, -10.6f, 90f);
+        Arbre(racine, "Tree_02", 2.6f, -10.2f, -9.4f, 20f);
+        Arbre(racine, "Bush_01", 1.2f, -7.0f, -11.6f);
+        Arbre(racine, "Tree_01", 2.2f, 11.4f, 5.4f, 60f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color01.prefab", "Voiture", 4.2f, new Vector3(10.9f, sol, -10.4f), 0f);
     }
 
     #endregion
 
-    #region Hôtel (3 × 3 cases, bâtiment du pack)
+    #region Palace Hôtel (3 × 3 cases)
 
-    static void DessinerLeJardinDeLHotel()
+    /// <summary>Un balcon de fer forgé sous une porte-fenêtre, avec ses deux pots.</summary>
+    static void BalconDeFer(float u, float y, float largeur)
+    {
+        Pose("Sombre", u, y - 0.14f, -0.45f, largeur, 0.1f, 0.9f);
+        Pose("Sombre", u, y + 0.8f, -0.87f, largeur, 0.06f, 0.06f);
+        Pose("Sombre", u, y + 0.4f, -0.87f, largeur, 0.04f, 0.04f);
+        for (int i = 0; i < 5; i++)
+            Pose("Sombre", u - largeur / 2f + 0.03f + i * (largeur - 0.06f) / 4f, y - 0.04f, -0.87f, 0.05f, 0.86f, 0.05f);
+        Pose("Haie", u - largeur / 2f + 0.3f, y - 0.04f, -0.55f, 0.32f, 0.45f, 0.32f);
+        Pose("Haie", u + largeur / 2f - 0.3f, y - 0.04f, -0.55f, 0.32f, 0.45f, 0.32f);
+    }
+
+    static void DessinerLePalace()
     {
         Pose("Pave", 0f, 0f, 0f, 25.8f, sol, 25.8f);
-        // Piscine le long du bâtiment, transats et parasols côté rue.
-        Pose("Pierre", 7.8f, sol, 4.6f, 6.6f, 0.25f, 11.4f);
-        Pose("Bassin", 7.8f, sol + 0.25f, 4.6f, 5.4f, 0.04f, 10.2f);
-        string[] toiles = { "Rouge", "Jaune", "Blanc" };
-        float[] xs = { 4.6f, 7.4f, 10.2f };
-        for (int i = 0; i < xs.Length; i++)
+        // L'allée ronde devant le perron, son massif central ; des pelouses de part et d'autre.
+        Cylindre("Gravier", 0f, sol, -8.2f, 5.4f, 0.04f, 20);
+        Cylindre("Pierre", 0f, sol + 0.04f, -9.6f, 1.9f, 0.3f, 14);
+        Cylindre("Haie", 0f, sol + 0.34f, -9.6f, 1.6f, 0.3f, 12);
+        foreach (float c in new[] { -1f, 1f })
         {
-            Cylindre("Metal", xs[i], sol, -5.4f, 0.06f, 2.3f, 6);
-            Cone(toiles[i], xs[i], sol + 2.0f, -5.4f, 1.25f, 0.6f, 8);
-            Pose("Blanc", xs[i] - 0.6f, sol, -3.4f, 0.7f, 0.3f, 1.9f);
-            Pose("Blanc", xs[i] + 0.6f, sol, -3.4f, 0.7f, 0.3f, 1.9f);
+            Pose("Herbe", c * 9.9f, sol, -6.4f, 6f, 0.06f, 11.6f);
+            Pose("Herbe", c * 12f, sol, 6.2f, 1.6f, 0.06f, 13.4f);
+            Cylindre("TuileOrange", c * 4.4f, sol, -12f, 0.36f, 0.6f, 8);
+            Cylindre("Haie", c * 4.4f, sol + 0.6f, -12f, 0.6f, 1.0f, 8);
+            Grille("Sombre", c * 5.2f, -12.5f, c * 12.6f, -12.5f, 1.5f, 1.5f);
         }
-        Pose("Haie", -8.6f, sol, -12.3f, 7.4f, 0.8f, 0.7f);
-        Pose("Haie", 7.2f, sol, -12.3f, 10.6f, 0.8f, 0.7f);
+        Grille("Sombre", 12.6f, -12.5f, 12.6f, -0.6f, 1.5f, 1.5f);
+
+        // Le corps du palace : quatre niveaux blancs, bandeaux de pierre, deux pavillons d'angle sous leurs combles d'ardoise.
+        const float pas = 3.3f, H = 4f * pas;
+        Batiment(0f, 5.6f);
+        Pose("Pierre", 0f, sol, 0f, 20.2f, 0.6f, 11.2f);
+        Pose("Blanc", 0f, sol, 0f, 20f, H, 11f);
+        for (int f = 1; f < 4; f++)
+            Pose("Pierre", 0f, sol + f * pas - 0.1f, 0f, 20.14f, 0.16f, 11.14f);
+        Pose("Pierre", 0f, sol + H, 0f, 20.6f, 0.36f, 11.6f);
+        foreach (float c in new[] { -1f, 1f })
+        {
+            Pose("Blanc", c * 7.6f, sol, -5.9f, 4.8f, H, 0.8f);
+            Pose("Pierre", c * 7.6f, sol + H, -5.9f, 5.2f, 0.36f, 1.2f);
+            Croupe("Ardoise", c * 7.6f, sol + H + 0.36f, -3.4f, 4.8f, 5.8f, 3.6f, 1.4f, 0.1f);
+            Pose("Ardoise", c * 7.6f, sol + H + 3.9f, -3.4f, 1.8f, 0.14f, 0.5f);
+            Pose("Sombre", c * 7.6f, sol + H + 4.0f, -3.4f, 0.1f, 1.5f, 0.1f);
+            Pose("Blanc", c * 7.6f, sol + H + 0.36f, -5.7f, 1.3f, 1.5f, 1.2f);
+            Pose("Pierre", c * 7.6f, sol + H + 1.86f, -5.7f, 1.5f, 0.14f, 1.4f);
+            Facade(c * 7.6f, -6.3f, 0f);
+            Baie(0f, sol + H + 0.7f, 0.7f, 0.9f, "Pierre");
+            for (int f = 0; f < 4; f++)
+            {
+                Fenetre(0f, sol + 0.7f + f * pas, 0f, 1.3f, 2.2f, "Blanc", "VertSombre", 2);
+                if (f > 0) BalconDeFer(0f, sol + 0.7f + f * pas, 2.6f);
+            }
+            Corps();
+        }
+        // Entre les pavillons : la balustrade, le fronton et son médaillon, la terrasse plantée sur le toit.
+        Pose("Pierre", 0f, sol + H + 0.36f, -5.4f, 10.4f, 0.75f, 0.16f);
+        Pose("Blanc", 0f, sol + H + 0.36f, -5.4f, 4.4f, 1.5f, 0.34f);
+        Pose("Blanc", 0f, sol + H + 1.86f, -5.4f, 2.8f, 0.6f, 0.34f);
+        Pose("Pierre", 0f, sol + H + 2.46f, -5.4f, 1.4f, 0.3f, 0.34f);
+        Pose("TuileOrange", 0f, sol + H + 0.36f, 0.6f, 10.2f, 0.06f, 8f);
+        Pose("Pierre", 0f, sol + H + 0.36f, 5.4f, 20.4f, 0.6f, 0.16f);
+        foreach (float c in new[] { -1f, 1f })
+            Pose("Pierre", c * 10.1f, sol + H + 0.36f, 2.2f, 0.16f, 0.6f, 6.6f);
+        Facade(0f, -5.57f, 0f);
+        Disque("Or", 0f, sol + H + 1.2f, -0.02f, 0.55f);
+        Disque("Blanc", 0f, sol + H + 1.2f, -0.04f, 0.36f);
+        Facade(0f, -5.5f, 0f);
+        foreach (float u in new[] { -3.9f, -1.3f, 1.3f, 3.9f })
+            for (int f = 0; f < 4; f++)
+            {
+                if (f == 0 && Mathf.Abs(u) < 2f) continue;
+                if (f == 0)
+                {
+                    Arche("Pierre", u, sol + 0.6f, -0.03f, 1.7f, 2.5f);
+                    Arche("Vitre", u, sol + 0.7f, -0.05f, 1.4f, 2.3f);
+                    continue;
+                }
+                Fenetre(u, sol + 0.7f + f * pas, 0f, 1.1f, 2.0f, "Blanc", "VertSombre", 2);
+                if (f == 2) BalconDeFer(u, sol + 0.7f + f * pas, 2.2f);
+            }
+        foreach (float c in new[] { -90f, 90f, 180f })
+        {
+            float w = FacadeDe(20f, 11f, c);
+            int n = c == 180f ? 6 : 3;
+            for (int f = 0; f < 4; f++)
+                for (int i = 0; i < n; i++)
+                {
+                    float u = (i + 0.5f) / n * w - w / 2f;
+                    Baie(u, sol + 0.9f + f * pas, 1.1f, 1.9f, "Blanc");
+                    if (c == 180f) continue;
+                    Plaque("VertSombre", u - 0.92f, sol + 0.9f + f * pas, 0.5f, 1.9f);
+                    Plaque("VertSombre", u + 0.92f, sol + 0.9f + f * pas, 0.5f, 1.9f);
+                }
+        }
+        Corps();
+        // Le perron : un avant-corps à trois arches, sa terrasse à balustres, et la marquise de verre en demi-lune.
+        Pose("Blanc", 0f, sol, -7.1f, 6.6f, 3.5f, 3.2f);
+        Pose("Pierre", 0f, sol + 3.5f, -7.1f, 6.9f, 0.2f, 3.5f);
+        Pose("TuileOrange", 0f, sol + 3.7f, -7.1f, 6.2f, 0.04f, 2.8f);
+        Pose("Pierre", 0f, sol + 3.7f, -8.72f, 6.8f, 0.75f, 0.14f);
+        foreach (float c in new[] { -1f, 1f })
+        {
+            Pose("Pierre", c * 3.33f, sol + 3.7f, -7.1f, 0.14f, 0.75f, 3.3f);
+            Cylindre("TuileOrange", c * 2.6f, sol + 3.74f, -8.1f, 0.26f, 0.4f, 7);
+            Cylindre("Haie", c * 2.6f, sol + 4.14f, -8.1f, 0.34f, 0.6f, 7);
+        }
+        Facade(0f, -8.7f, 0f);
+        Arche("Pierre", 0f, sol, -0.03f, 2.5f, 3.1f);
+        Arche("Vitre", 0f, sol, -0.05f, 2.1f, 2.9f);
+        Plaque("Or", 0f, sol, 0.1f, 2.8f, -0.07f);
+        foreach (float u in new[] { -2.3f, 2.3f })
+        {
+            Arche("Pierre", u, sol + 0.5f, -0.03f, 1.4f, 2.4f);
+            Arche("Vitre", u, sol + 0.6f, -0.05f, 1.1f, 2.2f);
+        }
+        const int pans = 10;
+        const float rayon = 3.5f, haut = 3.15f;
+        for (int i = 0; i < pans; i++)
+        {
+            float a0 = Mathf.PI + i * Mathf.PI / pans, a1 = Mathf.PI + (i + 1) * Mathf.PI / pans;
+            Vector3 p0 = new Vector3(Mathf.Cos(a0) * rayon, sol + haut - 0.35f, Mathf.Sin(a0) * rayon), p1 = new Vector3(Mathf.Cos(a1) * rayon, sol + haut - 0.35f, Mathf.Sin(a1) * rayon);
+            Triangle("Garde", new Vector3(0f, sol + haut + 0.15f, 0f), p0, p1, Vector3.up);
+            Triangle("Garde", new Vector3(0f, sol + haut + 0.15f, 0f), p0, p1, Vector3.down);
+            Face("Sombre", p0, p1, p1 + Vector3.up * 0.1f, p0 + Vector3.up * 0.1f, new Vector3(p0.x + p1.x, 0f, p0.z + p1.z));
+            if (i % 3 == 1) Pose("Sombre", p0.x * 0.97f, sol, p0.z * 0.97f, 0.1f, haut - 0.35f, 0.1f);
+        }
+        RepereNormal();
+        // Lanternes de l'allée, pots à l'entrée, jardinières au pied des pavillons.
+        Lampadaire(-6.2f, -4.4f, 1f, 0f);
+        Lampadaire(6.2f, -4.4f, -1f, 0f);
+        Pot(-4.2f, -4.2f);
+        Pot(4.2f, -4.2f);
+        Jardiniere(-8.6f, -1.6f, 4.2f, 0.9f, "Rouge");
+        Jardiniere(8.6f, -1.6f, 4.2f, 0.9f, "Jaune");
     }
 
-    static void InstallerLHotel(Transform racine)
+    static void PlanterLePalace(Transform racine)
     {
-        // Comme l'hôpital : l'entrée du modèle du pack est sur le côté, on la tourne vers la rue.
-        AjouterModele(racine, Pack + "SPB_Hotel.prefab", "Batiment", 20f, new Vector3(-4.6f, sol, 2.6f), 90f, false);
-        AjouterModele(racine, Arbres + "SPW_Natures_Tree_Palm_01.prefab", "Palmier 1", 2.6f, new Vector3(4.2f, sol, -10.0f), 0f);
-        AjouterModele(racine, Arbres + "SPW_Natures_Tree_Palm_02.prefab", "Palmier 2", 2.6f, new Vector3(10.6f, sol, -9.6f), 60f);
-        AjouterModele(racine, Arbres + "SPW_Natures_Tree_Palm_01.prefab", "Palmier 3", 2.4f, new Vector3(-10.8f, sol, -10.2f), 120f);
+        Arbre(racine, "Tree_Palm_01", 3.4f, 0f, -9.6f);
+        Arbre(racine, "Tree_Palm_02", 3.6f, -9.4f, -9.6f, 40f);
+        Arbre(racine, "Tree_Palm_03", 3.2f, -10.2f, -5.2f, 100f);
+        Arbre(racine, "Tree_Palm_01", 3.6f, 9.6f, -9.2f, 160f);
+        Arbre(racine, "Tree_Palm_02", 3.2f, 10.2f, -4.6f, 220f);
+        Arbre(racine, "Tree_01", 2.4f, -11.4f, 2.4f, 30f);
+        Arbre(racine, "Tree_02", 2.4f, 11.4f, 4.4f, 80f);
+        Arbre(racine, "Bush_01", 1.4f, -7.6f, -11f);
+        Arbre(racine, "Bush_01", 1.5f, 7.4f, -11f, 70f);
+        // Les arbres de la terrasse, sur le toit.
+        AjouterModele(racine, Arbres + "SPW_Natures_Tree_01.prefab", "Arbre du toit 1", 3.4f, new Vector3(-2.4f, sol + 13.6f, 7f), 0f);
+        AjouterModele(racine, Arbres + "SPW_Natures_Tree_02.prefab", "Arbre du toit 2", 2.6f, new Vector3(2.8f, sol + 13.6f, 5.2f), 90f);
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Taxi.prefab", "Voiture", 4.2f, new Vector3(3.9f, sol, -6.4f), 60f);
     }
 
     #endregion
 
-    #region Banque (2 × 2 cases, bâtiment du pack)
+    #region Tapage Hôtel (2 × 2 cases)
 
-    static void DessinerLeParvisDeLaBanque()
+    /// <summary>Une lettre d'enseigne en barres : chaque barre est (x, y, largeur, hauteur) dans une case de 0,8 × 1,2.</summary>
+    static void Lettre(float x, float y, float z, float[,] barres)
     {
-        Pose("Pierre", 0f, 0f, 0f, 17.2f, sol, 17.2f);
-        // Deux mâts sur la rue, un distributeur, une haie taillée le long du bâtiment.
-        foreach (float x in new[] { 3.4f, 7.4f })
-        {
-            Cylindre("Metal", x, sol, -7.4f, 0.08f, 6.6f, 6);
-            Pose("Bleu", x - 0.7f, sol + 5.6f, -7.4f, 1.3f, 0.85f, 0.05f);
-        }
-        Pose("Sombre", 5.4f, sol, -4.4f, 1.0f, 2.1f, 0.8f);
-        Pose("Vitre", 5.4f, sol + 1.1f, -4.83f, 0.6f, 0.5f, 0.06f);
-        Pose("Jaune", 5.4f, sol + 2.1f, -4.4f, 1.2f, 0.2f, 1.0f);
-        Pose("Haie", 3.2f, sol, 2.6f, 1.0f, 0.8f, 9.6f);
+        for (int i = 0; i < barres.GetLength(0); i++)
+            Pose("Neon", x + barres[i, 0] + barres[i, 2] / 2f, y + barres[i, 1], z, barres[i, 2], barres[i, 3], 0.12f);
     }
 
-    static void InstallerLaBanque(Transform racine)
+    static void Touffe(float x, float z, string materiau, float taille)
     {
-        // Comme l'hôpital : l'entrée du modèle du pack est sur le côté, on la tourne vers la rue.
-        AjouterModele(racine, Pack + "SPB_Bank.prefab", "Batiment", 14.6f, new Vector3(-3.0f, sol, 0.9f), 90f, false);
-        AjouterModele(racine, Arbres + "SPW_Natures_Tree_01.prefab", "Arbre", 2.8f, new Vector3(6.2f, sol, 4.6f), 0f);
+        Cone(materiau, x, sol, z, taille * 0.45f, taille, 5);
+        Cone(materiau, x + taille * 0.4f, sol, z + taille * 0.2f, taille * 0.3f, taille * 0.7f, 5);
+        Cone(materiau, x - taille * 0.3f, sol, z + taille * 0.35f, taille * 0.28f, taille * 0.6f, 5);
+    }
+
+    static void DessinerLeTapage()
+    {
+        // Un parking fatigué : bitume fendu, lignes effacées.
+        Pose("Bitume", 0f, 0f, 0f, 17.2f, sol, 17.2f);
+        for (float x = -6.4f; x <= 1.6f; x += 2.6f)
+            Pose("Gravier", x, sol, -5.6f, 0.12f, 0.015f, 4.6f);
+        float[,] fentes = { { -3f, -7.4f, 3.2f, 0f }, { 4.6f, -5f, 0f, 2.6f }, { 2.2f, -2.2f, 2.4f, 0f }, { -6.6f, -1.6f, 0f, 2.2f }, { 5.6f, -7.6f, 1.8f, 0f } };
+        for (int i = 0; i < fentes.GetLength(0); i++)
+            Pose("Sombre", fentes[i, 0], sol, fentes[i, 1], Mathf.Max(0.06f, fentes[i, 2]), 0.012f, Mathf.Max(0.06f, fentes[i, 3]));
+
+        // Le bâtiment : deux niveaux de béton sali, un toit plat derrière son acrotère.
+        const float H = 6.4f;
+        Batiment(1.4f, 3.8f);
+        Pose("BetonSale", 0f, sol, 0f, 11.5f, H, 7f);
+        Pose("Toit", 0f, sol + H, 0f, 11.3f, 0.06f, 6.8f);
+        Pose("Beton", 0f, sol + H, -3.45f, 11.7f, 0.5f, 0.25f);
+        Pose("Beton", 0f, sol + H, 3.45f, 11.7f, 0.5f, 0.25f);
+        Pose("Beton", -5.72f, sol + H, 0f, 0.25f, 0.5f, 6.7f);
+        Pose("Beton", 5.72f, sol + H, 0f, 0.25f, 0.5f, 6.7f);
+        Pose("Metal", 3.8f, sol + H + 0.06f, 1.2f, 1.4f, 0.8f, 1.1f);
+        Pose("Metal", 1.6f, sol + H + 0.06f, -1.4f, 0.7f, 0.5f, 0.7f);
+        Cylindre("Sombre", -1.2f, sol + H, 1.4f, 0.04f, 2.8f, 5);
+        Pose("Sombre", -1.2f, sol + H + 2.5f, 1.4f, 1.5f, 0.04f, 0.04f);
+        Pose("Sombre", -1.2f, sol + H + 2.1f, 1.4f, 1.0f, 0.04f, 0.04f);
+        Pose("Sombre", -1.2f, sol + H + 1.7f, 1.4f, 0.6f, 0.04f, 0.04f);
+        // L'enseigne au néon, en lettres dressées au bord du toit.
+        float ly = sol + H + 0.6f, lz = -3.4f, lx = -5.5f;
+        Pose("Sombre", -3.1f, sol + H + 0.5f, lz, 5.0f, 0.1f, 0.1f);
+        Lettre(lx, ly, lz, new[,] { { 0f, 0f, 0.2f, 1.2f }, { 0.6f, 0f, 0.2f, 1.2f }, { 0.2f, 0.5f, 0.4f, 0.2f } });
+        Lettre(lx + 1f, ly, lz, new[,] { { 0f, 0f, 0.2f, 1.2f }, { 0.6f, 0f, 0.2f, 1.2f }, { 0.2f, 0f, 0.4f, 0.2f }, { 0.2f, 1f, 0.4f, 0.2f } });
+        Lettre(lx + 2f, ly, lz, new[,] { { 0.3f, 0f, 0.2f, 1.2f }, { 0f, 1f, 0.8f, 0.2f } });
+        Lettre(lx + 3f, ly, lz, new[,] { { 0f, 0f, 0.2f, 1.2f }, { 0.2f, 0f, 0.6f, 0.2f }, { 0.2f, 0.5f, 0.45f, 0.2f }, { 0.2f, 1f, 0.6f, 0.2f } });
+        Lettre(lx + 4f, ly, lz, new[,] { { 0f, 0f, 0.2f, 1.2f }, { 0.2f, 0f, 0.6f, 0.2f } });
+        // La coursive de l'étage : dalle, garde-corps de fer, escalier au bout.
+        Pose("Beton", 0f, sol + 3.1f, -4.15f, 11.7f, 0.18f, 1.3f);
+        Pose("Sombre", 0f, sol + 4.2f, -4.76f, 11.7f, 0.06f, 0.06f);
+        Pose("Sombre", 0f, sol + 3.75f, -4.76f, 11.7f, 0.04f, 0.04f);
+        for (int i = 0; i <= 10; i++)
+            Pose("Sombre", -5.8f + i * 1.16f, sol + 3.28f, -4.76f, 0.06f, 0.95f, 0.06f);
+        foreach (float u in new[] { -5.6f, 0f, 5.6f })
+            Pose("Sombre", u, sol, -4.7f, 0.1f, 3.1f, 0.1f);
+        for (int i = 0; i < 8; i++)
+            Pose("Beton", -6.1f - i * 0.5f, sol, -4.15f, 0.5f, 3.1f - (i + 0.5f) * 0.385f, 1.2f);
+        Facade(0f, -3.5f, 0f);
+        // Le rez-de-chaussée : l'accueil éclairé, la porte sous son auvent, un store baissé.
+        Baie(-3.7f, sol + 0.7f, 2.8f, 1.8f, "Sombre");
+        Baie(-0.8f, sol + 0.7f, 2.0f, 1.8f, "Sombre");
+        Plaque("Rouille", 1.5f, sol, 1.2f, 2.4f);
+        Plaque("Vitre", 1.5f, sol + 1.2f, 0.7f, 0.9f, -0.05f);
+        Baie(4.0f, sol + 0.9f, 2.4f, 1.5f, "Sombre");
+        for (int i = 0; i < 5; i++)
+            Plaque("Paille", 4.0f, sol + 1.0f + i * 0.28f, 2.4f, 0.1f, -0.06f);
+        // L'étage : portes et fenêtres des chambres, en alternance.
+        for (int k = 0; k < 4; k++)
+        {
+            float u = -4.7f + k * 2.8f;
+            Plaque("BrunNoir", u, sol + 3.28f, 0.9f, 2.1f);
+            Baie(u + 1.3f, sol + 4.1f, 1.1f, 1.2f, "Sombre");
+        }
+        Facade(5.75f, 0f, -90f);
+        Baie(-1.6f, sol + 4.2f, 1.2f, 1.2f, "Sombre");
+        Baie(1.4f, sol + 1.2f, 1.2f, 1.2f, "Sombre");
+        Pose("Metal", 1.4f, sol + 3.0f, -0.25f, 0.9f, 0.6f, 0.5f);
+        Pose("Metal", -1.6f, sol + 3.3f, -0.25f, 0.9f, 0.6f, 0.5f);
+        Pose("Sombre", 2.7f, sol, -0.06f, 0.08f, H, 0.08f);
+        Facade(0f, 3.5f, 180f);
+        foreach (float u in new[] { -3.6f, 0f, 3.6f })
+        {
+            Baie(u, sol + 1.2f, 1.1f, 1.1f, "Sombre");
+            Baie(u, sol + 4.2f, 1.1f, 1.1f, "Sombre");
+        }
+        Corps();
+        Pose("Rouille", 1.5f, sol + 2.5f, -4.0f, 2.4f, 0.1f, 1.0f);
+        RepereNormal();
+
+        // Le panneau au bord de la rue, les herbes sèches qui gagnent le bitume.
+        Pose("Sombre", 7.6f, sol, -7.6f, 0.14f, 3.3f, 0.14f);
+        Pose("Rouge", 7.6f, sol + 2.3f, -7.6f, 1.5f, 1.0f, 0.16f);
+        Pose("Blanc", 7.6f, sol + 2.75f, -7.69f, 1.1f, 0.3f, 0.02f);
+        Pose("Neon", 7.6f, sol + 2.45f, -7.69f, 0.8f, 0.16f, 0.02f);
+        Lampadaire(-7.8f, -2.6f, 1f, 0f);
+        float[,] herbes = { { -7.6f, 7.4f, 1.3f }, { -5.4f, 7.9f, 0.9f }, { 7.9f, 1.4f, 1.0f }, { 7.6f, -4.4f, 0.8f }, { -3.6f, -0.2f, 0.7f }, { 3.4f, -0.4f, 0.6f }, { -8f, -7.8f, 0.9f }, { 0.4f, -8f, 0.6f }, { 6.2f, -0.6f, 0.9f }, { -8f, 2.8f, 0.8f } };
+        for (int i = 0; i < herbes.GetLength(0); i++)
+            Touffe(herbes[i, 0], herbes[i, 1], i % 3 == 0 ? "Rouille" : "Paille", herbes[i, 2]);
+    }
+
+    static void InstallerLeTapage(Transform racine)
+    {
+        AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Car_Color02.prefab", "Voiture", 4.3f, new Vector3(-5.2f, sol, -5.2f), 18f);
+        Arbre(racine, "Tree_Dead_01", 2.4f, -7.0f, 5.4f);
+        Arbre(racine, "Tree_Dead_02", 2.0f, 7.4f, 7.2f, 60f);
+        Arbre(racine, "Tree_Dead_03", 1.8f, 7.4f, -1.6f, 120f);
+    }
+
+    #endregion
+
+    #region Banque (2 × 2 cases)
+
+    static void Topiaire(float x, float z)
+    {
+        Pose("Bois", x, sol, z, 0.8f, 0.6f, 0.8f);
+        Cone("Haie", x, sol + 0.6f, z, 0.62f, 2.3f, 7);
+    }
+
+    static void DessinerLaBanque()
+    {
+        Pose("Pierre", 0f, 0f, 0f, 17.2f, sol, 17.2f);
+        const float rez = 3.6f, pas = 2.8f, haut = rez + 0.3f + 3f * pas;   // 12,3 : le dessous de la grande corniche
+        Batiment(-0.3f, 1.6f);
+        // Le rez-de-chaussée à bossages, puis trois étages de pierre claire.
+        Pose("PierreChaude", 0f, sol, 0f, 15.2f, rez, 11.2f);
+        foreach (float y in new[] { 0.9f, 1.8f, 2.7f })
+            Pose("Pierre", 0f, sol + y, 0f, 15.26f, 0.06f, 11.26f);
+        Pose("Pierre", 0f, sol + rez, 0f, 15.5f, 0.3f, 11.5f);
+        Pose("Creme", 0f, sol + rez + 0.3f, 0f, 15f, 3f * pas, 11f);
+        Pose("Pierre", 0f, sol + haut, 0f, 15.7f, 0.4f, 11.7f);
+        // Les deux pavillons d'angle, en légère avancée.
+        foreach (float c in new[] { -1f, 1f })
+        {
+            Pose("PierreChaude", c * 5.5f, sol, -5.95f, 4.2f, rez, 0.9f);
+            Pose("Pierre", c * 5.5f, sol + rez, -5.95f, 4.5f, 0.3f, 1.2f);
+            Pose("Creme", c * 5.5f, sol + rez + 0.3f, -5.9f, 4f, 3f * pas, 0.8f);
+            Pose("Pierre", c * 5.5f, sol + haut, -5.9f, 4.7f, 0.4f, 1.5f);
+            Facade(c * 5.5f, -6.4f, 0f);
+            foreach (float u in new[] { -0.95f, 0.95f })
+            {
+                Arche("Pierre", u, sol + 0.7f, -0.03f, 1.5f, 2.5f);
+                Arche("Vitre", u, sol + 0.8f, -0.05f, 1.2f, 2.3f);
+            }
+            Facade(c * 5.5f, -6.3f, 0f);
+            for (int f = 0; f < 3; f++)
+                foreach (float u in new[] { -0.95f, 0.95f })
+                    Baie(u, sol + rez + 0.9f + f * pas, 1.0f, 1.6f, "Pierre");
+            Corps();
+        }
+        // Au centre : le porche d'entrée, et au-dessus six colonnes sur trois étages.
+        Pose("PierreChaude", 0f, sol, -5.95f, 7f, rez, 0.9f);
+        Pose("Pierre", 0f, sol + rez, -6.0f, 7.2f, 0.3f, 1.3f);
+        foreach (float u in new[] { -3f, -1.8f, -0.6f, 0.6f, 1.8f, 3f })
+        {
+            Pose("Pierre", u, sol + rez + 0.3f, -6.05f, 0.9f, 0.25f, 0.9f);
+            Cylindre("Creme", u, sol + rez + 0.55f, -6.05f, 0.34f, 3f * pas - 1.4f, 10);
+            Pose("Pierre", u, sol + haut - 0.85f, -6.05f, 0.9f, 0.25f, 0.9f);
+        }
+        Pose("Pierre", 0f, sol + haut - 0.6f, -6.0f, 7.2f, 0.6f, 1.1f);
+        Pose("Pierre", 0f, sol + haut, -6.0f, 7.5f, 0.4f, 1.5f);
+        Facade(0f, -5.5f, 0f);
+        for (int f = 0; f < 3; f++)
+            foreach (float u in new[] { -2.4f, -1.2f, 0f, 1.2f, 2.4f })
+                Baie(u, sol + rez + 0.9f + f * pas, 0.7f, 1.6f, "Pierre");
+        Facade(0f, -6.4f, 0f);
+        Plaque("Or", 0f, sol, 3.6f, 2.9f);
+        Plaque("Vitre", 0f, sol + 0.15f, 3.2f, 2.55f, -0.05f);
+        foreach (float u in new[] { -1.07f, 0f, 1.07f })
+            Plaque("Or", u, sol, 0.1f, 2.8f, -0.07f);
+        Plaque("Rouge", 0f, sol + 2.95f, 5.2f, 0.5f, -0.04f);
+        Plaque("Or", 0f, sol + 3.12f, 2.2f, 0.16f, -0.06f);
+        // Les côtés et l'arrière.
+        foreach (float c in new[] { -90f, 90f, 180f })
+        {
+            float w = FacadeDe(15.2f, 11.2f, c);
+            int n = c == 180f ? 5 : 4;
+            for (int i = 0; i < n; i++)
+            {
+                float u = (i + 0.5f) / n * w - w / 2f;
+                Arche("Pierre", u, sol + 0.7f, -0.03f, 1.5f, 2.5f);
+                Arche("Vitre", u, sol + 0.8f, -0.05f, 1.2f, 2.3f);
+            }
+            w = FacadeDe(15f, 11f, c);
+            for (int f = 0; f < 3; f++)
+                for (int i = 0; i < n + 1; i++)
+                    Baie((i + 0.5f) / (n + 1) * w - w / 2f, sol + rez + 0.9f + f * pas, 1.0f, 1.6f, "Pierre");
+        }
+        Corps();
+        // L'attique en retrait, puis le bloc sommital et son horloge.
+        Pose("Creme", 0f, sol + haut + 0.4f, 0.4f, 12.6f, 2.6f, 8.6f);
+        Pose("Pierre", 0f, sol + haut + 3.0f, 0.4f, 13f, 0.25f, 9f);
+        Pose("Creme", 0f, sol + haut + 3.25f, 0.9f, 8.6f, 1.9f, 5.4f);
+        Pose("Pierre", 0f, sol + haut + 5.15f, 0.9f, 8.9f, 0.2f, 5.7f);
+        Pose("Metal", 5f, sol + haut + 3.25f, 1.6f, 1.3f, 0.7f, 1.1f);
+        Cylindre("Sombre", 3.4f, sol + haut + 5.35f, 2f, 0.04f, 1.8f, 5);
+        Facade(0f, -3.9f, 0f);
+        for (int i = 0; i < 9; i++)
+            Baie(-5.2f + i * 1.3f, sol + haut + 1.0f, 0.55f, 1.3f, "Pierre");
+        Facade(0f, -1.8f, 0f);
+        Disque("Or", 0f, sol + haut + 4.2f, -0.03f, 0.62f);
+        Disque("Blanc", 0f, sol + haut + 4.2f, -0.05f, 0.5f);
+        Plaque("Sombre", 0f, sol + haut + 4.2f, 0.06f, 0.36f, -0.07f);
+        Plaque("Sombre", 0.13f, sol + haut + 4.17f, 0.3f, 0.06f, -0.07f);
+        foreach (float c in new[] { -90f, 90f })
+        {
+            float w = FacadeDe(12.6f, 8.6f, c, 0f, 0.4f);
+            for (int i = 0; i < 5; i++)
+                Baie((i + 0.5f) / 5f * w - w / 2f, sol + haut + 1.0f, 0.55f, 1.3f, "Pierre");
+        }
+        RepereNormal();
+
+        // Le parvis : bancs, jardinières, topiaires en caisse.
+        Banc(-5.6f, -6.6f, 0f);
+        Banc(5.2f, -6.6f, 0f);
+        Jardiniere(-3.4f, -6.4f, 1.8f, 0.7f, "Rouge");
+        Jardiniere(2.8f, -6.4f, 1.8f, 0.7f, "Rouge");
+        Topiaire(-7.9f, -7.4f);
+        foreach (float z in new[] { -7.4f, -4.4f, -1.2f, 2f })
+            Topiaire(7.9f, z);
     }
 
     #endregion

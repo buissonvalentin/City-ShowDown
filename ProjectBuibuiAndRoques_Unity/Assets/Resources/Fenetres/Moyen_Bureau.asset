@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
   m_Name: Moyen_Bureau
   m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: 820483607404744066}
+  maillage: {fileID: 8247469142015093184}
   textures:
   - {fileID: 2800000, guid: 20bf94e7ad68e6b41bf406d9df557653, type: 3}
   - {fileID: 0}
   fenetres: 156
---- !u!43 &820483607404744066
+--- !u!43 &8247469142015093184
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

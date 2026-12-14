@@ -250,6 +250,53 @@ public static class Atelier
                 Pose(volets, x + cote * (largeur * 0.75f + 0.1f), bas, z - 0.04f, largeur * 0.5f, hauteur, 0.08f);
     }
 
+    static float batX, batZ, batCap;
+
+    /// <summary>
+    /// Pose le repère d'un bâtiment entier : tout ce qui suit se dessine comme s'il était à l'origine, façade vers
+    /// les z négatifs. « Facade » passe ensuite sur l'une de ses façades, « Corps » revient au bâtiment.
+    /// </summary>
+    public static void Batiment(float x, float z, float cap = 0f)
+    {
+        batX = x; batZ = z; batCap = cap;
+        Repere(x, z, cap);
+    }
+
+    /// <summary>Repère d'une façade du bâtiment en cours : son milieu (dans le repère du bâtiment) et son cap (0 avant, 180 arrière, -90 droite, 90 gauche).</summary>
+    public static void Facade(float dx, float dz, float cap)
+    {
+        Vector3 o = Quaternion.Euler(0f, batCap, 0f) * new Vector3(dx, 0f, dz);
+        Repere(batX + o.x, batZ + o.z, batCap + cap);
+    }
+
+    /// <summary>Façade d'un volume centré sur le bâtiment en cours, large de « l » et profond de « p » : la face tournée vers « cap ».</summary>
+    public static float FacadeDe(float l, float p, float cap, float cx = 0f, float cz = 0f)
+    {
+        if (cap == 0f) { Facade(cx, cz - p / 2f, 0f); return l; }
+        if (cap == 180f) { Facade(cx, cz + p / 2f, 180f); return l; }
+        if (cap == -90f) { Facade(cx + l / 2f, cz, -90f); return p; }
+        Facade(cx - l / 2f, cz, 90f);
+        return p;
+    }
+
+    public static void Corps()
+    {
+        Repere(batX, batZ, batCap);
+    }
+
+    /// <summary>Rectangle plat sur la façade du repère courant, décollé de « z » (négatif : vers l'extérieur).</summary>
+    public static void Plaque(string materiau, float x, float bas, float largeur, float hauteur, float z = -0.03f)
+    {
+        Face(materiau, new Vector3(x - largeur / 2f, bas, z), new Vector3(x + largeur / 2f, bas, z), new Vector3(x + largeur / 2f, bas + hauteur, z), new Vector3(x - largeur / 2f, bas + hauteur, z), Vector3.back);
+    }
+
+    /// <summary>Fenêtre légère (une vitre plate et, au choix, son encadrement) : pour les tours, qui en ont des centaines.</summary>
+    public static void Baie(float x, float bas, float largeur, float hauteur, string cadre = null)
+    {
+        if (cadre != null) Plaque(cadre, x, bas - 0.1f, largeur + 0.2f, hauteur + 0.2f, -0.02f);
+        Plaque("Vitre", x, bas, largeur, hauteur, -0.04f);
+    }
+
     /// <summary>Souche de cheminée et son chapeau.</summary>
     public static void Cheminee(string brique, string chapeau, float x, float bas, float z, float hauteur)
     {

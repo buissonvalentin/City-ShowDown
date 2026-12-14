@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
   m_Name: Parking
   m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: 3078720348698562446}
+  maillage: {fileID: 6132029140397462001}
   textures:
   - {fileID: 2800000, guid: e1fb1ad7da918694385c9e751e45baeb, type: 3}
   fenetres: 1
---- !u!43 &3078720348698562446
+--- !u!43 &6132029140397462001
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

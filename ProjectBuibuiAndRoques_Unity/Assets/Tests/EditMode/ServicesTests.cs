@@ -51,7 +51,7 @@ namespace CityShowdown.Tests
         [Test]
         public void LHotelFaitProfiterDesEvenements()
         {
-            Ville sans = VilleAvec(null), avec = VilleAvec("Hôtel");
+            Ville sans = VilleAvec(null), avec = VilleAvec("Palace Hôtel");
             Outils.Tours(sans, 6);
             Outils.Tours(avec, 6);
             Assert.AreEqual(Equilibrage.AttractiviteFestival, sans.AttractiviteDuFestival);
@@ -182,8 +182,8 @@ namespace CityShowdown.Tests
                 Assert.IsTrue(v.DejaPose(second), nom);
                 StringAssert.Contains("un seul suffit", v.RaisonDuRefus(second), nom);
             }
-            Ville h = VilleAvec("Hôtel");
-            Assert.IsNull(h.RaisonDuRefus(Catalogue.Creer("Hôtel", 20, Outils.YRue - 4)), "on peut avoir plusieurs hôtels");
+            Ville h = VilleAvec("Palace Hôtel");
+            Assert.IsNull(h.RaisonDuRefus(Catalogue.Creer("Palace Hôtel", 20, Outils.YRue - 4)), "on peut avoir plusieurs hôtels");
         }
     
         [Test]

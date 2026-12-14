@@ -1,23 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &11400000
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
-  m_Name: A_roport
-  m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: 2090445121619142512}
-  textures:
-  - {fileID: 0}
-  - {fileID: 2800000, guid: 469d028c0f28e89468e767cd029e9617, type: 3}
-  fenetres: 130
---- !u!43 &2090445121619142512
+--- !u!43 &-4152151728591917401
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -211,3 +194,20 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
+  m_Name: A_roport
+  m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
+  maillage: {fileID: -4152151728591917401}
+  textures:
+  - {fileID: 0}
+  - {fileID: 2800000, guid: 469d028c0f28e89468e767cd029e9617, type: 3}
+  fenetres: 130

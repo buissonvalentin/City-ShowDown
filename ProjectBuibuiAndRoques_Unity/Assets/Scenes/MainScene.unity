@@ -15600,6 +15600,8 @@ MonoBehaviour:
     photo: {fileID: 0}
   - prefab: {fileID: 1012680091759134621, guid: b43354fe42c0344449ff4500417875ec, type: 3}
     photo: {fileID: 0}
+  - prefab: {fileID: 3231764158810425775, guid: c1cf6bcb4d044784bbc0820439ad1d92, type: 3}
+    photo: {fileID: 0}
   - prefab: {fileID: 8879159691866640872, guid: 28f392eaa1dce0143847f75d07887d57, type: 3}
     photo: {fileID: 0}
   - prefab: {fileID: 10764425060253915, guid: 24903dfa81be4774387b9446272e24e2, type: 3}

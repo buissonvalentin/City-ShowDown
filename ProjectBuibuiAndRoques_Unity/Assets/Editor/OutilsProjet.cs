@@ -154,6 +154,7 @@ public static class OutilsProjet
         { "Assets/Prefabs/Tertiaire/Administratif/Banque.prefab", "" },
         { "Assets/Prefabs/Tertiaire/Administratif/StationEpuration.prefab", "" },
         { "Assets/Prefabs/Tertiaire/Tourisme/Hotel.prefab", "" },
+        { "Assets/Prefabs/Tertiaire/Tourisme/TapageHotel.prefab", "" },
         { "Assets/Prefabs/Tertiaire/Culture/Mediatheque.prefab", "" },
         { "Assets/Prefabs/Secondaire/Commerce/MarcheCouvert.prefab", "" },
         { "Assets/Prefabs/Secondaire/CompagnieElectricite/FermeSolaire.prefab", "" },

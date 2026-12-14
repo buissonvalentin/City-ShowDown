@@ -798,7 +798,7 @@ public class JoueurAutomatique
         }
         if (services)
         {
-            string[] liste = { "Marché couvert", "Médiathèque", "Caserne de pompiers", "Station d'épuration", "Hôtel", "Hôpital", "Gare routière", "Banque" };
+            string[] liste = { "Marché couvert", "Médiathèque", "Caserne de pompiers", "Station d'épuration", "Palace Hôtel", "Tapage Hôtel", "Hôpital", "Gare routière", "Banque" };
             int[] seuils = { 300, 500, 400, 600, 800, 1000, 1200, 1000 };
             for (int i = 0; i < liste.Length; i++)
                 if (v.Population >= seuils[i] && !Possede(liste[i]) && v.Argent > Catalogue.Creer(liste[i]).Prix + 1000000f && Construire(liste[i])) return true;

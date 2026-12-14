@@ -259,7 +259,7 @@ namespace CityShowdown.Tests.Banc
             return false;
         }
 
-        static readonly string[] services = { "Marché couvert", "Médiathèque", "Station d'épuration", "Hôtel", "Hôpital", "Gare routière", "Banque" };
+        static readonly string[] services = { "Marché couvert", "Médiathèque", "Station d'épuration", "Palace Hôtel", "Hôpital", "Gare routière", "Banque" };
         static readonly int[] populationPourService = { 300, 500, 600, 800, 1000, 1200, 1000 };
 
         /// <summary>Premier service que la ville n'a pas encore, si elle est assez grande et garde un million de côté après l'achat.</summary>

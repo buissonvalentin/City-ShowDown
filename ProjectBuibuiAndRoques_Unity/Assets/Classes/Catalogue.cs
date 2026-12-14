@@ -117,7 +117,9 @@ namespace ProjectRoquesAndBuiBui
             Ajouter("Banque", () => new Banque(3000, "Banque", 1000000, 2, 2));
             Ajouter("Station d'épuration", () => new StationEpuration(2500, "Station d'épuration", 750000, 3, 1));
             // Hôtel : comme un lieu touristique. Médiathèque : comme un lieu de culture. Marché : comme un commerce. Ferme solaire : comme une centrale.
-            Ajouter("Hôtel", () => new Hotel(4, 2500, "Hôtel", 800000, 3, 2));
+            // Deux hôtels : le palace, cher et attirant ; le Tapage, petit et bon marché, ouvert bien plus tôt.
+            Ajouter("Palace Hôtel", () => new Hotel(4, 2500, "Palace Hôtel", 800000, 3, 2));
+            Ajouter("Tapage Hôtel", () => new Hotel(2, 900, "Tapage Hôtel", 300000, 2, 1));
             // Desserte : la gare se pose contre la voie ferrée (bord est), l'aéroport où l'on veut. Impact touristique, coût mensuel, nom, prix, taille, niveau.
             Ajouter("Gare ferroviaire", () => new GareFerroviaire(6, 6000, "Gare ferroviaire", 2500000, 4, 2));
             Ajouter("Aéroport", () => new Aeroport(16, 30000, "Aéroport", 9000000, 10, 3));
@@ -197,11 +199,12 @@ namespace ProjectRoquesAndBuiBui
             Porte("Chat Haut", 4f, 20f);
             Porte("Merry Chrismas", 7f, 12f);
             Porte("Caserne de pompiers", 3.2f, 3f);
-            Porte("Hôpital", -3f, 4f);
+            Porte("Hôpital", 3.9f, 9.6f);
             Porte("Gare routière", 0.2f, 14.8f);
-            Porte("Banque", 0.3f, 5f);
+            Porte("Banque", -0.3f, 3.6f);
             Porte("Station d'épuration", 10.4f, 12f);
-            Porte("Hôtel", 0.5f, 2.5f);
+            Porte("Palace Hôtel", 0f, 9.2f);
+            Porte("Tapage Hôtel", 2.9f, 8.6f);
             Porte("Médiathèque", -0.9f, 7.4f);
             Porte("Marché couvert", -0.8f, 5.0f);
             Porte("Ferme solaire", -14.3f, 3f);
@@ -209,8 +212,6 @@ namespace ProjectRoquesAndBuiBui
             Fond("Ecole", 0.5f, 29f);                             // on longe la cour, la fontaine est au milieu
             Fond("Merry Chrismas", 0.3f, 17f);                    // on contourne la statue et ses haies
             Fond("Caserne de pompiers", 3.2f, 7.0f);              // la porte des bureaux, au pied de la tour
-            Fond("Hôpital", -6.5f, 9.5f);                         // entre les deux haies, puis la porte des urgences
-            Fond("Hôtel", 2f, 12.5f);                             // l'entrée est sur le côté, sous la marquise ronde
             // Lieux de plein air : où l'on va et vient sans traverser un hangar, un bassin ou un étal.
             Zone("Ferme Bio", -12f, -1f, 2f, 20f);
             Zone("Ferme t'a Bouc Heu", 0f, 7f, 2f, 40f);
@@ -254,7 +255,8 @@ namespace ProjectRoquesAndBuiBui
             Palier("Ferme solaire", 300);
             Palier("Médiathèque", 300);
             Palier("Station d'épuration", 400);
-            Palier("Hôtel", 600);
+            Palier("Palace Hôtel", 600);
+            Palier("Tapage Hôtel", 250);
             Palier("Hôpital", 800);
             Palier("Gare routière", 800);
             Palier("Banque", 1000);
