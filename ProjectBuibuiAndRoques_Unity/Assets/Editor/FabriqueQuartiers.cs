@@ -6,8 +6,8 @@ using static Atelier;
 /// <summary>
 /// Construit, par le code, les modèles 3D des grands ensembles (Poor Dream, Clos des Tilleuls, Pool Résidence)
 /// et de la desserte (gare ferroviaire, aéroport). Chacun devient un prefab ordinaire. Les bâtiments sont ceux
-/// des packs du projet (immeubles à balcons, aérogare, tour de contrôle, hangar, piste, avions, gare) ; l'atelier
-/// ne dessine que le terrain : parkings, pelouses, bassin, allées, mobilier. Relancer l'outil réécrit maillages,
+/// des packs du projet (immeubles à balcons, aérogare, tour de contrôle, hangar, piste, avions) ; l'atelier
+/// dessine le terrain (parkings, pelouses, bassin, allées, mobilier) et la gare, qui n'est plus celle du pack. Relancer l'outil réécrit maillages,
 /// matériaux et prefabs sans changer leurs identifiants.
 /// </summary>
 public static class FabriqueQuartiers
@@ -46,6 +46,11 @@ public static class FabriqueQuartiers
         { "Blanc", new Color(0.95f, 0.95f, 0.93f) },
         { "Bleu", new Color(0.20f, 0.38f, 0.62f) },
         { "Creme", new Color(0.93f, 0.88f, 0.72f) },
+        { "TuileOrange", new Color(0.82f, 0.43f, 0.27f) },
+        { "Ocre", new Color(0.91f, 0.82f, 0.64f) },
+        { "BoisClair", new Color(0.74f, 0.50f, 0.28f) },
+        { "Zinc", new Color(0.44f, 0.54f, 0.53f) },
+        { "Fonte", new Color(0.20f, 0.36f, 0.30f) },
     };
 
     static void Fabriquer(string dossier, string cheminPrefab, string nomCatalogue, int taille, int niveau, Type type, System.Action dessin, System.Action<Transform> ajouts = null)
@@ -278,41 +283,119 @@ public static class FabriqueQuartiers
     static void DessinerLaGare()
     {
         Pose("Pave", 0f, 0f, 0f, 37.6f, sol, 37.6f);
-        // Le parvis : une chaussée pour les taxis, deux massifs, l'horloge sur son mât, des bancs.
+        // Le parvis : une chaussée pour les taxis, deux massifs, des bancs, un plan de la ville.
         Pose("Bitume", 0f, sol, -15.4f, 36f, 0.05f, 5.6f);
         for (float x = -15f; x <= 15f; x += 5f)
             Pose("Blanc", x, sol + 0.05f, -15.4f, 2.4f, 0.03f, 0.18f);
         Massif(-11f, -10.6f, 7f, 1.6f, "Rouge");
         Massif(11f, -10.6f, 7f, 1.6f, "Jaune");
-        Cylindre("Sombre", 0f, sol, -10.8f, 0.14f, 4.6f, 6);
-        Pose("Sombre", 0f, sol + 4.6f, -10.8f, 1.5f, 1.5f, 0.5f);
-        Pose("Blanc", 0f, sol + 4.75f, -11.07f, 1.2f, 1.2f, 0.06f);
-        Pose("Blanc", 0f, sol + 4.75f, -10.53f, 1.2f, 1.2f, 0.06f);
-        Pose("Sombre", 0f, sol + 5.3f, -11.11f, 0.08f, 0.5f, 0.04f);
-        Pose("Sombre", 0.18f, sol + 5.3f, -11.11f, 0.4f, 0.08f, 0.04f);
         Banc(-5.2f, -11.4f, true);
         Banc(5.2f, -11.4f, true);
         Lampadaire(-17f, -11.6f, 1f, 0f);
         Lampadaire(17f, -11.6f, -1f, 0f);
-        // Derrière la gare : le passage vers les quais, sous un auvent, et un plan de la ville.
-        Pose("Beton", 0f, sol, 15.6f, 36f, 0.12f, 5.2f);
-        Pose("Jaune", 0f, sol + 0.12f, 17.7f, 36f, 0.03f, 0.3f);
         Pose("Bleu", -15.4f, sol, -9f, 1.6f, 2.2f, 0.2f);
         Pose("Blanc", -15.4f, sol + 0.5f, -9.12f, 1.3f, 1.4f, 0.04f);
+        foreach (float cote in new[] { -1f, 1f })
+        {
+            Pose("Herbe", cote * 16.4f, sol, 3f, 4.4f, 0.05f, 8.4f);
+            Pose("Pierre", cote * 2.9f, sol, -2.6f, 0.7f, 0.5f, 0.7f);       // deux pots de part et d'autre de l'entrée
+            Pose("Haie", cote * 2.9f, sol + 0.5f, -2.6f, 0.55f, 0.6f, 0.55f);
+        }
+
+        // Le pavillon central, à étage, pignon sur la rue : la grande porte cintrée, l'horloge au fronton.
+        Pose("Pierre", 0f, sol, 3f, 10.15f, 0.5f, 8.55f);
+        Pose("Ocre", 0f, sol, 3f, 10f, 7f, 8.4f);
+        Pose("Pierre", 0f, sol + 3.6f, 3f, 10.1f, 0.18f, 8.5f);
+        Pose("Pierre", 0f, sol + 6.8f, 3f, 10.3f, 0.25f, 8.7f);
+        foreach (float x in new[] { -4.82f, 4.82f })
+            foreach (float z in new[] { -1.02f, 7.02f })
+                Pose("Pierre", x, sol, z, 0.42f, 6.9f, 0.42f);
+        Toit("TuileOrange", "Ocre", 0f, sol + 7.05f, 3f, 10f, 8.4f, 2.8f, true);
+        Cheminee("Brique", "Pierre", -3f, sol + 7.9f, 5f, 2.2f);
+        Cheminee("Brique", "Pierre", 3f, sol + 7.9f, 1f, 2.2f);
+        foreach (float cap in new[] { 0f, 180f })
+        {
+            Repere(0f, cap == 0f ? -1.2f : 7.2f, cap);
+            Arche("Pierre", 0f, sol, -0.03f, 2.7f, 3.3f);
+            Arche("Vitre", 0f, sol, -0.06f, 2.2f, 3.05f);
+            Pose("BoisClair", 0f, sol, -0.08f, 0.1f, 3.0f, 0.04f);
+            Pose("BoisClair", 0f, sol + 2.0f, -0.08f, 2.2f, 0.1f, 0.04f);
+            Fenetre(-3.1f, sol + 1.0f, 0f, 1.2f, 1.9f, "Blanc", "Blanc");
+            Fenetre(3.1f, sol + 1.0f, 0f, 1.2f, 1.9f, "Blanc", "Blanc");
+            foreach (float u in new[] { -3.1f, 0f, 3.1f })
+                Fenetre(u, sol + 4.3f, 0f, 1.1f, 1.7f, "Blanc", "Blanc");
+            Disque("Sombre", 0f, sol + 8.1f, -0.04f, 0.72f);
+            Disque("Blanc", 0f, sol + 8.1f, -0.07f, 0.6f);
+            Pose("Sombre", 0f, sol + 8.1f, -0.09f, 0.07f, 0.46f, 0.02f);
+            Pose("Sombre", 0.17f, sol + 8.07f, -0.09f, 0.36f, 0.07f, 0.02f);
+        }
+        // L'auvent de l'entrée, côté rue, sur deux colonnes de fonte.
+        Repere(0f, -1.2f, 0f);
+        Incline("Zinc", "Sombre", 0f, -1.1f, 4.6f, 2.2f, sol + 3.38f, sol + 3.58f);
+        Pose("Fonte", -2.1f, sol, -2.0f, 0.14f, 3.36f, 0.14f);
+        Pose("Fonte", 2.1f, sol, -2.0f, 0.14f, 3.36f, 0.14f);
+        RepereNormal();
+
+        // Les deux ailes basses : la salle d'attente et les guichets, sous leurs toits de tuiles.
+        foreach (float cote in new[] { -1f, 1f })
+        {
+            float cx = cote * 9.4f;
+            Pose("Pierre", cx, sol, 3f, 8.95f, 0.5f, 6.55f);
+            Pose("Ocre", cx, sol, 3f, 8.8f, 4f, 6.4f);
+            Pose("Pierre", cx, sol + 3.85f, 3f, 9f, 0.22f, 6.7f);
+            Toit("TuileOrange", "Ocre", cx, sol + 4.07f, 3f, 8.8f, 6.4f, 1.9f);
+            Cheminee("Brique", "Pierre", cote * 11.6f, sol + 4.9f, 3.8f, 1.6f);
+            foreach (float cap in new[] { 0f, 180f })
+            {
+                Repere(cx, cap == 0f ? -0.2f : 6.2f, cap);
+                foreach (float u in new[] { -2.8f, 0f, 2.8f })
+                {
+                    bool porte = cap == 180f && u == 0f;
+                    Arche("Pierre", u, sol + (porte ? 0f : 0.85f), -0.03f, 1.8f, porte ? 3.2f : 2.55f);
+                    Arche(porte ? "BoisClair" : "Vitre", u, sol + (porte ? 0f : 0.95f), -0.06f, 1.45f, porte ? 3.0f : 2.3f);
+                    if (porte) Pose("Vitre", u, sol + 1.3f, -0.08f, 0.9f, 0.9f, 0.04f);
+                    else
+                    {
+                        Pose("Blanc", u, sol + 0.95f, -0.08f, 0.07f, 2.3f, 0.04f);
+                        Pose("Blanc", u, sol + 2.4f, -0.08f, 1.45f, 0.07f, 0.04f);
+                        Pose("Pierre", u, sol + 0.75f, -0.1f, 1.95f, 0.12f, 0.24f);
+                    }
+                }
+            }
+            Repere(cote * 13.8f, 3f, cote > 0f ? -90f : 90f);
+            Fenetre(0f, sol + 1.0f, 0f, 1.2f, 1.7f, "Blanc", "Blanc");
+            Disque("Sombre", 0f, sol + 4.9f, -0.04f, 0.35f);
+            RepereNormal();
+        }
+
+        // Côté voie : le quai, sa marquise sur colonnes de fonte, la bande jaune au bord.
+        Pose("Beton", 0f, sol, 13f, 36f, 0.12f, 11.2f);
+        Pose("Jaune", 0f, sol + 0.12f, 17.7f, 36f, 0.03f, 0.3f);
+        Incline("Zinc", "Sombre", 0f, 9.7f, 28.4f, 6.2f, sol + 3.55f, sol + 3.05f);
+        Pose("Zinc", 0f, sol + 2.86f, 12.8f, 28.4f, 0.2f, 0.08f);
+        foreach (float x in new[] { -13.4f, -6.7f, 0f, 6.7f, 13.4f })
+        {
+            Pose("Fonte", x, sol + 0.12f, 12.4f, 0.16f, 2.85f, 0.16f);
+            Pose("Fonte", x, sol + 2.7f, 12.4f, 0.9f, 0.1f, 0.1f);
+        }
+        Lampadaire(-16.6f, 15.6f, 0f, -1f);
+        Lampadaire(16.6f, 15.6f, 0f, -1f);
     }
 
-    /// <summary>La gare du pack, ses panneaux de quai, un taxi qui attend et deux arbres sur le parvis.</summary>
+    /// <summary>Les panneaux de quai du pack, deux taxis qui attendent, des bancs sous la marquise, des arbres.</summary>
     static void InstallerLaGare(Transform racine)
     {
-        AjouterModele(racine, GareDuPack + "SPW_Urban_Train Station.prefab", "Batiment", 29f, new Vector3(0f, sol, 3f), 180f, false);
         AjouterModele(racine, GareDuPack + "SPW_Urban_Train Station_Platform Sign_02.prefab", "Panneau 1", 2.7f, new Vector3(-10f, sol + 0.12f, 16.2f), 90f, false);
         AjouterModele(racine, GareDuPack + "SPW_Urban_Train Station_Platform Sign_01.prefab", "Panneau 2", 1.4f, new Vector3(10f, sol + 0.12f, 16.2f), 90f, false);
         AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Taxi.prefab", "Voiture 1", 4.3f, new Vector3(-7f, sol, -15.4f), 90f);
         AjouterModele(racine, Voitures + "SPW_Vehicle_Land_Taxi.prefab", "Voiture 2", 4.3f, new Vector3(-1f, sol, -15.4f), 90f);
         Arbre(racine, "Tree_01", "Arbre 1", 3f, -16.4f, -6f, 0f);
         Arbre(racine, "Tree_02", "Arbre 2", 3f, 16.4f, -6f, 70f);
-        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Bench_01.prefab", "Banc 1", 2f, new Vector3(-12f, sol + 0.12f, 14.2f), 0f, false);
-        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Bench_01.prefab", "Banc 2", 2f, new Vector3(12f, sol + 0.12f, 14.2f), 0f, false);
+        Arbre(racine, "Tree_Fir_01", "Arbre 3", 2.2f, -16.4f, 4.6f, 0f);
+        Arbre(racine, "Tree_Fir_02", "Arbre 4", 2.2f, 16.6f, 1.6f, 40f);
+        Arbre(racine, "Tree_02", "Arbre 5", 3.4f, 16.2f, 5.4f, 120f);
+        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Bench_01.prefab", "Banc 1", 2f, new Vector3(-9.4f, sol + 0.12f, 8.6f), 0f, false);
+        AjouterModele(racine, Mobilier + "SPW_Urban_Props_Bench_01.prefab", "Banc 2", 2f, new Vector3(9.4f, sol + 0.12f, 8.6f), 0f, false);
     }
 
     #endregion
@@ -321,7 +404,10 @@ public static class FabriqueQuartiers
 
     static void DessinerLAeroport()
     {
-        Pose("Herbe", 0f, 0f, 0f, 97.6f, sol, 97.6f);
+        // Le socle s'arrête où commence la piste du pack, qui apporte sa propre pelouse : deux surfaces à la même
+        // hauteur se disputaient l'affichage. Sous la piste, le socle reste plus bas.
+        Pose("Herbe", 0f, 0f, -36.55f, 97.6f, sol, 24.5f);
+        Pose("Herbe", 0f, 0f, 12.25f, 97.6f, sol - 0.1f, 73.1f);
         // Le dépose-minute, côté rue, et les deux parkings de part et d'autre du hall.
         Pose("Bitume", 0f, sol, -45.6f, 96f, 0.05f, 6f);
         for (float x = -44f; x <= 44f; x += 6f)

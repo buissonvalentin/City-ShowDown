@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
   m_Name: Ferme_solaire
   m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: 4931428821810641549}
+  maillage: {fileID: 5599463888835294934}
   textures:
   - {fileID: 0}
   fenetres: 2
---- !u!43 &4931428821810641549
+--- !u!43 &5599463888835294934
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
