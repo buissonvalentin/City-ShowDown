@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!43 &-1004917381042739261
+--- !u!43 &-2937019804371683328
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -206,7 +206,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
   m_Name: Immeuble_d_Ouvriers
   m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: -1004917381042739261}
+  maillage: {fileID: -2937019804371683328}
   textures:
   - {fileID: 2800000, guid: 268a337a7b3dfcf468d96a4b98d578ac, type: 3}
   - {fileID: 0}

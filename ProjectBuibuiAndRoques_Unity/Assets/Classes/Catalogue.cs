@@ -196,19 +196,19 @@ namespace ProjectRoquesAndBuiBui
             Porte("Groupe Hama Stade", 0f, 73f);
             Porte("Chat Haut", 4f, 20f);
             Porte("Merry Chrismas", 7f, 12f);
-            Porte("Caserne de pompiers", 3f, 3f);
+            Porte("Caserne de pompiers", 3.2f, 3f);
             Porte("Hôpital", -3f, 4f);
-            Porte("Gare routière", 0.8f, 6f);
+            Porte("Gare routière", 0.2f, 14.8f);
             Porte("Banque", 0.3f, 5f);
-            Porte("Station d'épuration", -0.9f, 5f);
+            Porte("Station d'épuration", 10.4f, 12f);
             Porte("Hôtel", 0.5f, 2.5f);
-            Porte("Médiathèque", 2.6f, 5.9f);
-            Porte("Marché couvert", -1.6f, 11.1f);
+            Porte("Médiathèque", -0.9f, 7.4f);
+            Porte("Marché couvert", -0.8f, 5.0f);
             Porte("Ferme solaire", -14.3f, 3f);
             Porte("Ferme Eau Jé Aime", 4f, 4f, 1);                // l'autre bout du chemin de terre
             Fond("Ecole", 0.5f, 29f);                             // on longe la cour, la fontaine est au milieu
             Fond("Merry Chrismas", 0.3f, 17f);                    // on contourne la statue et ses haies
-            Fond("Caserne de pompiers", 4.5f, 8.6f);              // la porte des bureaux, à droite des remises
+            Fond("Caserne de pompiers", 3.2f, 7.0f);              // la porte des bureaux, au pied de la tour
             Fond("Hôpital", -6.5f, 9.5f);                         // entre les deux haies, puis la porte des urgences
             Fond("Hôtel", 2f, 12.5f);                             // l'entrée est sur le côté, sous la marquise ronde
             // Lieux de plein air : où l'on va et vient sans traverser un hangar, un bassin ou un étal.
@@ -217,9 +217,9 @@ namespace ProjectRoquesAndBuiBui
             Zone("Ferme Eau Jé Aime", -6f, -2f, 2f, 60f);
             Zone("Petit parc", -3f, 3f, 0.8f, 2.2f);
             Zone("Foret", -8f, 8f, 0.8f, 2.5f);
-            Zone("Gare routière", 0.6f, 1.1f, 3f, 16f);
-            Zone("Station d'épuration", -1.6f, -0.2f, 1f, 11f);
-            Zone("Marché couvert", -5.5f, 5.5f, 10.7f, 11.5f);
+            Zone("Gare routière", -0.9f, 1.0f, 3.2f, 14.6f);
+            Zone("Station d'épuration", 9.2f, 11.6f, 1f, 17.5f);
+            Zone("Marché couvert", -3.4f, 2.4f, 0.8f, 4.6f);
             Zone("Ferme solaire", -16f, -12.6f, 2f, 28f);
             // PORTES-FIN
 

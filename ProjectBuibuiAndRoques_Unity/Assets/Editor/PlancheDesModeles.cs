@@ -12,7 +12,9 @@ using UnityEngine;
 /// </summary>
 public static class PlancheDesModeles
 {
-    const int Cote = 320, Colonnes = 6, Rangees = 4;
+    // PLANCHE_GRAND=1 : une grande image par modèle, pour juger les détails.
+    static readonly bool Grand = System.Environment.GetEnvironmentVariable("PLANCHE_GRAND") == "1";
+    static readonly int Cote = Grand ? 1400 : 320, Colonnes = Grand ? 1 : 6, Rangees = Grand ? 1 : 4;
 
     [MenuItem("City ShowDown/Photographier les modèles des packs")]
     public static void Photographier()
@@ -47,7 +49,10 @@ public static class PlancheDesModeles
         foreach (string guid in AssetDatabase.FindAssets("t:Prefab", liste.Split(';')))
         {
             string chemin = AssetDatabase.GUIDToAssetPath(guid);
-            if (filtre != "" && !Path.GetFileName(chemin).Contains(filtre)) continue;
+            // PLANCHE_FILTRE : un ou plusieurs morceaux de nom, séparés par « ; ».
+            bool garde = filtre == "";
+            foreach (string morceau in filtre.Split(';')) if (morceau != "" && Path.GetFileName(chemin).Contains(morceau)) garde = true;
+            if (!garde) continue;
             if (!chemins.Contains(chemin)) chemins.Add(chemin);
         }
         chemins.Sort();
@@ -70,7 +75,7 @@ public static class PlancheDesModeles
             camera.orthographicSize = Mathf.Max(0.5f, rayon * 0.82f);
             // PLANCHE_VUE=dessus : vue de dessus, +z en haut de la vignette et +x à droite (pour lire un plan et une orientation).
             bool dessus = System.Environment.GetEnvironmentVariable("PLANCHE_VUE") == "dessus";
-            Vector3 direction = dessus ? Vector3.down : Quaternion.Euler(32f, 215f, 0f) * Vector3.forward;
+            Vector3 direction = dessus ? Vector3.down : Quaternion.Euler(32f, Cap(), 0f) * Vector3.forward;
             if (dessus) camera.orthographicSize = Mathf.Max(0.5f, Mathf.Max(b.extents.x, b.extents.z) * 1.05f);
             camera.transform.position = b.center - direction * (rayon * 3f + 10f);
             camera.transform.rotation = dessus ? Quaternion.LookRotation(Vector3.down, Vector3.forward) : Quaternion.LookRotation(direction);
@@ -91,6 +96,13 @@ public static class PlancheDesModeles
         camera.targetTexture = null;
         Object.DestroyImmediate(cible);
         Debug.Log("Planches : " + chemins.Count + " modèles photographiés.");
+    }
+
+    /// <summary>PLANCHE_CAP : d'où l'on regarde (215 par défaut ; 35 pour voir la façade d'un bâtiment de l'atelier).</summary>
+    static float Cap()
+    {
+        float cap;
+        return float.TryParse(System.Environment.GetEnvironmentVariable("PLANCHE_CAP"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cap) ? cap : 215f;
     }
 
     static void Sauver(Texture2D planche, int numero)

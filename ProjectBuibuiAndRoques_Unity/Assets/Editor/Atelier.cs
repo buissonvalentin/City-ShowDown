@@ -23,6 +23,24 @@ public static class Atelier
     public static void Commencer()
     {
         pieces.Clear();
+        repere = Matrix4x4.identity;
+    }
+
+    static Matrix4x4 repere = Matrix4x4.identity;
+
+    /// <summary>
+    /// Tout ce qui est dessiné ensuite l'est dans un repère posé en (x, z) et tourné de « cap » degrés. Pour une
+    /// façade : cap 0 regarde la rue (z négatif), 90 la gauche, -90 la droite, 180 l'arrière ; on dessine alors
+    /// sur le plan z = 0, l'extérieur étant vers les z négatifs.
+    /// </summary>
+    public static void Repere(float x, float z, float cap)
+    {
+        repere = Matrix4x4.TRS(new Vector3(x, 0f, z), Quaternion.Euler(0f, cap, 0f), Vector3.one);
+    }
+
+    public static void RepereNormal()
+    {
+        repere = Matrix4x4.identity;
     }
 
     static Piece Dans(string materiau)
@@ -38,6 +56,8 @@ public static class Atelier
     public static void Face(string materiau, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 dehors)
     {
         Piece p = Dans(materiau);
+        a = repere.MultiplyPoint3x4(a); b = repere.MultiplyPoint3x4(b); c = repere.MultiplyPoint3x4(c); d = repere.MultiplyPoint3x4(d);
+        dehors = repere.MultiplyVector(dehors);
         if (Vector3.Dot(Vector3.Cross(b - a, c - a), dehors) < 0f) { Vector3 t = b; b = d; d = t; }
         int i = p.sommets.Count;
         p.sommets.AddRange(new[] { a, b, c, d });
@@ -47,6 +67,8 @@ public static class Atelier
     public static void Triangle(string materiau, Vector3 a, Vector3 b, Vector3 c, Vector3 dehors)
     {
         Piece p = Dans(materiau);
+        a = repere.MultiplyPoint3x4(a); b = repere.MultiplyPoint3x4(b); c = repere.MultiplyPoint3x4(c);
+        dehors = repere.MultiplyVector(dehors);
         if (Vector3.Dot(Vector3.Cross(b - a, c - a), dehors) < 0f) { Vector3 t = b; b = c; c = t; }
         int i = p.sommets.Count;
         p.sommets.AddRange(new[] { a, b, c });
@@ -135,6 +157,105 @@ public static class Atelier
         Face(dessus, a, b, c, d, Vector3.up);
         Vector3 e = Vector3.down * 0.05f;
         Face(dessous, a + e, b + e, c + e, d + e, Vector3.down);
+    }
+
+    /// <summary>
+    /// Toit à deux pans qui déborde des murs (largeur et profondeur sont celles des murs) ; le faîtage suit l'axe x,
+    /// ou l'axe z si on le demande. Les pignons, au nu des murs, ont leur propre matériau.
+    /// </summary>
+    public static void Toit(string tuile, string pignon, float x, float bas, float z, float largeur, float profondeur, float hauteur, bool faitageEnZ = false, float debord = 0.4f)
+    {
+        float L = (faitageEnZ ? profondeur : largeur) / 2f, W = (faitageEnZ ? largeur : profondeur) / 2f;
+        System.Func<float, float, float, Vector3> P = (s, t, y) => faitageEnZ ? new Vector3(x + t, y, z + s) : new Vector3(x + s, y, z + t);
+        Vector3 travers = faitageEnZ ? Vector3.right : Vector3.forward, long_ = faitageEnZ ? Vector3.forward : Vector3.right;
+        float chute = debord * hauteur / W;
+        Vector3 e = Vector3.down * 0.14f;
+        for (int cote = -1; cote <= 1; cote += 2)
+        {
+            Vector3 e0 = P(-L - debord, cote * (W + debord), bas - chute), e1 = P(L + debord, cote * (W + debord), bas - chute);
+            Vector3 f0 = P(-L - debord, 0f, bas + hauteur), f1 = P(L + debord, 0f, bas + hauteur);
+            Vector3 n = Vector3.up * W + travers * (cote * hauteur);
+            Face(tuile, e0, e1, f1, f0, n);
+            Face(tuile, e0 + e, e1 + e, f1 + e, f0 + e, -n);
+            Face(tuile, e0, e1, e1 + e, e0 + e, travers * cote);
+            Face(tuile, e0, f0, f0 + e, e0 + e, -long_);
+            Face(tuile, e1, f1, f1 + e, e1 + e, long_);
+        }
+        for (int bout = -1; bout <= 1; bout += 2)
+            Triangle(pignon, P(bout * L, -W, bas), P(bout * L, W, bas), P(bout * L, 0f, bas + hauteur), long_ * bout);
+    }
+
+    /// <summary>Toit à quatre pans sur un rectangle, avec un faîtage (le long de x) plus court que le bâtiment.</summary>
+    public static void Croupe(string tuile, float x, float bas, float z, float largeur, float profondeur, float hauteur, float faitage, float debord = 0.4f)
+    {
+        float l = largeur / 2f + debord, p = profondeur / 2f + debord, f = faitage / 2f;
+        Vector3 a = new Vector3(x - l, bas, z - p), b = new Vector3(x + l, bas, z - p), c = new Vector3(x + l, bas, z + p), d = new Vector3(x - l, bas, z + p);
+        Vector3 f0 = new Vector3(x - f, bas + hauteur, z), f1 = new Vector3(x + f, bas + hauteur, z);
+        Face(tuile, a, b, f1, f0, new Vector3(0, 1, -1));
+        Face(tuile, d, c, f1, f0, new Vector3(0, 1, 1));
+        Triangle(tuile, a, d, f0, new Vector3(-1, 1, 0));
+        Triangle(tuile, b, c, f1, new Vector3(1, 1, 0));
+        Face(tuile, a, b, c, d, Vector3.down);
+    }
+
+    /// <summary>Toit à un seul pan, plus haut à l'arrière, avec ses murs montés jusque sous la pente.</summary>
+    public static void Appentis(string tuile, string mur, float x, float z, float largeur, float profondeur, float mursDepuis, float hauteurAvant, float hauteurArriere, float debord = 0.3f)
+    {
+        float l = largeur / 2f, p = profondeur / 2f, chute = debord * (hauteurArriere - hauteurAvant) / profondeur;
+        Incline(tuile, tuile, x, z, largeur + 2f * debord, profondeur + 2f * debord, hauteurAvant - chute, hauteurArriere + chute);
+        for (int cote = -1; cote <= 1; cote += 2)
+            Face(mur, new Vector3(x + cote * l, mursDepuis, z - p), new Vector3(x + cote * l, mursDepuis, z + p), new Vector3(x + cote * l, hauteurArriere, z + p), new Vector3(x + cote * l, hauteurAvant, z - p), Vector3.right * cote);
+        Face(mur, new Vector3(x - l, mursDepuis, z + p), new Vector3(x + l, mursDepuis, z + p), new Vector3(x + l, hauteurArriere, z + p), new Vector3(x - l, hauteurArriere, z + p), Vector3.forward);
+        Face(mur, new Vector3(x - l, mursDepuis, z - p), new Vector3(x + l, mursDepuis, z - p), new Vector3(x + l, hauteurAvant, z - p), new Vector3(x - l, hauteurAvant, z - p), Vector3.back);
+    }
+
+    /// <summary>Disque plat dans le plan de la façade (cadran d'horloge, œil-de-bœuf), tourné vers les z négatifs.</summary>
+    public static void Disque(string materiau, float x, float y, float z, float rayon, int pans = 14)
+    {
+        Vector3 centre = new Vector3(x, y, z);
+        for (int i = 0; i < pans; i++)
+        {
+            float a0 = i * Mathf.PI * 2f / pans, a1 = (i + 1) * Mathf.PI * 2f / pans;
+            Triangle(materiau, centre, centre + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * rayon, centre + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * rayon, Vector3.back);
+        }
+    }
+
+    /// <summary>Baie en plein cintre, plate, dans le plan de la façade : un rectangle coiffé d'un demi-cercle.</summary>
+    public static void Arche(string materiau, float x, float bas, float z, float largeur, float hauteur, int pans = 8)
+    {
+        float r = largeur / 2f, naissance = bas + hauteur - r;
+        Face(materiau, new Vector3(x - r, bas, z), new Vector3(x + r, bas, z), new Vector3(x + r, naissance, z), new Vector3(x - r, naissance, z), Vector3.back);
+        Vector3 centre = new Vector3(x, naissance, z);
+        for (int i = 0; i < pans; i++)
+        {
+            float a0 = i * Mathf.PI / pans, a1 = (i + 1) * Mathf.PI / pans;
+            Triangle(materiau, centre, centre + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * r, centre + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * r, Vector3.back);
+        }
+    }
+
+    /// <summary>
+    /// Fenêtre sur la façade du repère courant (plan z, extérieur vers les z négatifs) : cadre, vitre, appui de pierre,
+    /// et au choix des croisillons et une paire de volets ouverts.
+    /// </summary>
+    public static void Fenetre(float x, float bas, float z, float largeur, float hauteur, string cadre = "Blanc", string volets = null, int croisillons = 1)
+    {
+        Pose(cadre, x, bas - 0.08f, z - 0.03f, largeur + 0.16f, hauteur + 0.16f, 0.06f);
+        Pose("Vitre", x, bas, z - 0.05f, largeur, hauteur, 0.06f);
+        if (croisillons > 0) Pose(cadre, x, bas, z - 0.06f, 0.07f, hauteur, 0.06f);
+        for (int i = 1; i < croisillons + 1 && croisillons > 0; i++)
+            Pose(cadre, x, bas + hauteur * i / (croisillons + 1f) + (croisillons == 1 ? hauteur * 0.08f : 0f), z - 0.06f, largeur, 0.07f, 0.06f);
+        Pose("Pierre", x, bas - 0.2f, z - 0.1f, largeur + 0.3f, 0.12f, 0.24f);
+        if (volets != null)
+            foreach (int cote in new[] { -1, 1 })
+                Pose(volets, x + cote * (largeur * 0.75f + 0.1f), bas, z - 0.04f, largeur * 0.5f, hauteur, 0.08f);
+    }
+
+    /// <summary>Souche de cheminée et son chapeau.</summary>
+    public static void Cheminee(string brique, string chapeau, float x, float bas, float z, float hauteur)
+    {
+        Pose(brique, x, bas, z, 0.7f, hauteur, 0.7f);
+        Pose(chapeau, x, bas + hauteur, z, 0.9f, 0.14f, 0.9f);
+        Pose(brique, x, bas + hauteur + 0.14f, z, 0.4f, 0.3f, 0.4f);
     }
 
     #endregion

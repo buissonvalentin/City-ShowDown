@@ -12,13 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
   m_Name: Chat_Haut
   m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: 7427209705529814117}
+  maillage: {fileID: 6941774877747296504}
   textures:
   - {fileID: 2800000, guid: dab5050c2d8498f439b9c4e84035dfd4, type: 3}
   - {fileID: 0}
   - {fileID: 2800000, guid: 2ea82436230c53a48ae9f29d48e6f859, type: 3}
   fenetres: 65
---- !u!43 &7427209705529814117
+--- !u!43 &6941774877747296504
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

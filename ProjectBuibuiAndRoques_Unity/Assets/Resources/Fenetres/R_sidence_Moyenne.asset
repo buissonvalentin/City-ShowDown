@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!43 &-15068361753880673
+--- !u!43 &-275074513416011781
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -206,7 +206,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 768b6d859c3407e4c8883edf1f242b9a, type: 3}
   m_Name: R_sidence_Moyenne
   m_EditorClassIdentifier: Assembly-CSharp::FenetresDeNuit
-  maillage: {fileID: -15068361753880673}
+  maillage: {fileID: -275074513416011781}
   textures:
   - {fileID: 2800000, guid: 179d1b5e1a3f2844ebbd7411b8f17abe, type: 3}
   - {fileID: 0}
